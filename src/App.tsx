@@ -1,0 +1,376 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useRef, useState } from 'react';
+import { Settings, Layers, FolderPlus, AlertTriangle, X } from 'lucide-react';
+import { AppProvider, useApp } from './state/AppContext';
+import { BookmarkTile, FolderTile, SpeedDialItem } from './state/types';
+import { SearchBar } from './components/speeddial/SearchBar';
+import { WorkspaceBar } from './components/speeddial/WorkspaceBar';
+import { SpeedDialGrid } from './components/speeddial/SpeedDialGrid';
+import { BookmarkModal } from './components/speeddial/BookmarkModal';
+import { FolderModal } from './components/speeddial/FolderModal';
+import { ContextMenu, ContextMenuState } from './components/speeddial/ContextMenu';
+import { TabManagerDrawer } from './components/tabs/TabManagerDrawer';
+import { SettingsModal } from './components/settings/SettingsModal';
+import { ActiveWidgetsLayer } from './widgets/WidgetRegistry';
+import { NexusLogo } from './components/brand/NexusLogo';
+import { useStaticObstacleZone } from './components/layout/DesktopDraggable';
+import { isSafeRasterDataUrl } from './platform/imageUtils';
+import { MessengerDock } from './components/dock/MessengerDock';
+import { MessengerEditorModal } from './components/dock/MessengerEditorModal';
+
+const NexusTabDesktop: React.FC = () => {
+  const {
+    state,
+    t,
+    activeTheme,
+    deleteSpeedDialItem,
+    storageQuotaWarning,
+    clearStorageQuotaWarning,
+  } = useApp();
+  const { settings, messengerDock } = state;
+
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [bookmarkModalState, setBookmarkModalState] = useState<{
+    isOpen: boolean;
+    mode: 'add' | 'edit' | 'folder';
+    initialBookmark?: BookmarkTile;
+    folderId?: string;
+  }>({
+    isOpen: false,
+    mode: 'add',
+  });
+  const [activeFolder, setActiveFolder] = useState<FolderTile | null>(null);
+  const [isTabDrawerOpen, setIsTabDrawerOpen] = useState<boolean>(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [messengerEditorState, setMessengerEditorState] = useState<{
+    isOpen: boolean;
+    initialItemId?: string | null;
+    initialCreateMode?: boolean;
+  }>({
+    isOpen: false,
+    initialItemId: null,
+    initialCreateMode: false,
+  });
+
+  // Register protected static top-corner zones for the anti-overlap collision engine
+  const logoZoneRef = useRef<HTMLDivElement | null>(null);
+  const actionsZoneRef = useRef<HTMLDivElement | null>(null);
+  const showLogo = settings.showLogo !== false;
+
+  useStaticObstacleZone('static-brand-logo', logoZoneRef, showLogo);
+  useStaticObstacleZone('static-top-actions', actionsZoneRef, true);
+
+  const isMessengerDockVisible =
+    messengerDock.showDock && messengerDock.items.some((i) => i.enabled);
+
+  // Resolve wallpaper style:
+  // 1) Custom uploaded image always takes precedence when active.
+  // 2) If syncWallpaperWithTheme is enabled (and not custom), use the active theme's signature macOS gradient.
+  // 3) Otherwise use the user's manually chosen solid color or gradient preset.
+  const wallpaperStyle: React.CSSProperties =
+    settings.wallpaperType === 'custom' &&
+    isSafeRasterDataUrl(settings.customWallpaperDataUrl)
+      ? {
+          backgroundImage: `url(${settings.customWallpaperDataUrl})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }
+      : {
+          background: 'var(--bg-wallpaper)',
+        };
+
+  const isLightWallpaper =
+    settings.wallpaperType !== 'custom' &&
+    ((settings.syncWallpaperWithTheme && activeTheme.contrast === 'light') ||
+      (!settings.syncWallpaperWithTheme &&
+        settings.wallpaperType === 'gradient' &&
+        (settings.wallpaperId === 'sequoia-day' ||
+          settings.wallpaperId === 'warm-paper')));
+
+  const handleDesktopContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+    });
+  };
+
+  const handleItemContextMenu = (e: React.MouseEvent, item: SpeedDialItem) => {
+    e.preventDefault();
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      targetItem: item,
+    });
+  };
+
+  return (
+    <div
+      onContextMenu={handleDesktopContextMenu}
+      className={`relative min-h-screen w-full overflow-x-hidden flex flex-col justify-between ${
+        !settings.animationsEnabled ? 'no-animations' : ''
+      }`}
+    >
+      {/* Dynamic macOS Wallpaper Layer */}
+      <div
+        aria-hidden="true"
+        data-testid="desktop-wallpaper-layer"
+        className="fixed inset-0 -z-20"
+        style={{
+          ...wallpaperStyle,
+          filter:
+            settings.wallpaperBlur > 0
+              ? `blur(${settings.wallpaperBlur}px) scale(1.04)`
+              : undefined,
+        }}
+      />
+
+      {/* Adjustable Wallpaper Dimming Scrim */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 -z-10 pointer-events-none transition-opacity duration-200"
+        style={{
+          backgroundColor: isLightWallpaper
+            ? `rgba(15, 23, 42, ${(settings.wallpaperDim * 0.25) / 100})`
+            : `rgba(2, 6, 23, ${settings.wallpaperDim / 100})`,
+        }}
+      />
+
+      {/* Top Desktop Header Bar: Left Brand Emblem + Right Quick Actions */}
+      <header className="w-full px-6 pt-4 pb-2 flex items-center justify-between gap-4 z-20 pointer-events-none">
+        <div className="pointer-events-auto">
+          {showLogo && <NexusLogo containerRef={logoZoneRef} />}
+        </div>
+
+        <div
+          ref={actionsZoneRef}
+          className="flex items-center gap-2 pointer-events-auto"
+        >
+          <button
+            type="button"
+            onClick={() =>
+              setBookmarkModalState({
+                isOpen: true,
+                mode: 'folder',
+              })
+            }
+            aria-label={t.speedDial.createFolder}
+            className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <FolderPlus className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">{t.speedDial.createFolder}</span>
+          </button>
+
+          {settings.showTabManagerButton && (
+            <button
+              type="button"
+              onClick={() => setIsTabDrawerOpen(true)}
+              aria-label={t.tabs.buttonLabel}
+              className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Layers className="w-3.5 h-3.5 macos-accent-text" />
+              <span>{t.tabs.buttonLabel}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsSettingsOpen(true)}
+            aria-label={t.settings.title}
+            className="macos-glass macos-row-hover p-2.5 rounded-2xl transition-colors cursor-pointer shrink-0"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Freely Draggable Spotlight Search Bar (Default: Top-Center at top: 16px) */}
+      {settings.showSearchBar && (
+        <SearchBar
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+        />
+      )}
+
+      {/* Main Speed Dial Content Area (automatically reserves bottom padding for macOS Messenger Dock) */}
+      <main
+        className={`flex-1 flex flex-col items-center justify-center pt-4 space-y-5 ${
+          isMessengerDockVisible ? 'pb-24' : 'pb-4'
+        }`}
+      >
+        {/* Workspaces / Bookmark Groups Switcher */}
+        <div className="w-full px-4">
+          <WorkspaceBar />
+        </div>
+
+        {/* Visual Bookmarks Grid (Speed Dial) */}
+        <SpeedDialGrid
+          searchQuery={searchQuery}
+          onAddClick={() =>
+            setBookmarkModalState({
+              isOpen: true,
+              mode: 'add',
+            })
+          }
+          onEditBookmark={(bm) =>
+            setBookmarkModalState({
+              isOpen: true,
+              mode: 'edit',
+              initialBookmark: bm,
+            })
+          }
+          onOpenFolder={(folder) => setActiveFolder(folder)}
+          onItemContextMenu={handleItemContextMenu}
+        />
+      </main>
+
+      {/* Optional Draggable Desktop Widgets Layer (ALL OFF BY DEFAULT) */}
+      <ActiveWidgetsLayer />
+
+      {/* Animated macOS Messenger Dock at Bottom-Center */}
+      <MessengerDock
+        onEditMessenger={(itemId) =>
+          setMessengerEditorState({
+            isOpen: true,
+            initialItemId: itemId,
+            initialCreateMode: false,
+          })
+        }
+        onAddMessenger={() =>
+          setMessengerEditorState({
+            isOpen: true,
+            initialItemId: null,
+            initialCreateMode: true,
+          })
+        }
+      />
+
+      {/* Storage Quota Exceeded Notification Toast */}
+      {storageQuotaWarning && (
+        <div
+          role="alert"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 macos-glass-elevated px-4 py-2.5 rounded-2xl shadow-2xl border border-amber-400/40 flex items-center gap-2.5 text-xs font-medium"
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+          <span>
+            {settings.language === 'ru'
+              ? 'Хранилище браузера переполнено: тяжёлые обои были сброшены, чтобы сохранить ваши закладки и заметки.'
+              : 'Browser storage quota exceeded: heavy custom wallpaper was cleared to preserve your bookmarks and notes.'}
+          </span>
+          <button
+            type="button"
+            onClick={clearStorageQuotaWarning}
+            aria-label="Закрыть уведомление"
+            className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Quiet Drag-and-Drop Folder Hint Footer */}
+      <footer
+        className={`w-full px-6 text-center text-[11px] macos-desktop-text-muted select-none ${
+          isMessengerDockVisible ? 'pb-32 pt-1' : 'py-3'
+        }`}
+      >
+        {t.speedDial.dropToFolderHint}
+      </footer>
+
+      {/* Modals & Drawers */}
+      <BookmarkModal
+        isOpen={bookmarkModalState.isOpen}
+        mode={bookmarkModalState.mode}
+        initialBookmark={bookmarkModalState.initialBookmark}
+        folderId={bookmarkModalState.folderId}
+        onClose={() =>
+          setBookmarkModalState((prev) => ({ ...prev, isOpen: false }))
+        }
+      />
+
+      <FolderModal
+        folder={activeFolder}
+        onClose={() => setActiveFolder(null)}
+        onEditBookmark={(bm, folderId) =>
+          setBookmarkModalState({
+            isOpen: true,
+            mode: 'edit',
+            initialBookmark: bm,
+            folderId,
+          })
+        }
+      />
+
+      <TabManagerDrawer
+        isOpen={isTabDrawerOpen}
+        onClose={() => setIsTabDrawerOpen(false)}
+      />
+
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        onOpenMessengerEditor={(itemId) => {
+          setMessengerEditorState({
+            isOpen: true,
+            initialItemId: itemId,
+            initialCreateMode: false,
+          });
+        }}
+        onOpenAddMessenger={() => {
+          setMessengerEditorState({
+            isOpen: true,
+            initialItemId: null,
+            initialCreateMode: true,
+          });
+        }}
+      />
+
+      <MessengerEditorModal
+        isOpen={messengerEditorState.isOpen}
+        initialItemId={messengerEditorState.initialItemId}
+        initialCreateMode={messengerEditorState.initialCreateMode}
+        onClose={() =>
+          setMessengerEditorState((prev) => ({ ...prev, isOpen: false }))
+        }
+      />
+
+      <ContextMenu
+        menu={contextMenu}
+        onClose={() => setContextMenu(null)}
+        onAddBookmark={() =>
+          setBookmarkModalState({ isOpen: true, mode: 'add' })
+        }
+        onAddFolder={() =>
+          setBookmarkModalState({ isOpen: true, mode: 'folder' })
+        }
+        onEditItem={(item) => {
+          if (item.type === 'bookmark') {
+            setBookmarkModalState({
+              isOpen: true,
+              mode: 'edit',
+              initialBookmark: item,
+            });
+          } else {
+            setActiveFolder(item);
+          }
+        }}
+        onDeleteItem={(item) => deleteSpeedDialItem(item.id)}
+        onOpenTabsDrawer={() => setIsTabDrawerOpen(true)}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+      />
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <AppProvider>
+      <NexusTabDesktop />
+    </AppProvider>
+  );
+}

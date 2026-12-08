@@ -1,0 +1,791 @@
+import {
+  AppSettings,
+  BookmarkTile,
+  CurrencyWidgetConfig,
+  FolderTile,
+  MessengerBgMode,
+  MessengerBuiltInIconId,
+  MessengerDockConfig,
+  MessengerDockItem,
+  MessengerDockSize,
+  MessengerIconMode,
+  MessengerPresetKey,
+  MessengerSymbolColorMode,
+  NexusAppState,
+  NoteItem,
+  SavedWeatherLocation,
+  SearchEngineId,
+  SpeedDialItem,
+  TileSize,
+  TileStyle,
+  WallpaperType,
+  WeatherDisplayMode,
+  WeatherFloatingPosition,
+  WeatherWidgetConfig,
+  WidgetId,
+  Workspace,
+} from '../state/types';
+import {
+  ACCENT_PRESET_IDS,
+  AccentPresetId,
+  DESKTOP_TEXT_COLOR_MODES,
+  DesktopTextColorMode,
+  normalizeThemeId,
+} from '../themes/themes';
+import { FloatingElementId } from '../state/layoutCollision';
+import { createDefaultAppState } from '../state/defaultState';
+import { sanitizeHttpUrl } from '../state/domain';
+import { isSafeRasterDataUrl } from './imageUtils';
+
+const STORAGE_KEY = 'nexus_tab_state_v1';
+
+const FORBIDDEN_PROTO_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+interface ChromeStorageArea {
+  get: (keys: string[], callback: (result: Record<string, unknown>) => void) => void;
+  set: (items: Record<string, unknown>, callback?: () => void) => void;
+}
+
+function getChromeLocalStorage(): ChromeStorageArea | null {
+  const g = globalThis as unknown as {
+    chrome?: {
+      storage?: {
+        local?: ChromeStorageArea;
+      };
+    };
+  };
+  if (g.chrome && g.chrome.storage && g.chrome.storage.local) {
+    return g.chrome.storage.local;
+  }
+  return null;
+}
+
+function hasChromeRuntimeLastError(): boolean {
+  const g = globalThis as unknown as {
+    chrome?: {
+      runtime?: {
+        lastError?: { message?: string };
+      };
+    };
+  };
+  return Boolean(g.chrome?.runtime?.lastError);
+}
+
+export function isChromeExtensionEnv(): boolean {
+  return getChromeLocalStorage() !== null;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === null || proto === Object.prototype;
+}
+
+/**
+ * Strip `__proto__`, `constructor`, and `prototype` keys during `JSON.parse`
+ * to prevent prototype pollution from untrusted JSON backup files.
+ */
+export function safeJsonParse(jsonString: string): unknown {
+  return JSON.parse(jsonString, (key, value) => {
+    if (FORBIDDEN_PROTO_KEYS.has(key)) {
+      return undefined;
+    }
+    return value;
+  });
+}
+
+function clampNum(val: unknown, min: number, max: number, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.min(max, Math.max(min, val));
+}
+
+function sanitizeBookmarkTile(
+  raw: unknown,
+  idx: number
+): BookmarkTile | null {
+  if (!isPlainRecord(raw)) return null;
+  if (raw.type !== 'bookmark') return null;
+
+  const rawUrl = typeof raw.url === 'string' ? raw.url : '';
+  const safeUrl = sanitizeHttpUrl(rawUrl);
+  if (!safeUrl) return null;
+
+  const id =
+    typeof raw.id === 'string' && raw.id.trim().length > 0
+      ? raw.id.trim().slice(0, 80)
+      : `bm-sanitized-${idx}`;
+  const title =
+    typeof raw.title === 'string' && raw.title.trim().length > 0
+      ? raw.title.trim().slice(0, 120)
+      : safeUrl;
+
+  const customIcon = isSafeRasterDataUrl(raw.customIcon)
+    ? raw.customIcon
+    : undefined;
+  const brandColor =
+    typeof raw.brandColor === 'string' &&
+    /^#[0-9a-fA-F]{3,8}$/.test(raw.brandColor.trim())
+      ? raw.brandColor.trim()
+      : undefined;
+
+  return {
+    id,
+    type: 'bookmark',
+    title,
+    url: safeUrl,
+    customIcon,
+    iconMode: customIcon ? 'custom' : 'auto',
+    brandColor,
+  };
+}
+
+function sanitizeSpeedDialItems(rawItems: unknown): SpeedDialItem[] {
+  if (!Array.isArray(rawItems)) return [];
+  const result: SpeedDialItem[] = [];
+
+  rawItems.forEach((raw, idx) => {
+    if (!isPlainRecord(raw)) return;
+    if (raw.type === 'bookmark') {
+      const bm = sanitizeBookmarkTile(raw, idx);
+      if (bm) result.push(bm);
+    } else if (raw.type === 'folder') {
+      const childrenRaw = Array.isArray(raw.children) ? raw.children : [];
+      const children: BookmarkTile[] = [];
+      childrenRaw.forEach((child, cIdx) => {
+        const bm = sanitizeBookmarkTile(child, cIdx);
+        if (bm) children.push(bm);
+      });
+      if (children.length > 0) {
+        const folder: FolderTile = {
+          id:
+            typeof raw.id === 'string' && raw.id.trim().length > 0
+              ? raw.id.trim().slice(0, 80)
+              : `folder-sanitized-${idx}`,
+          type: 'folder',
+          title:
+            typeof raw.title === 'string' && raw.title.trim().length > 0
+              ? raw.title.trim().slice(0, 80)
+              : 'Папка',
+          children,
+        };
+        result.push(folder);
+      }
+    }
+  });
+
+  return result;
+}
+
+function sanitizePosition(raw: unknown): WeatherFloatingPosition | null {
+  if (!isPlainRecord(raw)) return null;
+  if (
+    typeof raw.xPct === 'number' &&
+    Number.isFinite(raw.xPct) &&
+    typeof raw.yPct === 'number' &&
+    Number.isFinite(raw.yPct)
+  ) {
+    return {
+      xPct: clampNum(raw.xPct, 0, 98, 2),
+      yPct: clampNum(raw.yPct, 0, 98, 8),
+      ...(typeof raw.isManualPosition === 'boolean'
+        ? { isManualPosition: raw.isManualPosition }
+        : {}),
+    };
+  }
+  return null;
+}
+
+/**
+ * Deeply validate and sanitize an untrusted object into a safe `NexusAppState`.
+ * Returns `null` if the root object is not a valid record or has no valid workspaces array.
+ */
+export function sanitizeAppStateObject(
+  raw: unknown,
+  defaults: NexusAppState = createDefaultAppState()
+): NexusAppState | null {
+  if (!isPlainRecord(raw)) return null;
+  if (!Array.isArray(raw.workspaces)) return null;
+
+  const rawSchemaVersion =
+    typeof raw.version === 'number' && Number.isFinite(raw.version)
+      ? raw.version
+      : 1;
+
+  // 1. Sanitize Workspaces
+  const workspaces: Workspace[] = [];
+  raw.workspaces.forEach((wsRaw, wsIdx) => {
+    if (!isPlainRecord(wsRaw)) return;
+    const id =
+      typeof wsRaw.id === 'string' && wsRaw.id.trim().length > 0
+        ? wsRaw.id.trim().slice(0, 64)
+        : `ws-${wsIdx + 1}`;
+    const name =
+      typeof wsRaw.name === 'string' && wsRaw.name.trim().length > 0
+        ? wsRaw.name.trim().slice(0, 48)
+        : `Пространство ${wsIdx + 1}`;
+    const icon =
+      typeof wsRaw.icon === 'string' && wsRaw.icon.trim().length > 0
+        ? wsRaw.icon.trim().slice(0, 32)
+        : 'folder';
+    const items = sanitizeSpeedDialItems(wsRaw.items);
+    workspaces.push({ id, name, icon, items });
+  });
+
+  if (workspaces.length === 0) {
+    return null;
+  }
+
+  const activeWorkspaceId =
+    typeof raw.activeWorkspaceId === 'string' &&
+    workspaces.some((w) => w.id === raw.activeWorkspaceId)
+      ? raw.activeWorkspaceId
+      : workspaces[0].id;
+
+  // 2. Sanitize Settings
+  const sRaw = isPlainRecord(raw.settings) ? raw.settings : {};
+  const defS = defaults.settings;
+
+  const validWpTypes: ReadonlyArray<WallpaperType> = ['gradient', 'solid', 'custom'];
+  const validTileStyles: ReadonlyArray<TileStyle> = ['squircle', 'cards'];
+  const validTileSizes: ReadonlyArray<TileSize> = ['small', 'medium', 'large'];
+  const validEngines: ReadonlyArray<SearchEngineId> = [
+    'google',
+    'yandex',
+    'duckduckgo',
+    'bing',
+    'perplexity',
+  ];
+
+  const customWallpaperDataUrl = isSafeRasterDataUrl(sRaw.customWallpaperDataUrl)
+    ? sRaw.customWallpaperDataUrl
+    : undefined;
+
+  const requestedWpType = validWpTypes.includes(sRaw.wallpaperType as WallpaperType)
+    ? (sRaw.wallpaperType as WallpaperType)
+    : defS.wallpaperType;
+
+  const settings: AppSettings = {
+    theme: normalizeThemeId(sRaw.theme, defS.theme),
+    accentColor: ACCENT_PRESET_IDS.includes(sRaw.accentColor as AccentPresetId)
+      ? (sRaw.accentColor as AccentPresetId)
+      : defS.accentColor,
+    customAccentColor:
+      typeof sRaw.customAccentColor === 'string' &&
+      /^#[0-9a-fA-F]{3,8}$/.test(sRaw.customAccentColor.trim())
+        ? sRaw.customAccentColor.trim()
+        : defS.customAccentColor,
+    syncWallpaperWithTheme:
+      typeof sRaw.syncWallpaperWithTheme === 'boolean'
+        ? sRaw.syncWallpaperWithTheme
+        : defS.syncWallpaperWithTheme,
+    desktopTextColorMode: DESKTOP_TEXT_COLOR_MODES.includes(
+      sRaw.desktopTextColorMode as DesktopTextColorMode
+    )
+      ? (sRaw.desktopTextColorMode as DesktopTextColorMode)
+      : defS.desktopTextColorMode,
+    wallpaperType:
+      requestedWpType === 'custom' && !customWallpaperDataUrl
+        ? 'gradient'
+        : requestedWpType,
+    wallpaperId:
+      typeof sRaw.wallpaperId === 'string' && sRaw.wallpaperId.trim()
+        ? sRaw.wallpaperId.trim().slice(0, 64)
+        : defS.wallpaperId,
+    solidColor:
+      typeof sRaw.solidColor === 'string' &&
+      /^#[0-9a-fA-F]{3,8}$/.test(sRaw.solidColor.trim())
+        ? sRaw.solidColor.trim()
+        : defS.solidColor,
+    customWallpaperDataUrl,
+    wallpaperBlur: clampNum(sRaw.wallpaperBlur, 0, 24, defS.wallpaperBlur),
+    wallpaperDim: clampNum(sRaw.wallpaperDim, 0, 70, defS.wallpaperDim),
+    tileStyle: validTileStyles.includes(sRaw.tileStyle as TileStyle)
+      ? (sRaw.tileStyle as TileStyle)
+      : defS.tileStyle,
+    tileSize: validTileSizes.includes(sRaw.tileSize as TileSize)
+      ? (sRaw.tileSize as TileSize)
+      : defS.tileSize,
+    columns: Math.round(clampNum(sRaw.columns, 4, 8, defS.columns)),
+    gridGap: Math.round(clampNum(sRaw.gridGap, 16, 40, defS.gridGap)),
+    panelOpacity: clampNum(sRaw.panelOpacity, 0.5, 0.95, defS.panelOpacity),
+    animationsEnabled:
+      typeof sRaw.animationsEnabled === 'boolean'
+        ? sRaw.animationsEnabled
+        : defS.animationsEnabled,
+    showLogo:
+      typeof sRaw.showLogo === 'boolean' ? sRaw.showLogo : defS.showLogo ?? true,
+    showSearchBar:
+      typeof sRaw.showSearchBar === 'boolean'
+        ? sRaw.showSearchBar
+        : defS.showSearchBar,
+    defaultSearchEngine: validEngines.includes(
+      sRaw.defaultSearchEngine as SearchEngineId
+    )
+      ? (sRaw.defaultSearchEngine as SearchEngineId)
+      : defS.defaultSearchEngine,
+    openInNewTab:
+      typeof sRaw.openInNewTab === 'boolean' ? sRaw.openInNewTab : defS.openInNewTab,
+    autoFocusSearch:
+      typeof sRaw.autoFocusSearch === 'boolean'
+        ? sRaw.autoFocusSearch
+        : defS.autoFocusSearch,
+    showTabManagerButton:
+      typeof sRaw.showTabManagerButton === 'boolean'
+        ? sRaw.showTabManagerButton
+        : defS.showTabManagerButton,
+    refreshIntervalMinutes: [5, 15, 30, 60].includes(
+      Number(sRaw.refreshIntervalMinutes)
+    )
+      ? Number(sRaw.refreshIntervalMinutes)
+      : defS.refreshIntervalMinutes,
+    language:
+      sRaw.language === 'en' || sRaw.language === 'ru'
+        ? sRaw.language
+        : defS.language,
+  };
+
+  // 3. Sanitize Widgets
+  const wRaw = isPlainRecord(raw.widgets) ? raw.widgets : {};
+  const enRaw = isPlainRecord(wRaw.enabled) ? wRaw.enabled : {};
+  const defW = defaults.widgets;
+
+  const enabled: Record<WidgetId, boolean> = {
+    weather:
+      typeof enRaw.weather === 'boolean' ? enRaw.weather : defW.enabled.weather,
+    calculator:
+      typeof enRaw.calculator === 'boolean'
+        ? enRaw.calculator
+        : defW.enabled.calculator,
+    notes: typeof enRaw.notes === 'boolean' ? enRaw.notes : defW.enabled.notes,
+    currency:
+      typeof enRaw.currency === 'boolean' ? enRaw.currency : defW.enabled.currency,
+  };
+
+  const weatherRaw = isPlainRecord(wRaw.weather) ? wRaw.weather : {};
+  const savedLocsRaw = Array.isArray(weatherRaw.savedLocations)
+    ? weatherRaw.savedLocations
+    : [];
+  const savedLocations: SavedWeatherLocation[] = [];
+  savedLocsRaw.forEach((loc, idx) => {
+    if (!isPlainRecord(loc)) return;
+    if (
+      typeof loc.city === 'string' &&
+      loc.city.trim() &&
+      typeof loc.latitude === 'number' &&
+      Number.isFinite(loc.latitude) &&
+      typeof loc.longitude === 'number' &&
+      Number.isFinite(loc.longitude)
+    ) {
+      savedLocations.push({
+        id:
+          typeof loc.id === 'string' && loc.id.trim()
+            ? loc.id.trim().slice(0, 64)
+            : `loc-${idx}`,
+        city: loc.city.trim().slice(0, 80),
+        admin1:
+          typeof loc.admin1 === 'string' ? loc.admin1.trim().slice(0, 80) : undefined,
+        country:
+          typeof loc.country === 'string' ? loc.country.trim().slice(0, 80) : '',
+        countryCode:
+          typeof loc.countryCode === 'string'
+            ? loc.countryCode.trim().slice(0, 4).toUpperCase()
+            : undefined,
+        latitude: clampNum(loc.latitude, -90, 90, 55.7558),
+        longitude: clampNum(loc.longitude, -180, 180, 37.6173),
+      });
+    }
+  });
+
+  const displayMode: WeatherDisplayMode =
+    weatherRaw.displayMode === 'mini' || weatherRaw.displayMode === 'full'
+      ? weatherRaw.displayMode
+      : defW.weather.displayMode;
+
+  const weather: WeatherWidgetConfig = {
+    city:
+      typeof weatherRaw.city === 'string' && weatherRaw.city.trim()
+        ? weatherRaw.city.trim().slice(0, 80)
+        : defW.weather.city,
+    country:
+      typeof weatherRaw.country === 'string'
+        ? weatherRaw.country.trim().slice(0, 80)
+        : defW.weather.country,
+    countryCode:
+      typeof weatherRaw.countryCode === 'string'
+        ? weatherRaw.countryCode.trim().slice(0, 4).toUpperCase()
+        : defW.weather.countryCode,
+    admin1:
+      typeof weatherRaw.admin1 === 'string'
+        ? weatherRaw.admin1.trim().slice(0, 80)
+        : defW.weather.admin1,
+    latitude: clampNum(weatherRaw.latitude, -90, 90, defW.weather.latitude),
+    longitude: clampNum(weatherRaw.longitude, -180, 180, defW.weather.longitude),
+    unit: weatherRaw.unit === 'F' || weatherRaw.unit === 'C' ? weatherRaw.unit : 'C',
+    useGeolocation: Boolean(weatherRaw.useGeolocation),
+    savedLocations:
+      savedLocations.length > 0 ? savedLocations : defW.weather.savedLocations,
+    displayMode,
+    position: sanitizePosition(weatherRaw.position),
+  };
+
+  const notesRaw = Array.isArray(wRaw.notes) ? wRaw.notes : defW.notes;
+  const notes: NoteItem[] = [];
+  notesRaw.slice(0, 100).forEach((n, idx) => {
+    if (!isPlainRecord(n)) return;
+    if (typeof n.content === 'string') {
+      notes.push({
+        id:
+          typeof n.id === 'string' && n.id.trim()
+            ? n.id.trim().slice(0, 64)
+            : `note-${idx}`,
+        title:
+          typeof n.title === 'string' && n.title.trim()
+            ? n.title.trim().slice(0, 80)
+            : 'Заметка',
+        content: n.content.slice(0, 20000),
+        updatedAt:
+          typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt)
+            ? n.updatedAt
+            : Date.now(),
+      });
+    }
+  });
+
+  const calcHistoryRaw = Array.isArray(wRaw.calculatorHistory)
+    ? wRaw.calculatorHistory
+    : [];
+  const calculatorHistory = calcHistoryRaw
+    .filter((entry): entry is string => typeof entry === 'string')
+    .slice(0, 20)
+    .map((s) => s.slice(0, 120));
+
+  const currRaw = isPlainRecord(wRaw.currency) ? wRaw.currency : {};
+  const validBases: ReadonlyArray<'USD' | 'EUR' | 'RUB' | 'CNY'> = [
+    'USD',
+    'EUR',
+    'RUB',
+    'CNY',
+  ];
+  const currency: CurrencyWidgetConfig = {
+    baseCurrency: validBases.includes(
+      currRaw.baseCurrency as 'USD' | 'EUR' | 'RUB' | 'CNY'
+    )
+      ? (currRaw.baseCurrency as 'USD' | 'EUR' | 'RUB' | 'CNY')
+      : defW.currency.baseCurrency,
+    trackedSymbols: defW.currency.trackedSymbols,
+    defaultAmount: clampNum(
+      currRaw.defaultAmount,
+      0,
+      1000000000,
+      defW.currency.defaultAmount
+    ),
+  };
+
+  const posRaw = isPlainRecord(wRaw.positions) ? wRaw.positions : {};
+  const floatingIds: ReadonlyArray<FloatingElementId> = [
+    'search',
+    'weather',
+    'calculator',
+    'notes',
+    'currency',
+  ];
+  const positions: Partial<Record<FloatingElementId, WeatherFloatingPosition | null>> =
+    {};
+  for (const fid of floatingIds) {
+    if (fid in posRaw) {
+      const candidatePos = sanitizePosition(posRaw[fid]);
+      if (fid === 'search') {
+        // Layout schema v2 migration: discard legacy pre-v2 or non-manual search positions
+        // so the widened SearchBar immediately snaps to strict horizontal center.
+        positions.search =
+          rawSchemaVersion >= 2 && candidatePos?.isManualPosition === true
+            ? candidatePos
+            : null;
+      } else {
+        positions[fid] = candidatePos;
+      }
+    }
+  }
+
+  // 4. Sanitize Messenger Dock
+  const dockRaw = isPlainRecord(raw.messengerDock) ? raw.messengerDock : {};
+  const defDock = defaults.messengerDock;
+
+  const validDockSizes: ReadonlyArray<MessengerDockSize> = [
+    'compact',
+    'normal',
+    'large',
+  ];
+  const validIconModes: ReadonlyArray<MessengerIconMode> = [
+    'svg',
+    'custom',
+    'favicon',
+  ];
+  const validBuiltInIcons: ReadonlyArray<MessengerBuiltInIconId> = [
+    'whatsapp',
+    'wechat',
+    'telegram',
+    'max',
+    'chat',
+    'phone',
+    'mail',
+    'community',
+    'globe',
+  ];
+  const validBgModes: ReadonlyArray<MessengerBgMode> = ['solid', 'glass'];
+  const validSymbolModes: ReadonlyArray<MessengerSymbolColorMode> = [
+    'white',
+    'dark',
+    'accent',
+    'custom',
+  ];
+  const validPresetKeys: ReadonlyArray<MessengerPresetKey> = [
+    'whatsapp',
+    'wechat',
+    'telegram',
+    'max',
+  ];
+
+  const dockItems: MessengerDockItem[] = [];
+  if (Array.isArray(dockRaw.items)) {
+    dockRaw.items.slice(0, 16).forEach((itemRaw, idx) => {
+      if (!isPlainRecord(itemRaw)) return;
+      const rawUrl = typeof itemRaw.url === 'string' ? itemRaw.url : '';
+      const safeUrl = sanitizeHttpUrl(rawUrl);
+      if (!safeUrl) return;
+
+      const customIconDataUrl = isSafeRasterDataUrl(itemRaw.customIconDataUrl)
+        ? itemRaw.customIconDataUrl
+        : undefined;
+
+      const requestedIconMode = validIconModes.includes(
+        itemRaw.iconMode as MessengerIconMode
+      )
+        ? (itemRaw.iconMode as MessengerIconMode)
+        : 'svg';
+
+      const iconMode: MessengerIconMode =
+        requestedIconMode === 'custom' && !customIconDataUrl
+          ? 'svg'
+          : requestedIconMode;
+
+      const svgIconId: MessengerBuiltInIconId = validBuiltInIcons.includes(
+        itemRaw.svgIconId as MessengerBuiltInIconId
+      )
+        ? (itemRaw.svgIconId as MessengerBuiltInIconId)
+        : 'chat';
+
+      const bgMode: MessengerBgMode = validBgModes.includes(
+        itemRaw.bgMode as MessengerBgMode
+      )
+        ? (itemRaw.bgMode as MessengerBgMode)
+        : 'solid';
+
+      const bgColor =
+        typeof itemRaw.bgColor === 'string' &&
+        /^#[0-9a-fA-F]{3,8}$/.test(itemRaw.bgColor.trim())
+          ? itemRaw.bgColor.trim()
+          : '#2AABEE';
+
+      const symbolColorMode: MessengerSymbolColorMode = validSymbolModes.includes(
+        itemRaw.symbolColorMode as MessengerSymbolColorMode
+      )
+        ? (itemRaw.symbolColorMode as MessengerSymbolColorMode)
+        : 'white';
+
+      const symbolColor =
+        typeof itemRaw.symbolColor === 'string' &&
+        /^#[0-9a-fA-F]{3,8}$/.test(itemRaw.symbolColor.trim())
+          ? itemRaw.symbolColor.trim()
+          : '#FFFFFF';
+
+      const presetKey = validPresetKeys.includes(
+        itemRaw.presetKey as MessengerPresetKey
+      )
+        ? (itemRaw.presetKey as MessengerPresetKey)
+        : undefined;
+
+      dockItems.push({
+        id:
+          typeof itemRaw.id === 'string' && itemRaw.id.trim().length > 0
+            ? itemRaw.id.trim().slice(0, 64)
+            : `msg-${idx + 1}`,
+        title:
+          typeof itemRaw.title === 'string' && itemRaw.title.trim().length > 0
+            ? itemRaw.title.trim().slice(0, 48)
+            : 'Messenger',
+        url: safeUrl,
+        enabled:
+          typeof itemRaw.enabled === 'boolean' ? itemRaw.enabled : true,
+        iconMode,
+        svgIconId,
+        customIconDataUrl,
+        bgMode,
+        bgColor,
+        symbolColorMode,
+        symbolColor,
+        isPreset: Boolean(itemRaw.isPreset),
+        presetKey,
+      });
+    });
+  }
+
+  const messengerDock: MessengerDockConfig = {
+    showDock:
+      typeof dockRaw.showDock === 'boolean'
+        ? dockRaw.showDock
+        : defDock.showDock,
+    dockSize: validDockSizes.includes(dockRaw.dockSize as MessengerDockSize)
+      ? (dockRaw.dockSize as MessengerDockSize)
+      : defDock.dockSize,
+    items: dockItems.length > 0 ? dockItems : defDock.items,
+  };
+
+  return {
+    version: defaults.version,
+    settings,
+    workspaces,
+    activeWorkspaceId,
+    widgets: {
+      enabled,
+      opacity: clampNum(wRaw.opacity, 0.45, 0.95, defW.opacity),
+      weather,
+      notes,
+      calculatorHistory,
+      currency,
+      positions,
+    },
+    messengerDock,
+  };
+}
+
+/**
+ * Parse an untrusted JSON string (protected against prototype pollution) and sanitize its schema.
+ */
+export function parseAndSanitizeAppState(
+  jsonString: string,
+  defaults: NexusAppState = createDefaultAppState()
+): NexusAppState | null {
+  try {
+    const parsed = safeJsonParse(jsonString);
+    return sanitizeAppStateObject(parsed, defaults);
+  } catch {
+    return null;
+  }
+}
+
+export async function loadAppState(): Promise<NexusAppState> {
+  const fallback = createDefaultAppState();
+  const chromeStore = getChromeLocalStorage();
+
+  if (chromeStore) {
+    return new Promise((resolve) => {
+      try {
+        chromeStore.get([STORAGE_KEY], (res) => {
+          const saved = res?.[STORAGE_KEY];
+          const sanitized = sanitizeAppStateObject(saved, fallback);
+          resolve(sanitized ?? fallback);
+        });
+      } catch {
+        resolve(fallback);
+      }
+    });
+  }
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+    const sanitized = parseAndSanitizeAppState(raw, fallback);
+    return sanitized ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export interface SaveStateResult {
+  ok: boolean;
+  quotaExceeded: boolean;
+}
+
+export async function saveAppState(
+  state: NexusAppState
+): Promise<SaveStateResult> {
+  const chromeStore = getChromeLocalStorage();
+  if (chromeStore) {
+    return new Promise((resolve) => {
+      try {
+        chromeStore.set({ [STORAGE_KEY]: state }, () => {
+          if (hasChromeRuntimeLastError()) {
+            // Retry without heavy custom wallpaper so bookmarks/settings are never lost
+            const lighterState: NexusAppState = {
+              ...state,
+              settings: {
+                ...state.settings,
+                wallpaperType:
+                  state.settings.wallpaperType === 'custom'
+                    ? 'gradient'
+                    : state.settings.wallpaperType,
+                customWallpaperDataUrl: undefined,
+              },
+            };
+            chromeStore.set({ [STORAGE_KEY]: lighterState }, () => {
+              resolve({ ok: false, quotaExceeded: true });
+            });
+            return;
+          }
+          resolve({ ok: true, quotaExceeded: false });
+        });
+      } catch {
+        resolve({ ok: false, quotaExceeded: true });
+      }
+    });
+  }
+
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return { ok: true, quotaExceeded: false };
+  } catch {
+    // QuotaExceededError fallback: strip heavy custom wallpaper data URL so bookmarks & notes still save
+    try {
+      const lighterState: NexusAppState = {
+        ...state,
+        settings: {
+          ...state.settings,
+          wallpaperType:
+            state.settings.wallpaperType === 'custom'
+              ? 'gradient'
+              : state.settings.wallpaperType,
+          customWallpaperDataUrl: undefined,
+        },
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(lighterState));
+    } catch {
+      // Ignore secondary failure
+    }
+    return { ok: false, quotaExceeded: true };
+  }
+}
+
+export function loadLocalCache<T>(key: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(`nexus_cache_${key}`);
+    if (!raw) return null;
+    return safeJsonParse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocalCache<T>(key: string, value: T): void {
+  try {
+    window.localStorage.setItem(`nexus_cache_${key}`, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors on transient cache
+  }
+}

@@ -1,0 +1,397 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Search,
+  ChevronDown,
+  ExternalLink,
+  Layers,
+  ArrowRight,
+  X,
+  GripVertical,
+} from 'lucide-react';
+import { useApp } from '../../state/AppContext';
+import {
+  extractDomain,
+  filterBookmarksByQuery,
+  filterTabsByQuery,
+  openSafeHttpUrl,
+  SEARCH_ENGINES,
+} from '../../state/domain';
+import { BrowserTabItem, SearchEngineId } from '../../state/types';
+import { formatText } from '../../i18n';
+import { activateBrowserTab, queryOpenTabs } from '../../platform/tabs';
+import { SiteIcon } from './SiteIcon';
+import { DesktopDraggable } from '../layout/DesktopDraggable';
+
+interface SearchBarProps {
+  searchQuery: string;
+  onSearchQueryChange: (q: string) => void;
+}
+
+const ENGINE_ORDER: SearchEngineId[] = [
+  'google',
+  'yandex',
+  'duckduckgo',
+  'bing',
+  'perplexity',
+];
+
+export const SearchBar: React.FC<SearchBarProps> = ({
+  searchQuery,
+  onSearchQueryChange,
+}) => {
+  const { state, t, updateSettings } = useApp();
+  const [engineMenuOpen, setEngineMenuOpen] = useState(false);
+  const [openTabs, setOpenTabs] = useState<BrowserTabItem[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState<number>(0);
+  const [isFocused, setIsFocused] = useState<boolean>(false);
+  const [openUpward, setOpenUpward] = useState<boolean>(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const currentEngine =
+    SEARCH_ENGINES[state.settings.defaultSearchEngine] || SEARCH_ENGINES.google;
+
+  useEffect(() => {
+    if (state.settings.autoFocusSearch && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [state.settings.autoFocusSearch]);
+
+  useEffect(() => {
+    let active = true;
+    if (searchQuery.trim().length > 0) {
+      queryOpenTabs().then((tabs) => {
+        if (active) setOpenTabs(tabs);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setEngineMenuOpen(false);
+        setIsFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  // Gather all bookmarks from all workspaces for instant Spotlight suggestions
+  const allWorkspaceItems = state.workspaces.flatMap((ws) => ws.items);
+  const matchedBookmarks = filterBookmarksByQuery(
+    allWorkspaceItems,
+    searchQuery
+  ).slice(0, 5);
+  const matchedTabs =
+    searchQuery.trim().length > 0
+      ? filterTabsByQuery(openTabs, searchQuery).slice(0, 4)
+      : [];
+
+  const totalSuggestions = matchedBookmarks.length + matchedTabs.length;
+
+  const openUrl = (url: string) => {
+    openSafeHttpUrl(url, state.settings.openInNewTab);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (totalSuggestions > 0) {
+        setSelectedIndex((prev) => (prev + 1) % (totalSuggestions + 1));
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (totalSuggestions > 0) {
+        setSelectedIndex(
+          (prev) => (prev - 1 + totalSuggestions + 1) % (totalSuggestions + 1)
+        );
+      }
+    } else if (e.key === 'Escape') {
+      onSearchQueryChange('');
+      setIsFocused(false);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const q = searchQuery.trim();
+      if (!q) return;
+
+      if (selectedIndex > 0 && selectedIndex <= matchedBookmarks.length) {
+        const bm = matchedBookmarks[selectedIndex - 1];
+        openUrl(bm.url);
+        return;
+      }
+      if (
+        selectedIndex > matchedBookmarks.length &&
+        selectedIndex <= matchedBookmarks.length + matchedTabs.length
+      ) {
+        const tab = matchedTabs[selectedIndex - matchedBookmarks.length - 1];
+        activateBrowserTab(tab.id);
+        onSearchQueryChange('');
+        return;
+      }
+
+      openUrl(`${currentEngine.searchUrl}${encodeURIComponent(q)}`);
+    }
+  };
+
+  const cycleOrToggleEngine = () => {
+    setEngineMenuOpen((prev) => !prev);
+  };
+
+  const estimatedSearchWidth =
+    typeof window !== 'undefined'
+      ? Math.round(Math.min(680, Math.max(320, window.innerWidth * 0.46)))
+      : 662;
+
+  return (
+    <DesktopDraggable
+      id="search"
+      testId="floating-search-bar"
+      estimatedWidth={estimatedSearchWidth}
+      estimatedHeight={46}
+      elevated={engineMenuOpen || isFocused}
+      onPositionResolved={(pos, vp) => {
+        setOpenUpward(pos.y > vp.height * 0.55);
+      }}
+      style={{
+        width: 'clamp(320px, 46vw, 680px)',
+        maxWidth: 'calc(100vw - 32px)',
+      }}
+    >
+      <div ref={containerRef} className="relative w-full">
+        <div
+          style={
+            isFocused
+              ? {
+                  borderColor: 'var(--accent)',
+                  boxShadow: '0 0 0 2px var(--accent-soft), var(--panel-shadow)',
+                }
+              : undefined
+          }
+          className="macos-glass flex items-center gap-2.5 px-3.5 py-2 rounded-2xl transition-all duration-150"
+        >
+          {/* Subtle 6-Dot Drag Handle (Reveals on Hover) */}
+          <span
+            data-drag-handle="true"
+            aria-hidden="true"
+            className="flex items-center justify-center macos-text-muted opacity-55 group-hover:opacity-90 hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing shrink-0 -ml-1"
+          >
+            <GripVertical className="w-3.5 h-3.5" />
+          </span>
+
+          {/* Engine Selector Button */}
+          <div className="relative shrink-0" data-no-drag="true">
+            <button
+              type="button"
+              onClick={cycleOrToggleEngine}
+              aria-label={t.search.switchEngine}
+              className="macos-input-surface macos-row-hover flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: currentEngine.accentColor }}
+              />
+              <span>{currentEngine.name}</span>
+              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+            </button>
+
+            {engineMenuOpen && (
+              <div
+                data-no-drag="true"
+                className={`absolute left-0 ${
+                  openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
+                } w-44 macos-modal-surface rounded-xl p-1.5 shadow-2xl z-50 cursor-default`}
+              >
+                {ENGINE_ORDER.map((engId) => {
+                  const eng = SEARCH_ENGINES[engId];
+                  const isActive = eng.id === currentEngine.id;
+                  return (
+                    <button
+                      key={eng.id}
+                      type="button"
+                      onClick={() => {
+                        updateSettings({ defaultSearchEngine: eng.id });
+                        setEngineMenuOpen(false);
+                        inputRef.current?.focus();
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        isActive ? 'macos-accent-bg' : 'macos-row-hover'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: eng.accentColor }}
+                        />
+                        <span>{eng.name}</span>
+                      </span>
+                      {isActive && (
+                        <span className="text-[10px] opacity-90">✓</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <Search className="w-4 h-4 macos-text-muted shrink-0 ml-0.5 pointer-events-none" />
+
+          <input
+            ref={inputRef}
+            type="text"
+            data-no-drag="true"
+            value={searchQuery}
+            onFocus={() => setIsFocused(true)}
+            onChange={(e) => {
+              onSearchQueryChange(e.target.value);
+              setSelectedIndex(0);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={formatText(t.search.placeholder, {
+              engine: currentEngine.name,
+            })}
+            aria-label={formatText(t.search.placeholder, {
+              engine: currentEngine.name,
+            })}
+            className="flex-1 min-w-0 bg-transparent border-none outline-none text-sm font-medium macos-text-primary placeholder:opacity-60 cursor-text select-text pr-1"
+          />
+
+          {searchQuery.length > 0 && (
+            <button
+              type="button"
+              data-no-drag="true"
+              onClick={() => {
+                onSearchQueryChange('');
+                inputRef.current?.focus();
+              }}
+              aria-label="Очистить поиск"
+              className="p-1 rounded-lg macos-row-hover opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Spotlight Live Autocomplete Dropdown for Bookmarks + Open Tabs */}
+        {isFocused && searchQuery.trim().length > 0 && (
+          <div
+            data-no-drag="true"
+            className={`absolute left-0 right-0 ${
+              openUpward ? 'bottom-full mb-2' : 'top-full mt-2'
+            } macos-modal-surface rounded-2xl p-2 shadow-2xl z-50 max-h-96 overflow-y-auto cursor-default`}
+          >
+            {/* Primary Web Search Action */}
+            <button
+              type="button"
+              onClick={() =>
+                openUrl(
+                  `${currentEngine.searchUrl}${encodeURIComponent(
+                    searchQuery.trim()
+                  )}`
+                )
+              }
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs font-medium transition-colors cursor-pointer ${
+                selectedIndex === 0 ? 'macos-accent-bg' : 'macos-row-hover'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 truncate">
+                <Search className="w-4 h-4 shrink-0" />
+                <span className="truncate font-semibold">{searchQuery}</span>
+              </div>
+              <span className="text-[11px] opacity-80 whitespace-nowrap shrink-0 ml-2">
+                {formatText(t.search.pressEnter, { engine: currentEngine.name })}
+              </span>
+            </button>
+
+            {/* Matching Speed Dial Bookmarks */}
+            {matchedBookmarks.length > 0 && (
+              <div className="mt-2 pt-2 border-t macos-border-subtle">
+                <div className="px-3 py-1 text-[11px] font-semibold macos-text-muted">
+                  {t.search.matchesBookmarks}
+                </div>
+                {matchedBookmarks.map((bm, idx) => {
+                  const itemIdx = idx + 1;
+                  const isSelected = selectedIndex === itemIdx;
+                  return (
+                    <button
+                      key={bm.id}
+                      type="button"
+                      onClick={() => openUrl(bm.url)}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
+                        isSelected ? 'macos-accent-bg' : 'macos-row-hover'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <SiteIcon
+                          title={bm.title}
+                          url={bm.url}
+                          customIcon={bm.customIcon}
+                          brandColor={bm.brandColor}
+                          sizeClass="w-6 h-6"
+                          iconScaleClass="text-[10px]"
+                        />
+                        <span className="font-medium truncate">{bm.title}</span>
+                        <span className="opacity-65 truncate text-[11px]">
+                          · {extractDomain(bm.url)}
+                        </span>
+                      </div>
+                      <span className="flex items-center gap-1 text-[11px] opacity-80 whitespace-nowrap shrink-0 ml-2">
+                        <span>{t.search.openSite}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Matching Open Browser Tabs */}
+            {matchedTabs.length > 0 && (
+              <div className="mt-2 pt-2 border-t macos-border-subtle">
+                <div className="px-3 py-1 text-[11px] font-semibold macos-text-muted">
+                  {t.search.matchesTabs}
+                </div>
+                {matchedTabs.map((tab, idx) => {
+                  const itemIdx = matchedBookmarks.length + idx + 1;
+                  const isSelected = selectedIndex === itemIdx;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        activateBrowserTab(tab.id);
+                        setIsFocused(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
+                        isSelected ? 'macos-accent-bg' : 'macos-row-hover'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Layers className="w-4 h-4 shrink-0 opacity-75" />
+                        <span className="font-medium truncate">{tab.title}</span>
+                        <span className="opacity-65 truncate text-[11px]">
+                          · {extractDomain(tab.url)}
+                        </span>
+                      </div>
+                      <span className="flex items-center gap-1 text-[11px] opacity-80 whitespace-nowrap shrink-0 ml-2">
+                        <span>{t.search.switchTab}</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </DesktopDraggable>
+  );
+};

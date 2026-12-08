@@ -1,0 +1,1449 @@
+import React, { useState } from 'react';
+import {
+  X,
+  Palette,
+  Search,
+  LayoutGrid,
+  Database,
+  Upload,
+  Download,
+  RotateCcw,
+  CloudSun,
+  Calculator,
+  StickyNote,
+  Coins,
+  Terminal,
+  Check,
+  AlertCircle,
+  MessageCircle,
+  Pencil,
+  Plus,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+import { useApp } from '../../state/AppContext';
+import { MACOS_WALLPAPERS, SEARCH_ENGINES } from '../../state/domain';
+import {
+  MessengerDockSize,
+  SearchEngineId,
+  TileSize,
+  TileStyle,
+  WidgetId,
+} from '../../state/types';
+import {
+  ACCENT_PRESETS,
+  DesktopTextColorMode,
+  THEME_GALLERY_CARDS,
+} from '../../themes/themes';
+import { formatText } from '../../i18n';
+import { compressImageFile } from '../../platform/imageUtils';
+import { MessengerTileIcon } from '../dock/MessengerIcons';
+
+interface SettingsModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onOpenMessengerEditor?: (itemId: string) => void;
+  onOpenAddMessenger?: () => void;
+}
+
+type SettingsTabId = 'appearance' | 'messengers' | 'bookmarks' | 'widgets' | 'data';
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  isOpen,
+  onClose,
+  onOpenMessengerEditor,
+  onOpenAddMessenger,
+}) => {
+  const {
+    state,
+    t,
+    activeTheme,
+    updateSettings,
+    toggleWidget,
+    updateWidgetOpacity,
+    updateWeatherConfig,
+    updateCurrencyConfig,
+    resetAllElementPositions,
+    updateMessengerDock,
+    updateMessengerItem,
+    deleteMessengerItem,
+    moveMessengerItem,
+    resetMessengerItemToDefault,
+    resetMessengerDockToDefaults,
+    importFullState,
+    resetToFactoryDefaults,
+  } = useApp();
+
+  const [activeTab, setActiveTab] = useState<SettingsTabId>('appearance');
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'err'>('idle');
+  const [wallpaperError, setWallpaperError] = useState<string | null>(null);
+
+  if (!isOpen) return null;
+
+  const { settings, widgets, messengerDock } = state;
+  const isRu = settings.language === 'ru';
+
+  const handleWallpaperUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setWallpaperError(null);
+    try {
+      const compressedDataUrl = await compressImageFile(file, {
+        maxWidth: 1920,
+        maxHeight: 1080,
+        outputMime: 'image/jpeg',
+        quality: 0.82,
+      });
+      updateSettings({
+        syncWallpaperWithTheme: false,
+        wallpaperType: 'custom',
+        customWallpaperDataUrl: compressedDataUrl,
+      });
+    } catch (err) {
+      const code = err instanceof Error ? err.message : 'decode_failed';
+      if (code === 'invalid_mime') {
+        setWallpaperError(
+          isRu
+            ? 'Разрешены только PNG, JPEG или WebP (формат SVG заблокирован в целях безопасности).'
+            : 'Only PNG, JPEG, or WebP wallpapers are allowed (SVG is blocked for security).'
+        );
+      } else if (code === 'file_too_large') {
+        setWallpaperError(
+          isRu
+            ? 'Файл обоев слишком большой (максимум 8 МБ).'
+            : 'Wallpaper image is too large (max 8 MB).'
+        );
+      } else {
+        setWallpaperError(
+          isRu ? 'Не удалось загрузить изображение обоев.' : 'Failed to load wallpaper image.'
+        );
+      }
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleExportJson = () => {
+    const dataStr = JSON.stringify(state, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nexus-tab-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        const ok = importFullState(reader.result);
+        setImportStatus(ok ? 'ok' : 'err');
+        setTimeout(() => setImportStatus('idle'), 3000);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const WIDGET_META: Array<{
+    id: WidgetId;
+    title: string;
+    description: string;
+    icon: React.ReactNode;
+    accent: string;
+  }> = [
+    {
+      id: 'weather',
+      title: t.widgets.weather.name,
+      description: t.widgets.weather.description,
+      icon: <CloudSun className="w-5 h-5 text-sky-400" />,
+      accent: 'bg-sky-500/15',
+    },
+    {
+      id: 'calculator',
+      title: t.widgets.calculator.name,
+      description: t.widgets.calculator.description,
+      icon: <Calculator className="w-5 h-5 text-amber-400" />,
+      accent: 'bg-amber-500/15',
+    },
+    {
+      id: 'notes',
+      title: t.widgets.notes.name,
+      description: t.widgets.notes.description,
+      icon: <StickyNote className="w-5 h-5 text-yellow-400" />,
+      accent: 'bg-yellow-500/15',
+    },
+    {
+      id: 'currency',
+      title: t.widgets.currency.name,
+      description: t.widgets.currency.description,
+      icon: <Coins className="w-5 h-5 text-emerald-400" />,
+      accent: 'bg-emerald-500/15',
+    },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.settings.title}
+        data-testid="settings-modal-dialog"
+        className="macos-modal-surface w-full max-w-4xl h-[650px] max-h-[90vh] rounded-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* macOS System Settings Sidebar */}
+        <aside
+          data-testid="settings-modal-sidebar"
+          className="macos-sidebar-surface w-full md:w-60 border-b md:border-b-0 md:border-r p-4 flex flex-col justify-between shrink-0"
+        >
+          <div>
+            {/* Window traffic lights + title */}
+            <div className="flex items-center gap-2 px-2 pb-4 mb-2 border-b macos-border-subtle">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Закрыть настройки"
+                className="w-3.5 h-3.5 rounded-full bg-rose-500 hover:bg-rose-600 flex items-center justify-center cursor-pointer"
+              />
+              <span className="w-3.5 h-3.5 rounded-full bg-amber-400/80" />
+              <span className="w-3.5 h-3.5 rounded-full bg-emerald-500/80" />
+              <span className="ml-2 text-xs font-semibold tracking-tight macos-text-secondary">
+                {t.settings.title}
+              </span>
+            </div>
+
+            <nav className="flex md:flex-col gap-1 overflow-x-auto">
+              <button
+                type="button"
+                onClick={() => setActiveTab('appearance')}
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  activeTab === 'appearance'
+                    ? 'macos-accent-bg shadow-sm'
+                    : 'macos-row-hover macos-text-secondary'
+                }`}
+              >
+                <Palette className="w-4 h-4 shrink-0" />
+                <span>{t.settings.tabs.appearance}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('messengers')}
+                data-testid="settings-tab-messengers"
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  activeTab === 'messengers'
+                    ? 'macos-accent-bg shadow-sm'
+                    : 'macos-row-hover macos-text-secondary'
+                }`}
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>{t.settings.tabs.messengers}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('bookmarks')}
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  activeTab === 'bookmarks'
+                    ? 'macos-accent-bg shadow-sm'
+                    : 'macos-row-hover macos-text-secondary'
+                }`}
+              >
+                <Search className="w-4 h-4 shrink-0" />
+                <span>{t.settings.tabs.bookmarks}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('widgets')}
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  activeTab === 'widgets'
+                    ? 'macos-accent-bg shadow-sm'
+                    : 'macos-row-hover macos-text-secondary'
+                }`}
+              >
+                <LayoutGrid className="w-4 h-4 shrink-0" />
+                <span>{t.settings.tabs.widgets}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('data')}
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  activeTab === 'data'
+                    ? 'macos-accent-bg shadow-sm'
+                    : 'macos-row-hover macos-text-secondary'
+                }`}
+              >
+                <Database className="w-4 h-4 shrink-0" />
+                <span>{t.settings.tabs.data}</span>
+              </button>
+            </nav>
+          </div>
+
+          <div className="hidden md:block px-2 pt-3 border-t macos-border-subtle text-[11px] macos-text-muted">
+            Nexus Tab · Manifest V3
+          </div>
+        </aside>
+
+        {/* Settings Main Content Area */}
+        <div className="flex-1 flex flex-col min-h-0">
+          <div className="flex items-center justify-between px-6 py-4 border-b macos-border-subtle">
+            <h3 className="text-base font-semibold macos-text-primary">
+              {t.settings.tabs[activeTab]}
+            </h3>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close settings"
+              className="p-1.5 rounded-xl macos-row-hover cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            {/* TAB 1: APPEARANCE */}
+            {activeTab === 'appearance' && (
+              <>
+                {/* 10-Theme Visual Preview Card Gallery (2–3 per row) */}
+                <div
+                  data-testid="settings-theme-gallery-section"
+                  className="macos-card-surface p-4 rounded-2xl space-y-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold macos-text-primary">
+                      {t.settings.appearance.theme}
+                    </span>
+                    <span className="text-[11px] macos-text-muted font-medium">
+                      {t.settings.appearance.themes[settings.theme]}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {THEME_GALLERY_CARDS.map((card) => {
+                      const isSelected = settings.theme === card.id;
+                      const label = t.settings.appearance.themes[card.id];
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          onClick={() => updateSettings({ theme: card.id })}
+                          aria-pressed={isSelected}
+                          data-testid={`theme-card-${card.id}`}
+                          style={
+                            isSelected
+                              ? {
+                                  borderColor: 'var(--accent)',
+                                  backgroundColor: 'var(--surface-active)',
+                                  boxShadow: '0 0 0 2px var(--accent-soft)',
+                                }
+                              : {
+                                  borderColor: 'var(--border-subtle)',
+                                  backgroundColor: 'var(--surface-input)',
+                                }
+                          }
+                          className="group relative rounded-2xl p-2 text-left border-2 transition-transform duration-150 cursor-pointer flex flex-col gap-2 macos-row-hover"
+                        >
+                          {/* Theme Miniature Preview Thumbnail */}
+                          <div
+                            className="relative w-full h-14 rounded-xl overflow-hidden p-2 flex flex-col justify-between border"
+                            style={{
+                              background: card.previewGradient,
+                              borderColor: card.previewGlassBorder,
+                            }}
+                          >
+                            {/* Top Mini Glass Bar + Accent Circle */}
+                            <div className="flex items-center justify-between gap-1.5">
+                              <div
+                                className="h-2.5 flex-1 rounded-full border"
+                                style={{
+                                  background: card.previewGlassBg,
+                                  borderColor: card.previewGlassBorder,
+                                }}
+                              />
+                              <span
+                                className="w-3 h-3 rounded-full shrink-0 border border-white/40 shadow-xs"
+                                style={{ backgroundColor: card.previewAccent }}
+                              />
+                            </div>
+
+                            {/* Bottom Mini Tile Dots */}
+                            <div className="flex items-center justify-center gap-1.5 pb-0.5">
+                              {[0, 1, 2, 3].map((dotIdx) => (
+                                <span
+                                  key={dotIdx}
+                                  className="w-3 h-3 rounded-[4px] border"
+                                  style={{
+                                    background: card.previewTileBg,
+                                    borderColor: card.previewGlassBorder,
+                                  }}
+                                />
+                              ))}
+                            </div>
+
+                            {/* Active Checkmark Badge */}
+                            {isSelected && (
+                              <span className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full macos-accent-bg flex items-center justify-center shadow-sm">
+                                <Check className="w-2.5 h-2.5 stroke-[2.8]" />
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Localized Theme Name */}
+                          <div className="flex items-center justify-between gap-1 px-0.5">
+                            <span className="text-[11px] font-semibold tracking-tight truncate macos-text-primary">
+                              {label}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* macOS System Settings Accent Color Selector + Desktop Text Contrast */}
+                <div className="macos-card-surface p-4 rounded-2xl space-y-4">
+                  {/* Accent Color Swatches Row */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold macos-text-primary">
+                        {t.settings.appearance.accentColor}
+                      </span>
+                      <span className="text-[11px] macos-text-muted font-medium">
+                        {t.settings.appearance.accents[settings.accentColor]}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* 1. Default from active theme */}
+                      <button
+                        type="button"
+                        onClick={() => updateSettings({ accentColor: 'theme' })}
+                        aria-label={t.settings.appearance.accents.theme}
+                        aria-pressed={settings.accentColor === 'theme'}
+                        data-testid="accent-swatch-theme"
+                        style={
+                          settings.accentColor === 'theme'
+                            ? {
+                                borderColor: 'var(--accent)',
+                                backgroundColor: 'var(--surface-active)',
+                              }
+                            : {
+                                borderColor: 'var(--border-subtle)',
+                                backgroundColor: 'var(--surface-input)',
+                              }
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-medium border transition-all cursor-pointer macos-row-hover"
+                      >
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0"
+                          style={{ backgroundColor: activeTheme.tokens.accent }}
+                        />
+                        <span>{t.settings.appearance.accents.theme}</span>
+                      </button>
+
+                      {/* 2. Named macOS System Settings Color Circles */}
+                      {ACCENT_PRESETS.map((preset) => {
+                        const isSelected = settings.accentColor === preset.id;
+                        const label = t.settings.appearance.accents[preset.id];
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => updateSettings({ accentColor: preset.id })}
+                            aria-label={label}
+                            aria-pressed={isSelected}
+                            data-testid={`accent-swatch-${preset.id}`}
+                            style={{ backgroundColor: preset.color }}
+                            className={`w-6 h-6 rounded-full flex items-center justify-center border transition-transform cursor-pointer ${
+                              isSelected
+                                ? 'scale-110 border-white ring-2 ring-[var(--border-strong)] shadow-sm'
+                                : 'border-white/30 hover:scale-105'
+                            }`}
+                          >
+                            {isSelected && (
+                              <Check
+                                className="w-3.5 h-3.5 stroke-[2.8]"
+                                style={{ color: preset.contrastText }}
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+
+                      {/* 3. Custom Native Color Picker (<input type="color">) */}
+                      <label
+                        data-testid="accent-swatch-custom"
+                        style={
+                          settings.accentColor === 'custom'
+                            ? {
+                                borderColor: 'var(--accent)',
+                                backgroundColor: 'var(--surface-active)',
+                              }
+                            : {
+                                borderColor: 'var(--border-subtle)',
+                                backgroundColor: 'var(--surface-input)',
+                              }
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer macos-row-hover"
+                      >
+                        <input
+                          type="color"
+                          aria-label={t.settings.appearance.accents.custom}
+                          value={settings.customAccentColor}
+                          onChange={(e) =>
+                            updateSettings({
+                              accentColor: 'custom',
+                              customAccentColor: e.target.value,
+                            })
+                          }
+                          className="w-4 h-4 rounded-full border-0 p-0 bg-transparent cursor-pointer"
+                        />
+                        <span>{t.settings.appearance.accents.custom}</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Desktop Text Contrast Quick Switcher (Auto / Light / Dark) */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t macos-border-subtle">
+                    <span className="text-xs font-semibold macos-text-primary">
+                      {t.settings.appearance.desktopTextColor}
+                    </span>
+                    <div className="macos-input-surface inline-flex p-1 rounded-xl gap-1">
+                      {(
+                        [
+                          ['auto', t.settings.appearance.desktopTextAuto],
+                          ['light', t.settings.appearance.desktopTextLight],
+                          ['dark', t.settings.appearance.desktopTextDark],
+                        ] as Array<[DesktopTextColorMode, string]>
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => updateSettings({ desktopTextColorMode: mode })}
+                          data-testid={`desktop-text-mode-${mode}`}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                            settings.desktopTextColorMode === mode
+                              ? 'macos-accent-bg shadow-xs'
+                              : 'macos-text-secondary macos-row-hover'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tile Style & Size */}
+                <div className="macos-card-surface p-4 rounded-2xl space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold macos-text-primary">
+                      {t.settings.appearance.tileStyle}
+                    </span>
+                    <div className="macos-input-surface inline-flex p-1 rounded-xl gap-1">
+                      {(
+                        [
+                          ['squircle', t.settings.appearance.styleSquircle],
+                          ['cards', t.settings.appearance.styleCards],
+                        ] as Array<[TileStyle, string]>
+                      ).map(([style, label]) => (
+                        <button
+                          key={style}
+                          type="button"
+                          onClick={() => updateSettings({ tileStyle: style })}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                            settings.tileStyle === style
+                              ? 'macos-accent-bg shadow-xs'
+                              : 'macos-text-secondary macos-row-hover'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t macos-border-subtle">
+                    <span className="text-xs font-semibold macos-text-primary">
+                      {t.settings.appearance.tileSize}
+                    </span>
+                    <div className="macos-input-surface inline-flex p-1 rounded-xl gap-1">
+                      {(
+                        [
+                          ['small', t.settings.appearance.sizeSmall],
+                          ['medium', t.settings.appearance.sizeMedium],
+                          ['large', t.settings.appearance.sizeLarge],
+                        ] as Array<[TileSize, string]>
+                      ).map(([sz, label]) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => updateSettings({ tileSize: sz })}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            settings.tileSize === sz
+                              ? 'macos-accent-bg shadow-xs'
+                              : 'macos-text-secondary macos-row-hover'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Columns & Spacing Sliders */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t macos-border-subtle">
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-medium">{t.settings.appearance.columns}</span>
+                        <span className="font-mono tabular-nums macos-text-muted">
+                          {settings.columns}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={4}
+                        max={8}
+                        step={1}
+                        value={settings.columns}
+                        onChange={(e) => updateSettings({ columns: Number(e.target.value) })}
+                        className="w-full macos-accent-control cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-medium">{t.settings.appearance.gap}</span>
+                        <span className="font-mono tabular-nums macos-text-muted">
+                          {settings.gridGap}px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={16}
+                        max={40}
+                        step={2}
+                        value={settings.gridGap}
+                        onChange={(e) => updateSettings({ gridGap: Number(e.target.value) })}
+                        className="w-full macos-accent-control cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Wallpapers */}
+                <div className="macos-card-surface p-4 rounded-2xl space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold macos-text-primary">
+                      {t.settings.appearance.wallpaper}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <label className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{t.settings.appearance.customWallpaper}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleWallpaperUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      <label className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium cursor-pointer">
+                        <span>{t.settings.appearance.solidColor}</span>
+                        <input
+                          type="color"
+                          value={settings.solidColor}
+                          onChange={(e) =>
+                            updateSettings({
+                              syncWallpaperWithTheme: false,
+                              wallpaperType: 'solid',
+                              solidColor: e.target.value,
+                            })
+                          }
+                          className="w-5 h-5 rounded border-0 cursor-pointer bg-transparent"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {wallpaperError && (
+                    <div
+                      role="alert"
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-medium"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{wallpaperError}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {MACOS_WALLPAPERS.map((wp) => {
+                      const isSelected =
+                        settings.wallpaperType === 'gradient' &&
+                        (settings.syncWallpaperWithTheme
+                          ? activeTheme.defaultWallpaperId === wp.id
+                          : settings.wallpaperId === wp.id);
+                      return (
+                        <button
+                          key={wp.id}
+                          type="button"
+                          onClick={() =>
+                            updateSettings({
+                              syncWallpaperWithTheme: false,
+                              wallpaperType: 'gradient',
+                              wallpaperId: wp.id,
+                            })
+                          }
+                          style={{
+                            background: wp.previewGradient,
+                            borderColor: isSelected
+                              ? 'var(--accent)'
+                              : 'var(--border-subtle)',
+                          }}
+                          className={`group relative h-16 rounded-xl overflow-hidden border-2 transition-all cursor-pointer text-left p-2 flex items-end ${
+                            isSelected ? 'shadow-sm' : 'hover:opacity-95'
+                          }`}
+                        >
+                          <span
+                            style={{
+                              textShadow: '0 1px 4px rgba(0, 0, 0, 0.75)',
+                            }}
+                            className="text-[11px] font-semibold text-white truncate"
+                          >
+                            {wp.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Blur, Dimming & Panel Opacity Sliders */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t macos-border-subtle">
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-medium">{t.settings.appearance.blur}</span>
+                        <span className="font-mono tabular-nums macos-text-muted">
+                          {settings.wallpaperBlur}px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={24}
+                        step={1}
+                        value={settings.wallpaperBlur}
+                        onChange={(e) =>
+                          updateSettings({ wallpaperBlur: Number(e.target.value) })
+                        }
+                        className="w-full macos-accent-control cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-medium">{t.settings.appearance.dim}</span>
+                        <span className="font-mono tabular-nums macos-text-muted">
+                          {settings.wallpaperDim}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={70}
+                        step={5}
+                        value={settings.wallpaperDim}
+                        onChange={(e) =>
+                          updateSettings({ wallpaperDim: Number(e.target.value) })
+                        }
+                        className="w-full macos-accent-control cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-medium">
+                          {t.settings.appearance.panelOpacity}
+                        </span>
+                        <span className="font-mono tabular-nums macos-text-muted">
+                          {Math.round(settings.panelOpacity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.5}
+                        max={0.95}
+                        step={0.05}
+                        value={settings.panelOpacity}
+                        onChange={(e) =>
+                          updateSettings({ panelOpacity: Number(e.target.value) })
+                        }
+                        className="w-full macos-accent-control cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Animations Toggle */}
+                  <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                    <span className="text-xs font-medium">
+                      {t.settings.appearance.animations}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={settings.animationsEnabled}
+                      onChange={(e) =>
+                        updateSettings({ animationsEnabled: e.target.checked })
+                      }
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Show Nexus Tab Logo Toggle */}
+                  <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                    <span className="text-xs font-medium">
+                      {t.settings.appearance.showLogo}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={settings.showLogo !== false}
+                      onChange={(e) =>
+                        updateSettings({ showLogo: e.target.checked })
+                      }
+                      aria-label={t.settings.appearance.showLogo}
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Show Bottom Messenger Dock Toggle */}
+                  <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                    <span className="text-xs font-medium">
+                      {t.settings.appearance.showMessengerDock}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={messengerDock.showDock}
+                      onChange={(e) =>
+                        updateMessengerDock({ showDock: e.target.checked })
+                      }
+                      aria-label={t.settings.appearance.showMessengerDock}
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Reset All Floating Element Positions */}
+                  <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                    <span className="text-xs macos-text-secondary">
+                      {t.settings.appearance.resetAllPositions}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={resetAllElementPositions}
+                      className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{t.settings.appearance.resetAllPositions}</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* TAB 2: MESSENGER DOCK (macOS Dock) */}
+            {activeTab === 'messengers' && (
+              <div className="space-y-4">
+                {/* Dock Visibility & Icon Size Card */}
+                <div className="macos-card-surface p-4 rounded-2xl space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold macos-text-primary">
+                      {t.settings.messengers.showDock}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={messengerDock.showDock}
+                      onChange={(e) =>
+                        updateMessengerDock({ showDock: e.target.checked })
+                      }
+                      aria-label={t.settings.messengers.showDock}
+                      data-testid="settings-toggle-messenger-dock"
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t macos-border-subtle">
+                    <span className="text-xs font-medium macos-text-secondary">
+                      {t.settings.messengers.dockSize}
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          {
+                            id: 'compact',
+                            label: t.settings.messengers.sizeCompact,
+                          },
+                          {
+                            id: 'normal',
+                            label: t.settings.messengers.sizeNormal,
+                          },
+                          {
+                            id: 'large',
+                            label: t.settings.messengers.sizeLarge,
+                          },
+                        ] as Array<{ id: MessengerDockSize; label: string }>
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            updateMessengerDock({ dockSize: opt.id })
+                          }
+                          data-testid={`settings-dock-size-${opt.id}`}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer whitespace-nowrap ${
+                            messengerDock.dockSize === opt.id
+                              ? 'macos-accent-bg border-transparent shadow-sm'
+                              : 'macos-input-surface macos-row-hover'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Messengers List & Actions */}
+                <div className="macos-card-surface p-4 rounded-2xl space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold macos-text-primary">
+                      {t.settings.messengers.listTitle}
+                    </span>
+                    {onOpenAddMessenger && (
+                      <button
+                        type="button"
+                        onClick={onOpenAddMessenger}
+                        data-testid="settings-add-messenger-btn"
+                        className="macos-accent-bg inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-sm cursor-pointer whitespace-nowrap"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{t.settings.messengers.addMessenger}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    {messengerDock.items.map((item, idx) => (
+                      <div
+                        key={item.id}
+                        data-testid={`settings-messenger-row-${item.id}`}
+                        className="macos-input-surface p-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <MessengerTileIcon item={item} size="compact" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold macos-text-primary truncate">
+                              {item.title}
+                            </div>
+                            <div className="text-[11px] macos-text-muted truncate max-w-[240px]">
+                              {item.url}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => moveMessengerItem(item.id, 'left')}
+                            aria-label={`${t.settings.messengers.moveLeft} ${item.title}`}
+                            className="macos-card-surface macos-row-hover p-1.5 rounded-xl disabled:opacity-35 cursor-pointer"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === messengerDock.items.length - 1}
+                            onClick={() => moveMessengerItem(item.id, 'right')}
+                            aria-label={`${t.settings.messengers.moveRight} ${item.title}`}
+                            className="macos-card-surface macos-row-hover p-1.5 rounded-xl disabled:opacity-35 cursor-pointer"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+
+                          {onOpenMessengerEditor && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenMessengerEditor(item.id)}
+                              data-testid={`settings-customize-messenger-${item.id}`}
+                              className="macos-card-surface macos-row-hover inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                              <Pencil className="w-3 h-3 macos-accent-text" />
+                              <span>{t.settings.messengers.customizeIcon}</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => resetMessengerItemToDefault(item.id)}
+                            aria-label={`${t.settings.messengers.resetItemDefault} ${item.title}`}
+                            className="macos-card-surface macos-row-hover p-1.5 rounded-xl cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+
+                          {!item.isPreset && messengerDock.items.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => deleteMessengerItem(item.id)}
+                              aria-label={`Удалить ${item.title}`}
+                              className="p-1.5 rounded-xl text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          <input
+                            type="checkbox"
+                            checked={item.enabled}
+                            onChange={(e) =>
+                              updateMessengerItem(item.id, {
+                                enabled: e.target.checked,
+                              })
+                            }
+                            aria-label={`Включить ${item.title}`}
+                            className="ml-1 w-4 h-4 macos-accent-control rounded cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 border-t macos-border-subtle flex justify-end">
+                    <button
+                      type="button"
+                      onClick={resetMessengerDockToDefaults}
+                      data-testid="settings-reset-all-dock-btn"
+                      className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{t.settings.messengers.resetAllDock}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: BOOKMARKS & SEARCH */}
+            {activeTab === 'bookmarks' && (
+              <div className="macos-card-surface p-4 rounded-2xl space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium">{t.settings.bookmarks.showSearch}</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showSearchBar}
+                    onChange={(e) => updateSettings({ showSearchBar: e.target.checked })}
+                    className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                  <span className="text-xs font-medium">
+                    {t.settings.bookmarks.defaultEngine}
+                  </span>
+                  <select
+                    value={settings.defaultSearchEngine}
+                    onChange={(e) =>
+                      updateSettings({
+                        defaultSearchEngine: e.target.value as SearchEngineId,
+                      })
+                    }
+                    className="macos-input-surface px-3 py-1.5 rounded-xl text-xs font-semibold outline-none cursor-pointer"
+                  >
+                    {Object.values(SEARCH_ENGINES).map((eng) => (
+                      <option key={eng.id} value={eng.id}>
+                        {eng.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                  <span className="text-xs font-medium">
+                    {t.settings.bookmarks.openInNewTab}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settings.openInNewTab}
+                    onChange={(e) => updateSettings({ openInNewTab: e.target.checked })}
+                    className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                  <span className="text-xs font-medium">
+                    {t.settings.bookmarks.autoFocusSearch}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settings.autoFocusSearch}
+                    onChange={(e) => updateSettings({ autoFocusSearch: e.target.checked })}
+                    className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                  <span className="text-xs font-medium">
+                    {t.settings.bookmarks.showTabManagerButton}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showTabManagerButton}
+                    onChange={(e) =>
+                      updateSettings({ showTabManagerButton: e.target.checked })
+                    }
+                    className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                  <span className="text-xs font-medium">
+                    {t.settings.bookmarks.refreshInterval}
+                  </span>
+                  <select
+                    value={settings.refreshIntervalMinutes}
+                    onChange={(e) =>
+                      updateSettings({
+                        refreshIntervalMinutes: Number(e.target.value),
+                      })
+                    }
+                    className="macos-input-surface px-3 py-1.5 rounded-xl text-xs font-semibold outline-none cursor-pointer"
+                  >
+                    {[5, 15, 30, 60].map((min) => (
+                      <option key={min} value={min}>
+                        {formatText(t.settings.bookmarks.minutes, { min })}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: WIDGETS (ALL OFF BY DEFAULT) */}
+            {activeTab === 'widgets' && (
+              <div className="space-y-4">
+                <p className="text-xs macos-text-secondary leading-relaxed">
+                  {t.settings.widgets.subtitle}
+                </p>
+
+                <div className="space-y-3">
+                  {WIDGET_META.map((w) => {
+                    const isEnabled = widgets.enabled[w.id];
+                    return (
+                      <div
+                        key={w.id}
+                        className="macos-card-surface p-4 rounded-2xl space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${w.accent}`}
+                            >
+                              {w.icon}
+                            </div>
+                            <div>
+                              <div className="text-xs font-semibold macos-text-primary">
+                                {w.title}
+                              </div>
+                              <div className="text-[11px] macos-text-muted">
+                                {w.description}
+                              </div>
+                            </div>
+                          </div>
+
+                          <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input
+                              type="checkbox"
+                              checked={isEnabled}
+                              onChange={() => toggleWidget(w.id)}
+                              aria-label={`Включить виджет ${w.title}`}
+                              className="sr-only peer macos-switch-input"
+                            />
+                            <div
+                              style={
+                                !isEnabled
+                                  ? { backgroundColor: 'var(--surface-input)' }
+                                  : undefined
+                              }
+                              className="macos-switch-track w-10 h-6 border macos-border-subtle peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"
+                            />
+                          </label>
+                        </div>
+
+                        {/* Individual Widget Quick Settings when enabled */}
+                        {isEnabled && w.id === 'weather' && (
+                          <div className="pt-3 border-t macos-border-subtle space-y-2.5 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <span className="macos-text-secondary">
+                                Единицы измерения температуры:
+                              </span>
+                              <div className="macos-input-surface inline-flex p-0.5 rounded-lg">
+                                {(['C', 'F'] as const).map((u) => (
+                                  <button
+                                    key={u}
+                                    type="button"
+                                    onClick={() => updateWeatherConfig({ unit: u })}
+                                    className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                                      widgets.weather.unit === u
+                                        ? 'macos-accent-bg'
+                                        : 'macos-text-secondary macos-row-hover'
+                                    }`}
+                                  >
+                                    °{u}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <span className="macos-text-secondary">
+                                {t.widgets.weather.displayModeLabel}:
+                              </span>
+                              <div className="macos-input-surface inline-flex p-0.5 rounded-lg">
+                                {(['full', 'mini'] as const).map((mode) => (
+                                  <button
+                                    key={mode}
+                                    type="button"
+                                    onClick={() =>
+                                      updateWeatherConfig({ displayMode: mode })
+                                    }
+                                    className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                                      (widgets.weather.displayMode || 'full') === mode
+                                        ? 'macos-accent-bg'
+                                        : 'macos-text-secondary macos-row-hover'
+                                    }`}
+                                  >
+                                    {mode === 'full'
+                                      ? t.widgets.weather.modeFull
+                                      : t.widgets.weather.modeMini}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-end pt-0.5">
+                              <button
+                                type="button"
+                                onClick={resetAllElementPositions}
+                                className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>{t.settings.widgets.resetAllPositions}</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {isEnabled && w.id === 'currency' && (
+                          <div className="pt-3 border-t macos-border-subtle flex flex-wrap items-center justify-between gap-3 text-xs">
+                            <span className="macos-text-secondary">
+                              {t.widgets.currency.baseCurrency}:
+                            </span>
+                            <div className="macos-input-surface inline-flex p-0.5 rounded-lg">
+                              {(['USD', 'EUR', 'RUB', 'CNY'] as const).map((cur) => (
+                                <button
+                                  key={cur}
+                                  type="button"
+                                  onClick={() =>
+                                    updateCurrencyConfig({ baseCurrency: cur })
+                                  }
+                                  className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                                    widgets.currency.baseCurrency === cur
+                                      ? 'macos-accent-bg'
+                                      : 'macos-text-secondary macos-row-hover'
+                                  }`}
+                                >
+                                  {cur}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Global Widget Opacity */}
+                <div className="macos-card-surface p-4 rounded-2xl">
+                  <div className="flex justify-between text-xs mb-1.5">
+                    <span className="font-medium">{t.settings.widgets.opacityLabel}</span>
+                    <span className="font-mono tabular-nums macos-text-muted">
+                      {Math.round(widgets.opacity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.45}
+                    max={0.95}
+                    step={0.05}
+                    value={widgets.opacity}
+                    onChange={(e) => updateWidgetOpacity(Number(e.target.value))}
+                    className="w-full macos-accent-control cursor-pointer"
+                  />
+                </div>
+
+                {/* Reset All Floating Elements & Widgets Layout */}
+                <div className="macos-card-surface p-4 rounded-2xl flex items-center justify-between gap-3">
+                  <span className="text-xs font-medium macos-text-secondary">
+                    {t.settings.widgets.resetAllPositions}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetAllElementPositions}
+                    className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{t.settings.widgets.resetAllPositions}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: DATA, LANGUAGE & EXTENSION GUIDE */}
+            {activeTab === 'data' && (
+              <div className="space-y-4">
+                {/* Language Switcher */}
+                <div className="macos-card-surface p-4 rounded-2xl flex items-center justify-between">
+                  <span className="text-xs font-semibold">{t.settings.data.language}</span>
+                  <div className="macos-input-surface inline-flex p-1 rounded-xl gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({ language: 'ru' })}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                        settings.language === 'ru'
+                          ? 'macos-accent-bg'
+                          : 'macos-text-secondary macos-row-hover'
+                      }`}
+                    >
+                      Русский (RU)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({ language: 'en' })}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                        settings.language === 'en'
+                          ? 'macos-accent-bg'
+                          : 'macos-text-secondary macos-row-hover'
+                      }`}
+                    >
+                      English (EN)
+                    </button>
+                  </div>
+                </div>
+
+                {/* JSON Backup Export / Import / Reset */}
+                <div className="macos-card-surface p-4 rounded-2xl space-y-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleExportJson}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl macos-accent-bg text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{t.settings.data.exportJson}</span>
+                    </button>
+
+                    <label className="macos-input-surface macos-row-hover inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{t.settings.data.importJson}</span>
+                      <input
+                        type="file"
+                        accept="application/json"
+                        onChange={handleImportJson}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {importStatus === 'ok' && (
+                      <span className="inline-flex items-center gap-1 text-xs text-emerald-400 font-medium">
+                        <Check className="w-3.5 h-3.5" />{' '}
+                        {isRu ? 'Импортировано!' : 'Imported!'}
+                      </span>
+                    )}
+                    {importStatus === 'err' && (
+                      <span className="inline-flex items-center gap-1 text-xs text-rose-400 font-medium">
+                        <AlertCircle className="w-3.5 h-3.5" />{' '}
+                        {isRu
+                          ? 'Ошибка: повреждённый или некорректный JSON'
+                          : 'Error: corrupted or invalid JSON backup'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t macos-border-subtle flex items-center justify-between">
+                    {!confirmReset ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(true)}
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{t.settings.data.resetDefaults}</span>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-rose-400 font-medium">
+                          {t.settings.data.resetConfirm}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetToFactoryDefaults();
+                            setConfirmReset(false);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Да
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmReset(false)}
+                          className="macos-input-surface macos-row-hover px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+                        >
+                          Отмена
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Chrome Extension Unpacked Build & Load Instructions */}
+                <div className="macos-card-surface p-4 rounded-2xl space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold">
+                    <Terminal className="w-4 h-4 macos-accent-text" />
+                    <span>{t.settings.data.extensionGuideTitle}</span>
+                  </div>
+                  <div className="space-y-1.5 text-xs macos-text-secondary leading-relaxed">
+                    <p className="macos-input-surface font-mono text-[11px] px-2.5 py-1.5 rounded-lg">
+                      {t.settings.data.extensionStep1}
+                    </p>
+                    <p>{t.settings.data.extensionStep2}</p>
+                    <p>{t.settings.data.extensionStep3}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

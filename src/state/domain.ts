@@ -1,0 +1,589 @@
+import {
+  BookmarkTile,
+  BrowserTabItem,
+  FolderTile,
+  SearchEngineConfig,
+  SearchEngineId,
+  SpeedDialItem,
+} from './types';
+
+export const SEARCH_ENGINES: Record<SearchEngineId, SearchEngineConfig> = {
+  google: {
+    id: 'google',
+    name: 'Google',
+    searchUrl: 'https://www.google.com/search?q=',
+    accentColor: '#4285F4',
+  },
+  yandex: {
+    id: 'yandex',
+    name: 'Яндекс',
+    searchUrl: 'https://ya.ru/search/?text=',
+    accentColor: '#FC3F1D',
+  },
+  duckduckgo: {
+    id: 'duckduckgo',
+    name: 'DuckDuckGo',
+    searchUrl: 'https://duckduckgo.com/?q=',
+    accentColor: '#DE5833',
+  },
+  bing: {
+    id: 'bing',
+    name: 'Bing',
+    searchUrl: 'https://www.bing.com/search?q=',
+    accentColor: '#008373',
+  },
+  perplexity: {
+    id: 'perplexity',
+    name: 'Perplexity',
+    searchUrl: 'https://www.perplexity.ai/search?q=',
+    accentColor: '#20B8CD',
+  },
+};
+
+export interface WallpaperPreset {
+  id: string;
+  name: string;
+  cssGradient: string;
+  previewGradient: string;
+}
+
+export const MACOS_WALLPAPERS: WallpaperPreset[] = [
+  {
+    id: 'sequoia-twilight',
+    name: 'macOS Sequoia Night',
+    cssGradient:
+      'radial-gradient(circle at 18% 20%, #3b82f6 0%, transparent 45%), radial-gradient(circle at 82% 24%, #6366f1 0%, transparent 50%), radial-gradient(circle at 50% 80%, #0f172a 0%, #020617 100%), linear-gradient(135deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%)',
+    previewGradient: 'linear-gradient(135deg, #3b82f6 0%, #4338ca 50%, #0f172a 100%)',
+  },
+  {
+    id: 'sequoia-day',
+    name: 'macOS Sequoia Day',
+    cssGradient:
+      'radial-gradient(circle at 18% 18%, #bae6fd 0%, transparent 48%), radial-gradient(circle at 82% 22%, #c7d2fe 0%, transparent 52%), radial-gradient(circle at 50% 85%, #fde68a 0%, transparent 58%), linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 48%, #ede9fe 100%)',
+    previewGradient: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #e0e7ff 100%)',
+  },
+  {
+    id: 'amoled-obsidian',
+    name: 'AMOLED Obsidian',
+    cssGradient:
+      'radial-gradient(circle at 50% 15%, rgba(56, 189, 248, 0.10) 0%, transparent 52%), radial-gradient(circle at 80% 80%, rgba(148, 163, 184, 0.06) 0%, transparent 50%), linear-gradient(180deg, #000000 0%, #030407 60%, #000000 100%)',
+    previewGradient: 'linear-gradient(135deg, #000000 0%, #090d14 60%, #1e293b 100%)',
+  },
+  {
+    id: 'nordic-frost',
+    name: 'Nordic Frost',
+    cssGradient:
+      'radial-gradient(circle at 22% 20%, rgba(136, 192, 208, 0.28) 0%, transparent 50%), radial-gradient(circle at 80% 75%, rgba(129, 161, 193, 0.24) 0%, transparent 52%), linear-gradient(140deg, #2e3440 0%, #3b4252 52%, #242933 100%)',
+    previewGradient: 'linear-gradient(135deg, #2e3440 0%, #434c5e 52%, #88c0d0 100%)',
+  },
+  {
+    id: 'sonoma-dusk',
+    name: 'Sonoma Dusk',
+    cssGradient:
+      'radial-gradient(circle at 20% 24%, rgba(251, 146, 60, 0.35) 0%, transparent 48%), radial-gradient(circle at 80% 30%, rgba(244, 63, 94, 0.28) 0%, transparent 50%), linear-gradient(145deg, #2a1829 0%, #3b1d38 48%, #1c1326 100%)',
+    previewGradient: 'linear-gradient(135deg, #3b1d38 0%, #9d174d 50%, #fb923c 100%)',
+  },
+  {
+    id: 'evergreen-forest',
+    name: 'Evergreen Forest',
+    cssGradient:
+      'radial-gradient(circle at 22% 22%, rgba(16, 185, 129, 0.22) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(52, 211, 153, 0.14) 0%, transparent 50%), linear-gradient(145deg, #111c18 0%, #1a2b24 52%, #0c1411 100%)',
+    previewGradient: 'linear-gradient(135deg, #111c18 0%, #1f352c 55%, #10b981 100%)',
+  },
+  {
+    id: 'midnight-indigo',
+    name: 'Midnight Indigo',
+    cssGradient:
+      'radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.26) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(56, 189, 248, 0.18) 0%, transparent 50%), linear-gradient(140deg, #0d1026 0%, #171b3a 52%, #080a18 100%)',
+    previewGradient: 'linear-gradient(135deg, #0d1026 0%, #1e1b4b 55%, #6366f1 100%)',
+  },
+  {
+    id: 'warm-paper',
+    name: 'Warm Paper',
+    cssGradient:
+      'radial-gradient(circle at 20% 20%, rgba(234, 179, 8, 0.16) 0%, transparent 50%), radial-gradient(circle at 82% 75%, rgba(200, 90, 50, 0.14) 0%, transparent 52%), linear-gradient(135deg, #f7f2e7 0%, #efe6d5 52%, #e6d7c3 100%)',
+    previewGradient: 'linear-gradient(135deg, #f7f2e7 0%, #e6d7c3 60%, #c85a32 100%)',
+  },
+  {
+    id: 'cupertino-slate',
+    name: 'Graphite Mono',
+    cssGradient:
+      'radial-gradient(circle at 25% 22%, rgba(113, 113, 122, 0.24) 0%, transparent 50%), radial-gradient(circle at 80% 78%, rgba(63, 63, 70, 0.24) 0%, transparent 50%), linear-gradient(145deg, #18181b 0%, #27272a 50%, #09090b 100%)',
+    previewGradient: 'linear-gradient(135deg, #18181b 0%, #3f3f46 55%, #d4d4d8 100%)',
+  },
+];
+
+const FORBIDDEN_SCHEME_REGEX =
+  /^(javascript|data|vbscript|file|blob|about|chrome|chrome-extension|edge|moz-extension|view-source):/i;
+
+/**
+ * Validate and sanitize a raw URL string into a strict `http:` or `https:` URL.
+ * Returns `null` if the URL uses a forbidden scheme (`javascript:`, `data:`, `vbscript:`, `file:`, etc.)
+ * or cannot be parsed into a valid HTTP(S) URL with a non-empty hostname.
+ */
+export function sanitizeHttpUrl(raw: string): string | null {
+  if (typeof raw !== 'string') return null;
+  // Strip control characters and leading/trailing whitespace
+  const cleaned = raw.replace(/[\u0000-\u001F\u007F]+/g, '').trim();
+  if (!cleaned) return null;
+
+  if (FORBIDDEN_SCHEME_REGEX.test(cleaned)) {
+    return null;
+  }
+
+  let candidate = cleaned;
+  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(cleaned)) {
+    if (!/^https?:\/\//i.test(cleaned)) {
+      return null;
+    }
+  } else {
+    candidate = `https://${cleaned.replace(/^\/+/, '')}`;
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    if (!parsed.hostname || parsed.hostname.trim().length === 0) {
+      return null;
+    }
+    // Preserve clean user-entered string when no path/query was added, or return normalized href
+    if (
+      parsed.pathname === '/' &&
+      !parsed.search &&
+      !parsed.hash &&
+      !candidate.endsWith('/')
+    ) {
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Check whether a URL string is a valid, safe HTTP/HTTPS URL.
+ */
+export function isSafeHttpUrl(raw: string): boolean {
+  return sanitizeHttpUrl(raw) !== null;
+}
+
+/**
+ * Normalize a raw user URL into a valid https/http URL.
+ * Falls back to `https://example.com` if the input is empty or uses a forbidden protocol.
+ */
+export function normalizeUrl(raw: string): string {
+  return sanitizeHttpUrl(raw) ?? 'https://example.com';
+}
+
+/**
+ * Safely open an HTTP/HTTPS URL in either a new tab (`noopener,noreferrer`) or current tab.
+ * Blocks any non-HTTP(S) scheme (`javascript:`, `data:`, `vbscript:`, `file:`).
+ */
+export function openSafeHttpUrl(rawUrl: string, openInNewTab: boolean): boolean {
+  const safeUrl = sanitizeHttpUrl(rawUrl);
+  if (!safeUrl) return false;
+
+  if (openInNewTab) {
+    window.open(safeUrl, '_blank', 'noopener,noreferrer');
+  } else {
+    window.location.assign(safeUrl);
+  }
+  return true;
+}
+
+/**
+ * Extract clean hostname from URL string without 'www.' prefix.
+ */
+export function extractDomain(url: string): string {
+  const safe = sanitizeHttpUrl(url);
+  if (safe) {
+    try {
+      const parsed = new URL(safe);
+      return parsed.hostname.replace(/^www\./i, '');
+    } catch {
+      // Fall through
+    }
+  }
+  return (
+    url
+      .replace(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\/(www\.)?/i, '')
+      .split('/')[0]
+      .trim() || 'site'
+  );
+}
+
+/**
+ * Generate 1-2 uppercase initials for a bookmark title or domain.
+ */
+export function getDomainInitials(title: string, url: string): string {
+  const cleanTitle = title.trim();
+  if (cleanTitle.length > 0) {
+    const words = cleanTitle.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    return cleanTitle.slice(0, 2).toUpperCase();
+  }
+  const domain = extractDomain(url);
+  return domain.slice(0, 2).toUpperCase();
+}
+
+/**
+ * Deterministic macOS icon gradient generated from domain string hash.
+ */
+export function getDeterministicGradient(url: string): {
+  background: string;
+  primaryColor: string;
+} {
+  const domain = extractDomain(url);
+  let hash = 0;
+  for (let i = 0; i < domain.length; i++) {
+    hash = domain.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const palettes: Array<[string, string]> = [
+    ['#2563EB', '#1D4ED8'],
+    ['#0284C7', '#0369A1'],
+    ['#0D9488', '#0F766E'],
+    ['#E11D48', '#BE123C'],
+    ['#EA580C', '#C2410C'],
+    ['#4F46E5', '#3730A3'],
+    ['#059669', '#047857'],
+    ['#D97706', '#B45309'],
+    ['#334155', '#0F172A'],
+  ];
+  const index = Math.abs(hash) % palettes.length;
+  const [c1, c2] = palettes[index];
+  return {
+    background: `linear-gradient(145deg, ${c1} 0%, ${c2} 100%)`,
+    primaryColor: c1,
+  };
+}
+
+/**
+ * Resolve favicon URL with Chrome Extension MV3 `_favicon` support and public fallback.
+ */
+export function getFaviconCandidates(url: string, isExtensionRuntime: boolean): string[] {
+  const normalized = normalizeUrl(url);
+  const domain = extractDomain(normalized);
+  const candidates: string[] = [];
+
+  const g = globalThis as unknown as {
+    chrome?: {
+      runtime?: {
+        getURL?: (path: string) => string;
+      };
+    };
+  };
+
+  if (isExtensionRuntime && g.chrome?.runtime?.getURL) {
+    const extFavicon = new URL(g.chrome.runtime.getURL('/_favicon/'));
+    extFavicon.searchParams.set('pageUrl', normalized);
+    extFavicon.searchParams.set('size', '64');
+    candidates.push(extFavicon.toString());
+  }
+
+  candidates.push(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`);
+  candidates.push(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(domain)}.ico`);
+  return candidates;
+}
+
+/**
+ * Reorder Speed Dial items by moving sourceId to targetId's position.
+ */
+export function reorderSpeedDialItems(
+  items: SpeedDialItem[],
+  sourceId: string,
+  targetId: string
+): SpeedDialItem[] {
+  if (sourceId === targetId) return items;
+  const sourceIndex = items.findIndex((item) => item.id === sourceId);
+  const targetIndex = items.findIndex((item) => item.id === targetId);
+  if (sourceIndex === -1 || targetIndex === -1) return items;
+
+  const updated = [...items];
+  const [moved] = updated.splice(sourceIndex, 1);
+  updated.splice(targetIndex, 0, moved);
+  return updated;
+}
+
+/**
+ * Group a dragged tile onto a target tile to create a macOS Launchpad folder or append to an existing folder.
+ */
+export function mergeItemsIntoFolder(
+  items: SpeedDialItem[],
+  sourceId: string,
+  targetId: string,
+  defaultFolderName: string,
+  folderIdGenerator: () => string = () => `folder-${Date.now()}`
+): SpeedDialItem[] {
+  if (sourceId === targetId) return items;
+  const sourceItem = items.find((i) => i.id === sourceId);
+  const targetItem = items.find((i) => i.id === targetId);
+
+  if (!sourceItem || !targetItem) return items;
+  // Only bookmark items can be dragged into folders
+  if (sourceItem.type !== 'bookmark') return items;
+
+  if (targetItem.type === 'folder') {
+    return items
+      .filter((i) => i.id !== sourceId)
+      .map((i) => {
+        if (i.id === targetId && i.type === 'folder') {
+          return {
+            ...i,
+            children: [...i.children, sourceItem],
+          };
+        }
+        return i;
+      });
+  }
+
+  // Both source and target are bookmarks -> create a new folder at target's index
+  const newFolder: FolderTile = {
+    id: folderIdGenerator(),
+    type: 'folder',
+    title: defaultFolderName,
+    children: [targetItem, sourceItem],
+  };
+
+  return items
+    .filter((i) => i.id !== sourceId)
+    .map((i) => (i.id === targetId ? newFolder : i));
+}
+
+/**
+ * Extract a bookmark from inside a folder back onto the root workspace grid.
+ * If the folder becomes empty, remove the folder.
+ */
+export function extractBookmarkFromFolder(
+  items: SpeedDialItem[],
+  folderId: string,
+  bookmarkId: string
+): SpeedDialItem[] {
+  const folder = items.find(
+    (i): i is FolderTile => i.id === folderId && i.type === 'folder'
+  );
+  if (!folder) return items;
+  const bookmark = folder.children.find((b) => b.id === bookmarkId);
+  if (!bookmark) return items;
+
+  const updatedItems: SpeedDialItem[] = [];
+  for (const item of items) {
+    if (item.id === folderId && item.type === 'folder') {
+      const remaining = item.children.filter((b) => b.id !== bookmarkId);
+      if (remaining.length > 0) {
+        updatedItems.push({ ...item, children: remaining });
+      }
+      updatedItems.push(bookmark);
+    } else {
+      updatedItems.push(item);
+    }
+  }
+  return updatedItems;
+}
+
+/**
+ * Flatten all bookmarks in a list of SpeedDialItems (including inside folders) for Spotlight search.
+ */
+export function filterBookmarksByQuery(items: SpeedDialItem[], query: string): BookmarkTile[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const results: BookmarkTile[] = [];
+
+  for (const item of items) {
+    if (item.type === 'bookmark') {
+      if (
+        item.title.toLowerCase().includes(q) ||
+        item.url.toLowerCase().includes(q)
+      ) {
+        results.push(item);
+      }
+    } else if (item.type === 'folder') {
+      for (const child of item.children) {
+        if (
+          child.title.toLowerCase().includes(q) ||
+          child.url.toLowerCase().includes(q) ||
+          item.title.toLowerCase().includes(q)
+        ) {
+          results.push(child);
+        }
+      }
+    }
+  }
+  return results;
+}
+
+/**
+ * Filter open browser tabs by search query.
+ */
+export function filterTabsByQuery(tabs: BrowserTabItem[], query: string): BrowserTabItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return tabs;
+  return tabs.filter(
+    (tab) =>
+      tab.title.toLowerCase().includes(q) ||
+      tab.url.toLowerCase().includes(q)
+  );
+}
+
+/**
+ * Map WMO Open-Meteo weather code and day/night flag to one of 8 Apple Weather visual scenes.
+ */
+export type WeatherVisualCategory =
+  | 'clear-day'
+  | 'clear-night'
+  | 'partly-cloudy'
+  | 'cloudy'
+  | 'fog'
+  | 'rain'
+  | 'snow'
+  | 'storm';
+
+export function mapWmoCodeToCategory(
+  code: number,
+  isNight: boolean = false
+): WeatherVisualCategory {
+  if (code === 0 || code === 1) {
+    return isNight ? 'clear-night' : 'clear-day';
+  }
+  if (code === 2) return 'partly-cloudy';
+  if (code === 3) return 'cloudy';
+  if (code === 45 || code === 48) return 'fog';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return isNight ? 'clear-night' : 'clear-day';
+}
+
+/**
+ * Clamp floating desktop widget coordinates so the widget always stays within the viewport.
+ */
+export function clampWidgetPosition(
+  x: number,
+  y: number,
+  widgetWidth: number,
+  widgetHeight: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  padding: number = 12
+): { x: number; y: number } {
+  const maxX = Math.max(padding, viewportWidth - widgetWidth - padding);
+  const maxY = Math.max(padding, viewportHeight - widgetHeight - padding);
+  return {
+    x: Math.min(Math.max(padding, x), maxX),
+    y: Math.min(Math.max(padding, y), maxY),
+  };
+}
+
+export function convertCelsius(celsius: number, unit: 'C' | 'F'): number {
+  if (unit === 'F') {
+    return Math.round((celsius * 9) / 5 + 32);
+  }
+  return Math.round(celsius);
+}
+
+/**
+ * Convert ISO 3166-1 alpha-2 country code (e.g. 'RU', 'JP', 'GB') to flag emoji.
+ */
+export function countryCodeToFlag(countryCode?: string): string {
+  if (!countryCode || countryCode.length !== 2) return '🌍';
+  const upper = countryCode.toUpperCase();
+  const codePoints = [
+    0x1f1e6 + (upper.charCodeAt(0) - 65),
+    0x1f1e6 + (upper.charCodeAt(1) - 65),
+  ];
+  if (
+    upper.charCodeAt(0) < 65 ||
+    upper.charCodeAt(0) > 90 ||
+    upper.charCodeAt(1) < 65 ||
+    upper.charCodeAt(1) > 90
+  ) {
+    return '🌍';
+  }
+  return String.fromCodePoint(...codePoints);
+}
+
+/**
+ * Format a geocoding suggestion into "Город — Регион, Страна" without redundant repetition.
+ */
+export function formatGeocodingRegionCountry(
+  city: string,
+  admin1?: string,
+  country?: string
+): string {
+  const parts: string[] = [];
+  if (admin1 && admin1.trim() && admin1.trim().toLowerCase() !== city.trim().toLowerCase()) {
+    parts.push(admin1.trim());
+  }
+  if (country && country.trim()) {
+    parts.push(country.trim());
+  }
+  return parts.join(', ');
+}
+
+/**
+ * Format coordinates concisely for geocoding suggestions.
+ */
+export function formatCoordinatesShort(lat: number, lon: number): string {
+  const latStr = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}`;
+  const lonStr = `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
+  return `${latStr}, ${lonStr}`;
+}
+
+/**
+ * Pure safe mathematical expression evaluator for the macOS Calculator widget.
+ */
+export function evaluateCalculatorBinary(
+  a: number,
+  b: number,
+  operator: string
+): number {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return NaN;
+  let raw: number;
+  switch (operator) {
+    case '+':
+      raw = a + b;
+      break;
+    case '-':
+      raw = a - b;
+      break;
+    case '×':
+    case '*':
+      raw = a * b;
+      break;
+    case '÷':
+    case '/':
+      if (b === 0) return NaN;
+      raw = a / b;
+      break;
+    default:
+      raw = b;
+      break;
+  }
+  if (!Number.isFinite(raw)) return NaN;
+  return Number(raw.toPrecision(12));
+}
+
+/**
+ * Currency conversion given rates map relative to base currency.
+ */
+export function convertCurrencyAmount(
+  amount: number,
+  rate: number
+): string {
+  if (!Number.isFinite(amount) || !Number.isFinite(rate) || rate <= 0) return '0.00';
+  const result = amount * rate;
+  if (result < 0.01 && result > 0) {
+    return result.toFixed(6);
+  }
+  if (result >= 1000) {
+    return result.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+  return result.toFixed(2);
+}
