@@ -1128,8 +1128,20 @@ test('custom wallpaper aspect-preserving resize (max 2560px), two-layer fit mode
 import { WALLPAPER_PRESETS } from './domain';
 import ruMessages from '../i18n/ru.json';
 import enMessages from '../i18n/en.json';
+import zhMessages from '../i18n/zh.json';
+import deMessages from '../i18n/de.json';
+import esMessages from '../i18n/es.json';
+import frMessages from '../i18n/fr.json';
+import jaMessages from '../i18n/ja.json';
+import {
+  detectBrowserLanguage,
+  getDictionary,
+  getIntlLocaleForLanguage,
+  mergeDictionaryWithFallback,
+  SUPPORTED_LANGUAGES,
+} from '../i18n';
 
-test('UI cleanup: zero macOS/Apple or browser/extension brand copy in i18n, theme names, wallpapers, or defaults; legacy tileStyle JSON imports cleanly', () => {
+test('UI cleanup: zero macOS/Apple or browser/extension brand copy in i18n (all 7 languages), theme names, wallpapers, or defaults; legacy tileStyle JSON imports cleanly', () => {
   const forbiddenBrandPattern = /\b(macos|mac|apple|sequoia|sonoma|safari|launchpad)\b/i;
   const forbiddenBrowserExtPattern = /\b(vivaldi|fvd|toby|chromium|netscape|firefox|opera)\b|speed dial 2|group speed dial|\bchrome\b|\bedge\b/i;
 
@@ -1141,7 +1153,7 @@ test('UI cleanup: zero macOS/Apple or browser/extension brand copy in i18n, them
   assert.equal(enMessages.settings.appearance.themes['macos-dark'], 'Pure Dark');
   assert.equal(enMessages.settings.appearance.themes['sonoma-dusk'], 'Warm Dusk');
 
-  // 2. Entire RU and EN visible strings contain zero forbidden brand mentions
+  // 2. All 7 dictionaries' visible strings contain zero forbidden brand mentions
   const collectStrings = (node: unknown): string[] => {
     if (typeof node === 'string') return [node];
     if (Array.isArray(node)) return node.flatMap(collectStrings);
@@ -1150,17 +1162,28 @@ test('UI cleanup: zero macOS/Apple or browser/extension brand copy in i18n, them
     }
     return [];
   };
-  for (const str of [...collectStrings(ruMessages), ...collectStrings(enMessages)]) {
-    assert.equal(
-      forbiddenBrandPattern.test(str),
-      false,
-      `Forbidden reference found in i18n string: "${str}"`
-    );
-    assert.equal(
-      forbiddenBrowserExtPattern.test(str),
-      false,
-      `Forbidden browser/extension brand found in i18n string: "${str}"`
-    );
+  const allDictionaries = {
+    ru: ruMessages,
+    en: enMessages,
+    zh: zhMessages,
+    de: deMessages,
+    es: esMessages,
+    fr: frMessages,
+    ja: jaMessages,
+  };
+  for (const [langCode, dict] of Object.entries(allDictionaries)) {
+    for (const str of collectStrings(dict)) {
+      assert.equal(
+        forbiddenBrandPattern.test(str),
+        false,
+        `Forbidden reference found in ${langCode} i18n string: "${str}"`
+      );
+      assert.equal(
+        forbiddenBrowserExtPattern.test(str),
+        false,
+        `Forbidden browser/extension brand found in ${langCode} i18n string: "${str}"`
+      );
+    }
   }
   assert.equal('firstRunBannerDismissed' in createDefaultAppState().settings, false);
 
@@ -1594,7 +1617,7 @@ import path from 'node:path';
 import { generateUniqueId } from '../utils/id';
 import { pickAutoBackupFileAndWrite } from '../storage/autoBackup';
 
-test('i18n ru/en 100% recursive key parity and non-empty values', () => {
+test('i18n 7-language 100% recursive key parity, non-empty values, auto-detection, fallback, and storage sanitization', () => {
   function collectLeafPaths(obj: unknown, prefix = ''): Map<string, string> {
     const out = new Map<string, string>();
     if (typeof obj === 'string') {
@@ -1612,15 +1635,98 @@ test('i18n ru/en 100% recursive key parity and non-empty values', () => {
     return out;
   }
 
-  const ruMap = collectLeafPaths(ruMessages);
   const enMap = collectLeafPaths(enMessages);
+  const allLangMaps = {
+    ru: collectLeafPaths(ruMessages),
+    en: enMap,
+    zh: collectLeafPaths(zhMessages),
+    de: collectLeafPaths(deMessages),
+    es: collectLeafPaths(esMessages),
+    fr: collectLeafPaths(frMessages),
+    ja: collectLeafPaths(jaMessages),
+  };
 
-  assert.equal(ruMap.size, enMap.size);
-  for (const [key, ruVal] of ruMap) {
-    assert.equal(enMap.has(key), true, `Missing EN key: ${key}`);
-    assert.ok(ruVal.trim().length > 0, `Empty RU string at ${key}`);
-    assert.ok((enMap.get(key) ?? '').trim().length > 0, `Empty EN string at ${key}`);
+  for (const [langCode, langMap] of Object.entries(allLangMaps)) {
+    assert.equal(langMap.size, enMap.size, `Leaf key count mismatch in ${langCode}`);
+    for (const [key, enVal] of enMap) {
+      assert.equal(langMap.has(key), true, `Missing ${langCode} key: ${key}`);
+      assert.ok(enVal.trim().length > 0, `Empty EN string at ${key}`);
+      assert.ok((langMap.get(key) ?? '').trim().length > 0, `Empty ${langCode} string at ${key}`);
+    }
   }
+
+  // Browser locale normalization & fallback to 'en'
+  assert.equal(detectBrowserLanguage('ru-RU'), 'ru');
+  assert.equal(detectBrowserLanguage('zh-CN'), 'zh');
+  assert.equal(detectBrowserLanguage('zh-Hant-TW'), 'zh');
+  assert.equal(detectBrowserLanguage('de-AT'), 'de');
+  assert.equal(detectBrowserLanguage('es-419'), 'es');
+  assert.equal(detectBrowserLanguage('fr-CA'), 'fr');
+  assert.equal(detectBrowserLanguage('ja-JP'), 'ja');
+  assert.equal(detectBrowserLanguage('pt-BR'), 'en');
+  assert.equal(detectBrowserLanguage(''), 'en');
+
+  // Chrome i18n UI language precedence check
+  const g = globalThis as unknown as {
+    chrome?: { i18n?: { getUILanguage?: () => string } };
+  };
+  const prevChrome = g.chrome;
+  try {
+    g.chrome = { i18n: { getUILanguage: () => 'ja-JP' } };
+    assert.equal(detectBrowserLanguage(), 'ja');
+    g.chrome = { i18n: { getUILanguage: () => 'zh-Hans' } };
+    assert.equal(detectBrowserLanguage(), 'zh');
+  } finally {
+    g.chrome = prevChrome;
+  }
+
+  // Deep fallback fills missing & empty keys from English baseline
+  const partialOverride = {
+    appTitle: 'Custom',
+    settings: {
+      tabs: {
+        appearance: 'Look & Feel',
+        messengers: '', // empty falls back to EN
+      },
+    },
+  };
+  const merged = mergeDictionaryWithFallback(partialOverride, enMessages);
+  assert.equal(merged.appTitle, 'Custom');
+  assert.equal(merged.settings.tabs.appearance, 'Look & Feel');
+  assert.equal(merged.settings.tabs.messengers, enMessages.settings.tabs.messengers);
+  assert.equal(merged.settings.tabs.data, enMessages.settings.tabs.data);
+
+  // Supported languages metadata & Intl locale tags
+  assert.equal(SUPPORTED_LANGUAGES.length, 7);
+  assert.equal(getIntlLocaleForLanguage('zh'), 'zh-CN');
+  assert.equal(getIntlLocaleForLanguage('de'), 'de-DE');
+  assert.equal(getIntlLocaleForLanguage('es'), 'es-ES');
+  assert.equal(getIntlLocaleForLanguage('fr'), 'fr-FR');
+  assert.equal(getIntlLocaleForLanguage('ja'), 'ja-JP');
+  assert.equal(getDictionary('ja').settings.tabs.appearance, jaMessages.settings.tabs.appearance);
+
+  // Storage sanitizer preserves all 7 valid languages and recovers gracefully from invalid values
+  for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
+    const restored = parseAndSanitizeAppState(
+      JSON.stringify({
+        version: 3,
+        workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+        settings: { language: lang },
+      })
+    );
+    assert.equal(restored?.settings.language, lang);
+  }
+  const invalidLangRestored = parseAndSanitizeAppState(
+    JSON.stringify({
+      version: 3,
+      workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+      settings: { language: 'zz-unknown' },
+    })
+  );
+  assert.equal(
+    SUPPORTED_LANGUAGES.some((l) => l.code === invalidLangRestored?.settings.language),
+    true
+  );
 });
 
 test('manifest.json complies with MV3 permissions, icons, and contains zero static key field', () => {
@@ -2001,7 +2107,7 @@ test('popup helpers detect restricted URLs, workspace duplicates, and save bookm
   }
 });
 
-test('manifest.json declares popup.html action and ru/en i18n dictionaries remain clean with 100% key parity', () => {
+test('manifest.json declares popup.html action and all 7 i18n dictionaries remain clean with 100% key parity', () => {
   const manifestRaw = fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf8');
   const manifest = JSON.parse(manifestRaw) as {
     action?: { default_popup?: string; default_title?: string };
@@ -2025,21 +2131,33 @@ test('manifest.json declares popup.html action and ru/en i18n dictionaries remai
     return entries;
   };
 
-  const ruEntries = collectEntries(ruMessages as unknown as Record<string, unknown>);
   const enEntries = collectEntries(enMessages as unknown as Record<string, unknown>);
-  assert.deepEqual(
-    ruEntries.map(([k]) => k).sort(),
-    enEntries.map(([k]) => k).sort()
-  );
-
-  for (const [key, value] of [...ruEntries, ...enEntries]) {
-    const lowerVal = value.toLowerCase();
-    for (const forbidden of ['macos', 'apple', 'sequoia', 'sonoma', 'safari', 'launchpad', 'vivaldi']) {
-      assert.equal(
-        lowerVal.includes(forbidden),
-        false,
-        `Forbidden brand token "${forbidden}" found in visible i18n value at "${key}": ${value}`
-      );
+  const enKeysSorted = enEntries.map(([k]) => k).sort();
+  const dicts = {
+    ru: ruMessages,
+    en: enMessages,
+    zh: zhMessages,
+    de: deMessages,
+    es: esMessages,
+    fr: frMessages,
+    ja: jaMessages,
+  };
+  for (const [langCode, dict] of Object.entries(dicts)) {
+    const entries = collectEntries(dict as unknown as Record<string, unknown>);
+    assert.deepEqual(
+      entries.map(([k]) => k).sort(),
+      enKeysSorted,
+      `Key mismatch in ${langCode}.json`
+    );
+    for (const [key, value] of entries) {
+      const lowerVal = value.toLowerCase();
+      for (const forbidden of ['macos', 'apple', 'sequoia', 'sonoma', 'safari', 'launchpad', 'vivaldi']) {
+        assert.equal(
+          lowerVal.includes(forbidden),
+          false,
+          `Forbidden brand token "${forbidden}" found in visible ${langCode} i18n value at "${key}": ${value}`
+        );
+      }
     }
   }
 });

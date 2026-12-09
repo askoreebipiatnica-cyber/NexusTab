@@ -32,6 +32,7 @@ import {
 } from '../services/weatherProviders';
 import { DesktopDraggable } from '../components/layout/DesktopDraggable';
 import { openExternalUrl } from '../utils/navigation';
+import { getIntlLocaleForLanguage } from '../i18n';
 
 interface GeocodingApiResultItem {
   id: number;
@@ -359,8 +360,7 @@ export const WeatherWidget: React.FC = () => {
       async (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(4));
         const lon = Number(pos.coords.longitude.toFixed(4));
-        let resolvedCity =
-          language === 'ru' ? 'Моё местоположение' : 'Current Location';
+        let resolvedCity = t.widgets.weather.currentLocationFallback;
         let resolvedCountry = formatCoordinatesShort(lat, lon);
         let resolvedCode: string | undefined = undefined;
 
@@ -412,7 +412,7 @@ export const WeatherWidget: React.FC = () => {
   const visualCategory = data.category;
 
   const formattedDate = new Intl.DateTimeFormat(
-    language === 'ru' ? 'ru-RU' : 'en-US',
+    getIntlLocaleForLanguage(language),
     {
       weekday: 'short',
       day: 'numeric',
@@ -517,9 +517,9 @@ export const WeatherWidget: React.FC = () => {
                 onClick={() =>
                   updateWeatherConfig({ unit: weather.unit === 'C' ? 'F' : 'C' })
                 }
-                aria-label="Переключить градусы Цельсия или Фаренгейта"
+                aria-label={t.widgets.weather.toggleUnitAria}
                 style={TEXT_SHADOW_STYLE}
-                className="px-1.5 py-1 rounded-lg macos-desktop-control text-[10px] font-semibold [font-variant-numeric:tabular-nums] cursor-pointer transition-colors"
+                className="px-1.5 py-1 rounded-lg macos-desktop-control text-[11px] font-semibold [font-variant-numeric:tabular-nums] cursor-pointer transition-colors"
               >
                 °{weather.unit}
               </button>
@@ -584,7 +584,7 @@ export const WeatherWidget: React.FC = () => {
                   onClick={() =>
                     updateWeatherConfig({ unit: weather.unit === 'C' ? 'F' : 'C' })
                   }
-                  aria-label="Переключить градусы Цельсия или Фаренгейта"
+                  aria-label={t.widgets.weather.toggleUnitAria}
                   style={TEXT_SHADOW_STYLE}
                   className="px-2 py-1 rounded-lg macos-desktop-control text-[11px] font-semibold [font-variant-numeric:tabular-nums] cursor-pointer transition-colors"
                 >
@@ -679,11 +679,7 @@ export const WeatherWidget: React.FC = () => {
                 className="[font-variant-numeric:tabular-nums] truncate"
               >
                 {data.provider}
-                {isOffline
-                  ? language === 'ru'
-                    ? ' (кэш)'
-                    : ' (cache)'
-                  : ''}{' '}
+                {isOffline ? ` ${t.widgets.weather.cacheTag}` : ''}{' '}
                 · {data.updatedAt}
               </span>
 
@@ -726,7 +722,7 @@ export const WeatherWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsPopoverOpen(false)}
-                aria-label="Закрыть выбор города"
+                aria-label={t.widgets.weather.closeCityPopoverAria}
                 className="p-1 rounded-lg macos-row-hover cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -765,7 +761,7 @@ export const WeatherWidget: React.FC = () => {
             {/* Search Results from Open-Meteo Geocoding API */}
             {searchQuery.trim().length >= 2 && (
               <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1 border-t macos-border-subtle pt-2">
-                <div className="text-[10px] font-semibold macos-text-muted px-1">
+                <div className="text-[11px] font-semibold macos-text-muted px-1">
                   {t.widgets.weather.searchResultsTitle}
                 </div>
 
@@ -817,7 +813,7 @@ export const WeatherWidget: React.FC = () => {
                               {regionCountry ? ` — ${regionCountry}` : ''}
                             </span>
                           </div>
-                          <div className="text-[10px] macos-text-muted [font-variant-numeric:tabular-nums]">
+                          <div className="text-[11px] macos-text-muted [font-variant-numeric:tabular-nums]">
                             {item.country_code ? `${item.country_code} · ` : ''}
                             {formatCoordinatesShort(
                               item.latitude,
@@ -852,7 +848,7 @@ export const WeatherWidget: React.FC = () => {
             {/* Saved / Favorite Locations List */}
             {savedLocations.length > 0 && (
               <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1 border-t macos-border-subtle pt-2">
-                <div className="text-[10px] font-semibold macos-text-muted px-1">
+                <div className="text-[11px] font-semibold macos-text-muted px-1">
                   {t.widgets.weather.savedCitiesTitle}
                 </div>
 
@@ -905,7 +901,7 @@ export const WeatherWidget: React.FC = () => {
                             {regionCountry ? ` — ${regionCountry}` : ''}
                           </span>
                         </div>
-                        <div className="text-[10px] macos-text-muted [font-variant-numeric:tabular-nums]">
+                        <div className="text-[11px] macos-text-muted [font-variant-numeric:tabular-nums]">
                           {formatCoordinatesShort(
                             saved.latitude,
                             saved.longitude

@@ -1,4 +1,5 @@
 import { mapWmoCodeToCategory, WeatherVisualCategory } from '../state/domain';
+import { getIntlLocaleForLanguage, LanguageCode } from '../i18n';
 
 export type WeatherProviderName = 'MET.no' | 'Open-Meteo' | 'wttr.in';
 
@@ -166,9 +167,9 @@ async function fetchJsonWithTimeout<T>(
   }
 }
 
-function formatCurrentTimeLabel(language: 'ru' | 'en'): string {
+function formatCurrentTimeLabel(language: LanguageCode): string {
   return new Date().toLocaleTimeString(
-    language === 'ru' ? 'ru-RU' : 'en-US',
+    getIntlLocaleForLanguage(language),
     {
       hour: '2-digit',
       minute: '2-digit',
@@ -185,7 +186,7 @@ async function fetchFromMetNo(
   city: string,
   country: string,
   countryCode: string | undefined,
-  language: 'ru' | 'en',
+  language: LanguageCode,
   signal?: AbortSignal
 ): Promise<WeatherData> {
   const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(
@@ -270,7 +271,7 @@ async function fetchFromOpenMeteo(
   city: string,
   country: string,
   countryCode: string | undefined,
-  language: 'ru' | 'en',
+  language: LanguageCode,
   signal?: AbortSignal
 ): Promise<WeatherData> {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(
@@ -329,7 +330,7 @@ async function fetchFromWttrIn(
   city: string,
   country: string,
   countryCode: string | undefined,
-  language: 'ru' | 'en',
+  language: LanguageCode,
   signal?: AbortSignal
 ): Promise<WeatherData> {
   const url = `https://wttr.in/${lat.toFixed(4)},${lon.toFixed(4)}?format=j1`;
@@ -388,7 +389,7 @@ export async function fetchWeatherWithFallback(params: {
   city: string;
   country: string;
   countryCode?: string;
-  language: 'ru' | 'en';
+  language: LanguageCode;
   signal?: AbortSignal;
   offlineMode?: boolean;
 }): Promise<WeatherData> {

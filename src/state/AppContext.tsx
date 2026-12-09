@@ -274,9 +274,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const activeTheme = resolveConcreteTheme(state.settings.theme, systemPrefersDark);
 
-  // Synchronously apply theme CSS tokens before browser paint
+  // Synchronously apply theme CSS tokens and <html lang> before browser paint
   useLayoutEffect(() => {
     applyThemeCssVariablesToDocument(activeTheme, state.settings);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = state.settings.language;
+    }
   }, [activeTheme, state.settings]);
 
   const activeWorkspace =
@@ -462,12 +465,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const folder: FolderTile = {
         id: generateUniqueId('folder'),
         type: 'folder',
-        title: title.trim() || 'Новая папка',
+        title: title.trim() || getDictionary(state.settings.language).speedDial.createFolderTitle,
         children: initialBookmarks,
       };
       updateActiveWorkspaceItems((items) => [...items, folder]);
     },
-    [updateActiveWorkspaceItems]
+    [updateActiveWorkspaceItems, state.settings.language]
   );
 
   const renameFolder = useCallback(
@@ -492,7 +495,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const groupItemsIntoFolder = useCallback(
     (sourceId: string, targetId: string) => {
-      const defaultName = state.settings.language === 'ru' ? 'Новая папка' : 'New Folder';
+      const defaultName = getDictionary(state.settings.language).speedDial.createFolderTitle;
       updateActiveWorkspaceItems((items) =>
         mergeItemsIntoFolder(items, sourceId, targetId, defaultName)
       );

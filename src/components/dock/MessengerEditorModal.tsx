@@ -26,6 +26,7 @@ import {
   MessengerTileIcon,
   MessengerVectorSvg,
 } from './MessengerIcons';
+import { formatText } from '../../i18n';
 import { compressImageFile } from '../../platform/imageUtils';
 import { sanitizeHttpUrl } from '../../state/domain';
 
@@ -36,21 +37,6 @@ export interface MessengerEditorModalProps {
   onClose: () => void;
 }
 
-const BUILT_IN_ICON_LABELS: Record<
-  MessengerBuiltInIconId,
-  { ru: string; en: string }
-> = {
-  whatsapp: { ru: 'WhatsApp', en: 'WhatsApp' },
-  wechat: { ru: 'WeChat', en: 'WeChat' },
-  telegram: { ru: 'Telegram', en: 'Telegram' },
-  max: { ru: 'MAX', en: 'MAX' },
-  chat: { ru: 'Чат', en: 'Chat' },
-  phone: { ru: 'Звонок', en: 'Call' },
-  mail: { ru: 'Почта', en: 'Mail' },
-  community: { ru: 'Сообщество', en: 'Community' },
-  globe: { ru: 'Веб-глобус', en: 'Web Globe' },
-};
-
 export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
   isOpen,
   initialItemId,
@@ -59,6 +45,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
 }) => {
   const {
     state,
+    t,
     updateMessengerItem,
     addMessengerItem,
     deleteMessengerItem,
@@ -66,7 +53,6 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
     resetMessengerItemToDefault,
   } = useApp();
 
-  const isRu = state.settings.language === 'ru';
   const items = state.messengerDock.items;
 
   const [isCreatingNew, setIsCreatingNew] = useState<boolean>(initialCreateMode);
@@ -196,23 +182,11 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
     } catch (err) {
       const code = err instanceof Error ? err.message : 'decode_failed';
       if (code === 'invalid_mime') {
-        setErrorMsg(
-          isRu
-            ? 'Разрешены только PNG, JPEG или WebP (SVG-файлы запрещены в целях безопасности).'
-            : 'Only PNG, JPEG, or WebP images are allowed (SVG files are blocked for security).'
-        );
+        setErrorMsg(t.messengerEditor.imageInvalidMime);
       } else if (code === 'file_too_large') {
-        setErrorMsg(
-          isRu
-            ? 'Файл слишком большой (максимум 8 МБ).'
-            : 'Image file is too large (max 8 MB).'
-        );
+        setErrorMsg(t.messengerEditor.imageTooLarge);
       } else {
-        setErrorMsg(
-          isRu
-            ? 'Не удалось обработать изображение.'
-            : 'Failed to process image file.'
-        );
+        setErrorMsg(t.messengerEditor.imageFailed);
       }
     } finally {
       e.target.value = '';
@@ -262,11 +236,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
     e.preventDefault();
     const safeUrl = sanitizeHttpUrl(url);
     if (!safeUrl) {
-      setErrorMsg(
-        isRu
-          ? 'Введите корректный веб-адрес с протоколом http:// или https://'
-          : 'Please enter a valid web URL starting with http:// or https://'
-      );
+      setErrorMsg(t.messengerEditor.invalidUrlError);
       return;
     }
 
@@ -312,7 +282,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
 
   const previewItem: MessengerDockItem = {
     id: isCreatingNew ? 'preview-new' : activeItem?.id || 'preview',
-    title: title.trim() || (isRu ? 'Мессенджер' : 'Messenger'),
+    title: title.trim() || t.messengerEditor.defaultName,
     url: sanitizeHttpUrl(url) || 'https://web.telegram.org/',
     enabled,
     iconMode,
@@ -332,34 +302,30 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={
-          isRu ? 'Настройка иконки мессенджера' : 'Customize Messenger Icon'
-        }
+        aria-label={t.messengerEditor.dialogAria}
         data-testid="messenger-editor-modal"
         className="macos-modal-surface w-full max-w-2xl max-h-[90vh] rounded-3xl overflow-hidden flex flex-col shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b macos-border-subtle">
-          <div className="flex items-center gap-2.5">
-            <span className="w-3 h-3 rounded-full bg-rose-500" />
-            <span className="w-3 h-3 rounded-full bg-amber-400" />
-            <span className="w-3 h-3 rounded-full bg-emerald-500" />
-            <h3 className="ml-1.5 text-sm font-semibold macos-text-primary">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-3 h-3 rounded-full bg-rose-500 shrink-0" />
+            <span className="w-3 h-3 rounded-full bg-amber-400 shrink-0" />
+            <span className="w-3 h-3 rounded-full bg-emerald-500 shrink-0" />
+            <h3 className="ml-1.5 text-sm font-semibold macos-text-primary truncate">
               {isCreatingNew
-                ? isRu
-                  ? 'Добавить свой мессенджер в Dock'
-                  : 'Add Custom Messenger to Dock'
-                : isRu
-                  ? `Настройка мессенджера: ${activeItem?.title || ''}`
-                  : `Customize Messenger: ${activeItem?.title || ''}`}
+                ? t.messengerEditor.titleAdd
+                : formatText(t.messengerEditor.titleEdit, {
+                    name: activeItem?.title || '',
+                  })}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label={isRu ? 'Закрыть редактор мессенджера' : 'Close messenger editor'}
-            className="p-1.5 rounded-xl macos-row-hover cursor-pointer"
+            aria-label={t.messengerEditor.closeAria}
+            className="p-1.5 rounded-xl macos-row-hover cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -420,7 +386,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold macos-text-primary macos-row-hover cursor-pointer shrink-0 whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5 macos-accent-text" />
-            <span>{isRu ? 'Добавить' : 'Add New'}</span>
+            <span>{t.messengerEditor.addNewBtn}</span>
           </button>
         </div>
 
@@ -448,23 +414,15 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                 <div className="mt-1.5 flex items-center gap-2 text-[11px] macos-text-secondary">
                   <span>
                     {iconMode === 'svg'
-                      ? isRu
-                        ? 'Векторный SVG'
-                        : 'Vector SVG'
+                      ? t.messengerEditor.modeVector
                       : iconMode === 'custom'
-                        ? isRu
-                          ? 'Своя картинка'
-                          : 'Custom Image'
-                        : isRu
-                          ? 'Авто-фавикон'
-                          : 'Auto Favicon'}
+                        ? t.messengerEditor.modeCustom
+                        : t.messengerEditor.modeFavicon}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>
                     {bgMode === 'glass'
-                      ? isRu
-                        ? 'Стекло темы'
-                        : 'Theme Glass'
+                      ? t.messengerEditor.bgGlassLabel
                       : bgColor.toUpperCase()}
                   </span>
                 </div>
@@ -478,7 +436,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   type="button"
                   disabled={activeIndex <= 0}
                   onClick={() => moveMessengerItem(activeItem.id, 'left')}
-                  aria-label={isRu ? 'Переместить влево' : 'Move left'}
+                  aria-label={t.messengerEditor.moveLeftAria}
                   className="macos-input-surface macos-row-hover p-2 rounded-xl disabled:opacity-35 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -487,7 +445,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   type="button"
                   disabled={activeIndex === -1 || activeIndex >= items.length - 1}
                   onClick={() => moveMessengerItem(activeItem.id, 'right')}
-                  aria-label={isRu ? 'Переместить вправо' : 'Move right'}
+                  aria-label={t.messengerEditor.moveRightAria}
                   className="macos-input-surface macos-row-hover p-2 rounded-xl disabled:opacity-35 cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -501,7 +459,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>{isRu ? 'Сбросить' : 'Reset'}</span>
+                  <span>{t.messengerEditor.resetBtn}</span>
                 </button>
 
                 {/* Delete custom messenger */}
@@ -515,7 +473,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                         loadItemIntoForm(remaining[0]);
                       }
                     }}
-                    aria-label={isRu ? 'Удалить мессенджер' : 'Delete messenger'}
+                    aria-label={t.messengerEditor.deleteAria}
                     className="p-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -527,11 +485,11 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
 
           {/* 1. ICON MODE & SOURCE SELECTION (3 Variants) */}
           <div className="macos-card-surface p-4 rounded-2xl space-y-3.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold macos-text-primary">
-                {isRu ? '1. Выбор иконки' : '1. Icon Source'}
+                {t.messengerEditor.sectionIconTitle}
               </span>
-              <div className="flex items-center gap-1 p-1 rounded-xl macos-input-surface">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl macos-input-surface">
                 <button
                   type="button"
                   onClick={() => {
@@ -544,8 +502,8 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                       : 'macos-text-secondary macos-row-hover'
                   }`}
                 >
-                  <Sparkles className="w-3 h-3" />
-                  <span>{isRu ? 'SVG-значок' : 'Vector SVG'}</span>
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                  <span>{t.messengerEditor.tabSvg}</span>
                 </button>
                 <button
                   type="button"
@@ -559,8 +517,8 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                       : 'macos-text-secondary macos-row-hover'
                   }`}
                 >
-                  <Globe className="w-3 h-3" />
-                  <span>{isRu ? 'Авто-фавикон' : 'Auto Favicon'}</span>
+                  <Globe className="w-3 h-3 shrink-0" />
+                  <span>{t.messengerEditor.tabFavicon}</span>
                 </button>
                 <button
                   type="button"
@@ -576,8 +534,8 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                       : 'macos-text-secondary macos-row-hover'
                   }`}
                 >
-                  <ImageIcon className="w-3 h-3" />
-                  <span>{isRu ? 'Своя картинка' : 'Custom Image'}</span>
+                  <ImageIcon className="w-3 h-3 shrink-0" />
+                  <span>{t.messengerEditor.tabCustom}</span>
                 </button>
               </div>
             </div>
@@ -586,9 +544,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {BUILT_IN_MESSENGER_ICON_IDS.map((id) => {
                 const isSelected = iconMode === 'svg' && svgIconId === id;
-                const label = isRu
-                  ? BUILT_IN_ICON_LABELS[id].ru
-                  : BUILT_IN_ICON_LABELS[id].en;
+                const label = t.messengerEditor.iconLabels[id] || id;
                 return (
                   <button
                     key={id}
@@ -616,7 +572,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                       iconId={id}
                       className="w-5 h-5 macos-text-primary"
                     />
-                    <span className="text-[10px] font-medium macos-text-secondary truncate w-full">
+                    <span className="text-[11px] font-medium macos-text-secondary truncate w-full">
                       {label}
                     </span>
                   </button>
@@ -625,14 +581,10 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
             </div>
 
             {/* Upload custom raster image (PNG / JPEG / WebP, max 128x128) */}
-            <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <label className="macos-input-surface macos-row-hover inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer">
-                <Upload className="w-3.5 h-3.5 macos-accent-text" />
-                <span>
-                  {isRu
-                    ? 'Загрузить свою иконку (PNG / JPEG / WebP)'
-                    : 'Upload Custom Icon (PNG / JPEG / WebP)'}
-                </span>
+                <Upload className="w-3.5 h-3.5 macos-accent-text shrink-0" />
+                <span>{t.messengerEditor.uploadCustomBtn}</span>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -643,9 +595,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
 
               {iconMode === 'favicon' && (
                 <span className="text-[11px] macos-text-muted">
-                  {isRu
-                    ? 'Используется автоподгрузка SiteFavicon'
-                    : 'Using SiteFavicon auto-loader'}
+                  {t.messengerEditor.faviconHint}
                 </span>
               )}
             </div>
@@ -655,11 +605,9 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
           <div className="macos-card-surface p-4 rounded-2xl space-y-4">
             {/* Parameter A: Tile Background Color */}
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold macos-text-primary">
-                  {isRu
-                    ? '2. Цвет фона / плитки иконки'
-                    : '2. Tile Background Color'}
+                  {t.messengerEditor.sectionBgTitle}
                 </span>
                 <button
                   type="button"
@@ -684,11 +632,9 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-[11px] font-semibold macos-text-primary cursor-pointer"
                 >
                   {bgMode === 'glass' && (
-                    <Check className="w-3 h-3 macos-accent-text" />
+                    <Check className="w-3 h-3 macos-accent-text shrink-0" />
                   )}
-                  <span>
-                    {isRu ? 'Стеклянный / в тон темы' : 'Glass / Theme Tint'}
-                  </span>
+                  <span>{t.messengerEditor.glassTintBtn}</span>
                 </button>
               </div>
 
@@ -697,6 +643,10 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   const isSelected =
                     bgMode === 'solid' &&
                     bgColor.toLowerCase() === preset.color.toLowerCase();
+                  const presetLabel =
+                    t.messengerEditor.bgPresetLabels[
+                      preset.id as keyof typeof t.messengerEditor.bgPresetLabels
+                    ] || preset.labelEn;
                   return (
                     <button
                       key={preset.id}
@@ -710,7 +660,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                         });
                       }}
                       data-testid={`messenger-bg-preset-${preset.id}`}
-                      aria-label={isRu ? preset.labelRu : preset.labelEn}
+                      aria-label={presetLabel}
                       style={{
                         backgroundColor: preset.color,
                         boxShadow: isSelected
@@ -730,7 +680,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                 <label className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-medium cursor-pointer">
                   <input
                     type="color"
-                    aria-label={isRu ? 'Произвольный цвет фона' : 'Custom background color'}
+                    aria-label={t.messengerEditor.customBgAria}
                     value={bgColor}
                     onChange={(e) => {
                       const nextHex = e.target.value;
@@ -740,7 +690,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                     }}
                     className="w-4 h-4 rounded-sm border-0 bg-transparent cursor-pointer"
                   />
-                  <span>{isRu ? 'Свой цвет' : 'Custom'}</span>
+                  <span>{t.messengerEditor.customBgLabel}</span>
                 </label>
               </div>
             </div>
@@ -749,9 +699,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
               {/* Parameter B: SVG Symbol Color */}
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold macos-text-primary">
-                  {isRu
-                    ? '3. Цвет SVG-значка (символа)'
-                    : '3. SVG Symbol Color'}
+                  {t.messengerEditor.sectionSymbolTitle}
                 </span>
               </div>
 
@@ -780,8 +728,8 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   }
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
                 >
-                  <span className="w-3.5 h-3.5 rounded-full bg-white border border-black/20" />
-                  <span>{isRu ? 'Белый' : 'White'}</span>
+                  <span className="w-3.5 h-3.5 rounded-full bg-white border border-black/20 shrink-0" />
+                  <span>{t.messengerEditor.symbolWhite}</span>
                 </button>
 
                 <button
@@ -808,8 +756,8 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   }
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
                 >
-                  <span className="w-3.5 h-3.5 rounded-full bg-slate-900 border border-white/25" />
-                  <span>{isRu ? 'Тёмный' : 'Dark'}</span>
+                  <span className="w-3.5 h-3.5 rounded-full bg-slate-900 border border-white/25 shrink-0" />
+                  <span>{t.messengerEditor.symbolDark}</span>
                 </button>
 
                 <button
@@ -833,10 +781,10 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
                 >
                   <span
-                    className="w-3.5 h-3.5 rounded-full border border-white/25"
+                    className="w-3.5 h-3.5 rounded-full border border-white/25 shrink-0"
                     style={{ backgroundColor: 'var(--accent)' }}
                   />
-                  <span>{isRu ? 'Акцент темы' : 'Theme Accent'}</span>
+                  <span>{t.messengerEditor.symbolAccent}</span>
                 </button>
 
                 <label
@@ -855,7 +803,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                 >
                   <input
                     type="color"
-                    aria-label={isRu ? 'Произвольный цвет символа' : 'Custom symbol color'}
+                    aria-label={t.messengerEditor.customSymbolAria}
                     value={symbolColor}
                     onChange={(e) => {
                       const nextHex = e.target.value;
@@ -868,7 +816,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                     }}
                     className="w-4 h-4 rounded-sm border-0 bg-transparent cursor-pointer"
                   />
-                  <span>{isRu ? 'Свой цвет' : 'Custom Color'}</span>
+                  <span>{t.messengerEditor.customSymbolLabel}</span>
                 </label>
               </div>
             </div>
@@ -879,7 +827,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-medium macos-text-secondary mb-1">
-                  {isRu ? 'Название мессенджера' : 'Messenger Name'}
+                  {t.messengerEditor.nameLabel}
                 </label>
                 <input
                   type="text"
@@ -894,7 +842,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
               </div>
               <div>
                 <label className="block text-[11px] font-medium macos-text-secondary mb-1">
-                  {isRu ? 'Веб-адрес (URL)' : 'Web URL'}
+                  {t.messengerEditor.urlLabel}
                 </label>
                 <input
                   type="text"
@@ -914,9 +862,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
 
             <div className="flex items-center justify-between pt-1">
               <span className="text-xs font-medium macos-text-primary">
-                {isRu
-                  ? 'Показывать этот мессенджер в панели Dock'
-                  : 'Show this messenger in Dock'}
+                {t.messengerEditor.showInDockLabel}
               </span>
               <input
                 type="checkbox"
@@ -926,11 +872,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   setEnabled(next);
                   commitLivePatch({ enabled: next });
                 }}
-                aria-label={
-                  isRu
-                    ? 'Показывать этот мессенджер в панели Dock'
-                    : 'Show this messenger in Dock'
-                }
+                aria-label={t.messengerEditor.showInDockLabel}
                 className="w-4 h-4 accent-[var(--accent)] rounded cursor-pointer"
               />
             </div>
@@ -952,7 +894,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
               onClick={onClose}
               className="macos-input-surface macos-row-hover px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
             >
-              {isRu ? 'Закрыть' : 'Close'}
+              {t.messengerEditor.closeBtn}
             </button>
             <button
               type="submit"
@@ -960,12 +902,8 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
               className="macos-accent-bg px-5 py-2 rounded-xl text-xs font-semibold shadow-md cursor-pointer"
             >
               {isCreatingNew
-                ? isRu
-                  ? 'Добавить в Dock'
-                  : 'Add to Dock'
-                : isRu
-                  ? 'Готово'
-                  : 'Done'}
+                ? t.messengerEditor.addToDockBtn
+                : t.messengerEditor.doneBtn}
             </button>
           </div>
         </form>

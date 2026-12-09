@@ -125,8 +125,8 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-2 pb-4 border-b macos-border-subtle">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-2 pb-4 border-b macos-border-subtle">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <Layers className="w-5 h-5 macos-accent-text shrink-0" />
             <div className="min-w-0">
               <h2 className="text-base font-semibold tracking-tight macos-text-primary truncate">
@@ -193,7 +193,7 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
             <button
               type="button"
               onClick={onClose}
-              aria-label="Закрыть панель вкладок"
+              aria-label={t.tabs.closePanelAria}
               className="p-2 rounded-xl macos-row-hover transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
@@ -346,7 +346,7 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
                         title={closed.title}
                         url={closed.url}
                         sizeClass="w-7 h-7"
-                        iconScaleClass="text-[10px]"
+                        iconScaleClass="text-[11px]"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-medium truncate macos-text-primary">

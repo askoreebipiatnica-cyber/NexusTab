@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { convertCurrencyAmount } from '../state/domain';
 import { loadLocalCache, saveLocalCache } from '../platform/storage';
-import { formatText } from '../i18n';
+import { formatText, getIntlLocaleForLanguage } from '../i18n';
 
 interface CachedRatesPayload {
   base: string;
@@ -91,7 +91,7 @@ export const CurrencyWidget: React.FC = () => {
       if (controller.signal.aborted) return;
 
       const nowStr = new Date().toLocaleTimeString(
-        language === 'ru' ? 'ru-RU' : 'en-US',
+        getIntlLocaleForLanguage(language),
         { hour: '2-digit', minute: '2-digit' }
       );
       const nextPayload: CachedRatesPayload = {
@@ -198,7 +198,7 @@ export const CurrencyWidget: React.FC = () => {
         })}
       </div>
 
-      <div className="flex items-center justify-between text-[10px] macos-text-muted pt-1 border-t macos-border-subtle">
+      <div className="flex items-center justify-between text-[11px] macos-text-muted pt-1 border-t macos-border-subtle">
         <span>
           {formatText(t.widgets.currency.updatedAt, { time: payload.updatedAt })}
         </span>

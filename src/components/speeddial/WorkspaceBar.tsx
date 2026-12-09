@@ -38,8 +38,8 @@ export const WorkspaceBar: React.FC = () => {
   return (
     <div className="flex items-center justify-center flex-wrap gap-1.5">
       <nav
-        aria-label="Workspaces"
-        className="macos-glass inline-flex items-center gap-1 p-1 rounded-2xl"
+        aria-label={t.app.workspacesAria}
+        className="macos-glass inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-2xl max-w-full"
       >
         {state.workspaces.map((ws) => {
           const isActive = ws.id === activeWorkspace.id;

@@ -39,6 +39,7 @@ import { createDefaultAppState } from '../state/defaultState';
 import { sanitizeHttpUrl } from '../state/domain';
 import { isSafeRasterDataUrl } from './imageUtils';
 import { normalizeDpiProtocol, sanitizeDpiPort } from './proxyAdapter';
+import { normalizeLanguageCode } from '../i18n';
 
 const STORAGE_KEY = 'nexus_tab_state_v1';
 
@@ -391,10 +392,7 @@ export function sanitizeAppStateObject(
       defS.dpiProxyProtocol
     ),
     dpiProxyPort: sanitizeDpiPort(sRaw.dpiProxyPort, defS.dpiProxyPort),
-    language:
-      sRaw.language === 'en' || sRaw.language === 'ru'
-        ? sRaw.language
-        : defS.language,
+    language: normalizeLanguageCode(sRaw.language, defS.language),
   };
 
   // 3. Sanitize Widgets

@@ -57,7 +57,6 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
   onClose,
 }) => {
   const { state, t, applyImportedState } = useApp();
-  const isRu = state.settings.language === 'ru';
 
   const [step, setStep] = useState<WizardStep>('source');
   const [bundle, setBundle] = useState<ParsedImportBundle | null>(null);
@@ -284,7 +283,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                   {folder.title}
                 </span>
                 {folder.isSpeedDialRoot && (
-                  <span className="text-[10px] font-semibold macos-accent-text shrink-0">
+                  <span className="text-[11px] font-semibold macos-accent-text shrink-0">
                     · {t.migration.speedDialBadge}
                   </span>
                 )}
@@ -670,9 +669,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                 </p>
               </div>
               <p className="text-xs macos-text-muted max-w-sm leading-relaxed">
-                {isRu
-                  ? 'Все импортированные сайты добавлены на рабочий стол и автоматически получили иконки.'
-                  : 'All imported sites have been added to your Speed Dial with automatic site icons.'}
+                {t.migration.successHint}
               </p>
             </div>
           )}

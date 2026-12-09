@@ -112,7 +112,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
   closeButtonPositionClass = 'top-3.5 right-3.5',
   children,
 }) => {
-  const { state, updateElementPosition } = useApp();
+  const { state, t, updateElementPosition } = useApp();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
 
@@ -607,7 +607,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
           type="button"
           data-no-drag="true"
           data-testid={`close-widget-${id}`}
-          aria-label="Закрыть виджет"
+          aria-label={t.app.closeWidgetAria}
           onPointerDown={handleClosePointerDown}
           onClick={handleCloseClick}
           style={{

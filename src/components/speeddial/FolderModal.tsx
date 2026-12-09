@@ -86,7 +86,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                 e.currentTarget.blur();
               }
             }}
-            aria-label="Название папки"
+            aria-label={t.speedDial.folderNameAria}
             className="text-lg font-semibold tracking-tight bg-transparent border-b border-transparent focus:border-[var(--accent)] outline-none px-1 py-0.5 macos-text-primary"
           />
 

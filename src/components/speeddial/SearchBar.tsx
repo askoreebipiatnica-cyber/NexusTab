@@ -277,7 +277,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 onSearchQueryChange('');
                 inputRef.current?.focus();
               }}
-              aria-label="Очистить поиск"
+              aria-label={t.search.clearSearch}
               className="p-1 rounded-lg macos-row-hover opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
             >
               <X className="w-4 h-4" />

@@ -315,15 +315,11 @@ const NexusTabDesktop: React.FC = () => {
           className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 macos-glass-elevated px-4 py-2.5 rounded-2xl shadow-2xl border border-amber-500/40 dark:border-amber-400/40 flex items-center gap-2.5 text-xs font-medium"
         >
           <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-          <span>
-            {settings.language === 'ru'
-              ? 'Хранилище браузера переполнено: тяжёлые обои были сброшены, чтобы сохранить ваши закладки и заметки.'
-              : 'Browser storage quota exceeded: heavy custom wallpaper was cleared to preserve your bookmarks and notes.'}
-          </span>
+          <span>{t.app.storageQuotaWarning}</span>
           <button
             type="button"
             onClick={clearStorageQuotaWarning}
-            aria-label="Закрыть уведомление"
+            aria-label={t.app.closeNotification}
             className="p-1 rounded-lg macos-row-hover cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />

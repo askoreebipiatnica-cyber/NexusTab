@@ -77,8 +77,6 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
 
   if (!isOpen) return null;
 
-  const isRu = state.settings.language === 'ru';
-
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nextTitle = e.target.value;
     setTitle(nextTitle);
@@ -115,21 +113,11 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
     } catch (err) {
       const code = err instanceof Error ? err.message : 'decode_failed';
       if (code === 'invalid_mime') {
-        setErrorMessage(
-          isRu
-            ? 'Разрешены только изображения PNG, JPEG или WebP (SVG запрещён из соображений безопасности).'
-            : 'Only PNG, JPEG, or WebP images are allowed (SVG is blocked for security).'
-        );
+        setErrorMessage(t.messengerEditor.imageInvalidMime);
       } else if (code === 'file_too_large') {
-        setErrorMessage(
-          isRu
-            ? 'Файл слишком большой (максимум 8 МБ).'
-            : 'Image file is too large (max 8 MB).'
-        );
+        setErrorMessage(t.messengerEditor.imageTooLarge);
       } else {
-        setErrorMessage(
-          isRu ? 'Не удалось обработать изображение.' : 'Failed to process image.'
-        );
+        setErrorMessage(t.messengerEditor.imageFailed);
       }
     } finally {
       e.target.value = '';
@@ -149,11 +137,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
 
     const safeUrl = sanitizeHttpUrl(url);
     if (!safeUrl) {
-      setErrorMessage(
-        isRu
-          ? 'Укажите корректный веб-адрес (разрешены только протоколы http:// и https://).'
-          : 'Please enter a valid web URL (only http:// and https:// protocols are allowed).'
-      );
+      setErrorMessage(t.messengerEditor.invalidUrlError);
       return;
     }
 
@@ -249,7 +233,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
               onChange={handleTitleChange}
               placeholder={
                 mode === 'folder'
-                  ? 'Работа / Проекты'
+                  ? t.speedDial.folderPlaceholder
                   : suggestTitleFromUrl(previewUrl) || 'Ozon / YouTube / GitHub'
               }
               required={mode === 'folder'}
@@ -285,10 +269,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
                       </span>
                     </div>
                     <div className="text-[11px] macos-text-muted truncate mt-0.5">
-                      {previewHostname ||
-                        (isRu
-                          ? 'Введите адрес сайта для автоподгрузки'
-                          : 'Enter website URL to auto-fetch icon')}
+                      {previewHostname || t.speedDial.autoFaviconPrompt}
                     </div>
                   </div>
                 </div>

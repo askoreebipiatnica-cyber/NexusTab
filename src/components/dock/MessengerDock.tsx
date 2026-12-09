@@ -27,12 +27,12 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
 }) => {
   const {
     state,
+    t,
     updateMessengerItem,
     resetMessengerItemToDefault,
   } = useApp();
 
   const { settings, messengerDock } = state;
-  const isRu = settings.language === 'ru';
 
   const dockRef = useRef<HTMLElement | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -112,9 +112,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
     <>
       <nav
         ref={dockRef}
-        aria-label={
-          isRu ? 'Панель быстрого доступа к мессенджерам' : 'Web Messengers Dock'
-        }
+        aria-label={t.messengerDock.dockAria}
         data-testid="macos-messenger-dock"
         data-dock-size={messengerDock.dockSize}
         onContextMenu={(e) => {
@@ -248,7 +246,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
             }}
             className="pointer-events-none absolute -top-9 left-1/2 z-40 px-2.5 py-1 rounded-lg border text-[11px] font-semibold tracking-tight whitespace-nowrap shadow-lg"
           >
-            {isRu ? 'Настроить мессенджеры' : 'Customize Messengers'}
+            {t.messengerDock.customizeTooltip}
           </div>
 
           <button
@@ -256,7 +254,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
             onClick={() =>
               onEditMessenger(enabledItems[0]?.id || 'msg-whatsapp')
             }
-            aria-label={isRu ? 'Настроить панель мессенджеров' : 'Customize Messenger Dock'}
+            aria-label={t.messengerDock.customizeAria}
             data-testid="dock-customize-button"
             style={{
               backgroundColor: 'var(--surface-input)',
@@ -307,7 +305,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
             className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl macos-row-hover text-left font-medium cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5 macos-accent-text shrink-0" />
-            <span>{isRu ? 'Настроить иконку и цвет...' : 'Customize Icon & Color...'}</span>
+            <span>{t.messengerDock.menuCustomizeIcon}</span>
           </button>
 
           <a
@@ -323,7 +321,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
             className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl macos-row-hover text-left font-medium cursor-pointer"
           >
             <ExternalLink className="w-3.5 h-3.5 macos-text-secondary shrink-0" />
-            <span>{isRu ? 'Открыть в новой вкладке' : 'Open in New Tab'}</span>
+            <span>{t.messengerDock.menuOpenNewTab}</span>
           </a>
 
           <button
@@ -337,7 +335,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
             className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl macos-row-hover text-left font-medium cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5 macos-text-secondary shrink-0" />
-            <span>{isRu ? 'Сбросить по умолчанию' : 'Reset to Default'}</span>
+            <span>{t.messengerDock.menuResetDefault}</span>
           </button>
 
           <button
@@ -350,7 +348,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
             className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl macos-row-hover text-left font-medium cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 macos-text-secondary shrink-0" />
-            <span>{isRu ? 'Добавить мессенджер...' : 'Add Messenger...'}</span>
+            <span>{t.messengerDock.menuAddMessenger}</span>
           </button>
 
           {enabledItems.length > 1 && (
@@ -364,7 +362,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
               className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 text-left font-medium cursor-pointer"
             >
               <EyeOff className="w-3.5 h-3.5 shrink-0" />
-              <span>{isRu ? 'Скрыть из панели' : 'Hide from Dock'}</span>
+              <span>{t.messengerDock.menuHideFromDock}</span>
             </button>
           )}
         </div>

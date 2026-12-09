@@ -28,6 +28,7 @@ import {
   Compass,
   Shield,
   WifiOff,
+  Globe,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { WALLPAPER_PRESETS, SEARCH_ENGINES } from '../../state/domain';
@@ -45,7 +46,11 @@ import {
   DesktopTextColorMode,
   THEME_GALLERY_CARDS,
 } from '../../themes/themes';
-import { formatText } from '../../i18n';
+import {
+  formatText,
+  getIntlLocaleForLanguage,
+  SUPPORTED_LANGUAGES,
+} from '../../i18n';
 import { compressImageFile, isSafeRasterDataUrl } from '../../platform/imageUtils';
 import { LOCAL_PROXY_HOST, sanitizeDpiPort } from '../../platform/proxyAdapter';
 import { MessengerTileIcon } from '../dock/MessengerIcons';
@@ -114,7 +119,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   const { settings, widgets, messengerDock } = state;
-  const isRu = settings.language === 'ru';
 
   const handleDirectBrowserImport = async () => {
     setBrowserImportMessage(null);
@@ -162,21 +166,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     } catch (err) {
       const code = err instanceof Error ? err.message : 'decode_failed';
       if (code === 'invalid_mime') {
-        setWallpaperError(
-          isRu
-            ? 'Разрешены только PNG, JPEG или WebP (формат SVG заблокирован в целях безопасности).'
-            : 'Only PNG, JPEG, or WebP wallpapers are allowed (SVG is blocked for security).'
-        );
+        setWallpaperError(t.settings.appearance.wallpaperInvalidMime);
       } else if (code === 'file_too_large') {
-        setWallpaperError(
-          isRu
-            ? 'Файл обоев слишком большой (максимум 8 МБ).'
-            : 'Wallpaper image is too large (max 8 MB).'
-        );
+        setWallpaperError(t.settings.appearance.wallpaperTooLarge);
       } else {
-        setWallpaperError(
-          isRu ? 'Не удалось загрузить изображение обоев.' : 'Failed to load wallpaper image.'
-        );
+        setWallpaperError(t.settings.appearance.wallpaperLoadFailed);
       }
     } finally {
       e.target.value = '';
@@ -276,10 +270,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         className="macos-modal-surface w-full max-w-4xl h-[650px] max-h-[90vh] rounded-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* macOS System Settings Sidebar */}
+        {/* System Settings Sidebar */}
         <aside
           data-testid="settings-modal-sidebar"
-          className="macos-sidebar-surface w-full md:w-60 border-b md:border-b-0 md:border-r p-4 flex flex-col justify-between shrink-0"
+          className="macos-sidebar-surface w-full md:w-64 border-b md:border-b-0 md:border-r p-4 flex flex-col justify-between shrink-0"
         >
           <div>
             {/* Window traffic lights + title */}
@@ -287,12 +281,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Закрыть настройки"
-                className="w-3.5 h-3.5 rounded-full bg-rose-500 hover:bg-rose-600 flex items-center justify-center cursor-pointer"
+                aria-label={t.settings.closeSettings}
+                className="w-3.5 h-3.5 rounded-full bg-rose-500 hover:bg-rose-600 flex items-center justify-center cursor-pointer shrink-0"
               />
-              <span className="w-3.5 h-3.5 rounded-full bg-amber-400/80" />
-              <span className="w-3.5 h-3.5 rounded-full bg-emerald-500/80" />
-              <span className="ml-2 text-xs font-semibold tracking-tight macos-text-secondary">
+              <span className="w-3.5 h-3.5 rounded-full bg-amber-400/80 shrink-0" />
+              <span className="w-3.5 h-3.5 rounded-full bg-emerald-500/80 shrink-0" />
+              <span className="ml-2 text-xs font-semibold tracking-tight macos-text-secondary truncate">
                 {t.settings.title}
               </span>
             </div>
@@ -301,7 +295,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('appearance')}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'appearance'
                     ? 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
@@ -315,7 +309,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="button"
                 onClick={() => setActiveTab('messengers')}
                 data-testid="settings-tab-messengers"
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'messengers'
                     ? 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
@@ -328,7 +322,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('bookmarks')}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'bookmarks'
                     ? 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
@@ -341,7 +335,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('widgets')}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'widgets'
                     ? 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
@@ -354,7 +348,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('data')}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                data-testid="settings-tab-data"
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'data'
                     ? 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
@@ -372,16 +367,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </aside>
 
         {/* Settings Main Content Area */}
-        <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex-1 flex flex-col min-h-0 min-w-0">
           <div className="flex items-center justify-between px-6 py-4 border-b macos-border-subtle">
-            <h3 className="text-base font-semibold macos-text-primary">
+            <h3 className="text-base font-semibold macos-text-primary truncate">
               {t.settings.tabs[activeTab]}
             </h3>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close settings"
-              className="p-1.5 rounded-xl macos-row-hover cursor-pointer"
+              aria-label={t.settings.closeSettings}
+              className="p-1.5 rounded-xl macos-row-hover cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -391,6 +386,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* TAB 1: APPEARANCE */}
             {activeTab === 'appearance' && (
               <>
+                {/* Interface Language Selector Card (7 Languages, Native Names) */}
+                <div
+                  data-testid="settings-appearance-language-card"
+                  className="macos-card-surface p-4 rounded-2xl space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-xs font-semibold macos-text-primary">
+                      <Globe className="w-4 h-4 macos-accent-text shrink-0" />
+                      <span>{t.settings.data.language}</span>
+                    </span>
+                    <span className="text-[11px] macos-text-muted font-medium">
+                      {SUPPORTED_LANGUAGES.find((l) => l.code === settings.language)
+                        ?.nativeLabel ?? settings.language}
+                    </span>
+                  </div>
+                  <div
+                    role="group"
+                    aria-label={t.settings.data.language}
+                    className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+                  >
+                    {SUPPORTED_LANGUAGES.map((lang) => {
+                      const isSelected = settings.language === lang.code;
+                      return (
+                        <button
+                          key={lang.code}
+                          type="button"
+                          onClick={() => updateSettings({ language: lang.code })}
+                          aria-pressed={isSelected}
+                          data-testid={`settings-lang-btn-${lang.code}`}
+                          className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap truncate ${
+                            isSelected
+                              ? 'macos-accent-bg border-transparent shadow-xs'
+                              : 'macos-input-surface macos-row-hover macos-text-secondary'
+                          }`}
+                        >
+                          {lang.nativeLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* 10-Theme Visual Preview Card Gallery (2–3 per row) */}
                 <div
                   data-testid="settings-theme-gallery-section"
@@ -1210,7 +1247,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             <button
                               type="button"
                               onClick={() => deleteMessengerItem(item.id)}
-                              aria-label={`Удалить ${item.title}`}
+                              aria-label={formatText(
+                                t.settings.messengers.deleteItemAria,
+                                { name: item.title }
+                              )}
                               className="p-1.5 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1225,7 +1265,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 enabled: e.target.checked,
                               })
                             }
-                            aria-label={`Включить ${item.title}`}
+                            aria-label={formatText(
+                              t.settings.messengers.enableItemAria,
+                              { name: item.title }
+                            )}
                             className="ml-1 w-4 h-4 macos-accent-control rounded cursor-pointer"
                           />
                         </div>
@@ -1382,11 +1425,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   data-testid="settings-dpi-card"
                   className="pt-4 border-t macos-border-subtle space-y-3"
                 >
-                  <div className="flex items-center gap-2">
-                    <Shield className="w-4 h-4 macos-accent-text shrink-0" />
-                    <span className="text-xs font-semibold macos-text-primary">
-                      {t.settings.bookmarks.dpiTitle}
-                    </span>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Shield className="w-4 h-4 macos-accent-text shrink-0" />
+                      <span className="text-xs font-semibold macos-text-primary">
+                        {t.settings.bookmarks.dpiTitle}
+                      </span>
+                    </div>
+                    <p className="text-[11px] macos-text-muted leading-relaxed">
+                      {t.settings.bookmarks.dpiDescription}
+                    </p>
                   </div>
 
                   <label className="flex items-center justify-between gap-3 cursor-pointer">
@@ -1518,7 +1566,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               type="checkbox"
                               checked={isEnabled}
                               onChange={() => toggleWidget(w.id)}
-                              aria-label={`Включить виджет ${w.title}`}
+                              aria-label={formatText(
+                                t.settings.widgets.toggleWidgetAria,
+                                { name: w.title }
+                              )}
                               className="sr-only peer macos-switch-input"
                             />
                             <div
@@ -1537,7 +1588,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <div className="pt-3 border-t macos-border-subtle space-y-2.5 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                               <span className="macos-text-secondary">
-                                Единицы измерения температуры:
+                                {t.settings.widgets.weatherTempUnitLabel}:
                               </span>
                               <div className="macos-input-surface inline-flex p-0.5 rounded-lg">
                                 {(['C', 'F'] as const).map((u) => (
@@ -1665,32 +1716,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* TAB 4: DATA, MIGRATION, AUTO-BACKUP & LANGUAGE */}
             {activeTab === 'data' && (
               <div className="space-y-4">
-                {/* Language Switcher */}
-                <div className="macos-card-surface p-4 rounded-2xl flex items-center justify-between gap-3">
-                  <span className="text-xs font-semibold">{t.settings.data.language}</span>
-                  <div className="macos-input-surface inline-flex p-1 rounded-xl gap-1">
-                    <button
-                      type="button"
-                      onClick={() => updateSettings({ language: 'ru' })}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                        settings.language === 'ru'
-                          ? 'macos-accent-bg'
-                          : 'macos-text-secondary macos-row-hover'
-                      }`}
-                    >
-                      Русский (RU)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateSettings({ language: 'en' })}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                        settings.language === 'en'
-                          ? 'macos-accent-bg'
-                          : 'macos-text-secondary macos-row-hover'
-                      }`}
-                    >
-                      English (EN)
-                    </button>
+                {/* Language Switcher (7 Languages) */}
+                <div
+                  data-testid="settings-data-language-card"
+                  className="macos-card-surface p-4 rounded-2xl space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-xs font-semibold macos-text-primary">
+                      <Globe className="w-4 h-4 macos-accent-text shrink-0" />
+                      <span>{t.settings.data.language}</span>
+                    </span>
+                    <span className="text-[11px] macos-text-muted font-medium">
+                      {SUPPORTED_LANGUAGES.find((l) => l.code === settings.language)
+                        ?.nativeLabel ?? settings.language}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {SUPPORTED_LANGUAGES.map((lang) => {
+                      const isSelected = settings.language === lang.code;
+                      return (
+                        <button
+                          key={lang.code}
+                          type="button"
+                          onClick={() => updateSettings({ language: lang.code })}
+                          aria-pressed={isSelected}
+                          data-testid={`settings-data-lang-btn-${lang.code}`}
+                          className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap truncate ${
+                            isSelected
+                              ? 'macos-accent-bg border-transparent shadow-xs'
+                              : 'macos-input-surface macos-row-hover macos-text-secondary'
+                          }`}
+                        >
+                          {lang.nativeLabel}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1877,11 +1937,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             {formatText(t.settings.data.autoBackupLastSaved, {
                               time: new Date(
                                 autoBackupInfo.lastSavedAt
-                              ).toLocaleTimeString([], {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                second: '2-digit',
-                              }),
+                              ).toLocaleTimeString(
+                                getIntlLocaleForLanguage(settings.language),
+                                {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  second: '2-digit',
+                                }
+                              ),
                             })}
                           </span>
                         )}
@@ -1962,15 +2025,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {importStatus === 'ok' && (
                       <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                         <Check className="w-3.5 h-3.5" />{' '}
-                        {isRu ? 'Импортировано!' : 'Imported!'}
+                        {t.settings.data.importedStatus}
                       </span>
                     )}
                     {importStatus === 'err' && (
                       <span className="inline-flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400 font-medium">
                         <AlertCircle className="w-3.5 h-3.5" />{' '}
-                        {isRu
-                          ? 'Ошибка: повреждённый или неподдерживаемый файл'
-                          : 'Error: corrupted or unsupported file'}
+                        {t.settings.data.importErrorStatus}
                       </span>
                     )}
                   </div>
@@ -1986,7 +2047,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <span>{t.settings.data.resetDefaults}</span>
                       </button>
                     ) : (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs text-rose-600 dark:text-rose-400 font-medium">
                           {t.settings.data.resetConfirm}
                         </span>
@@ -1998,7 +2059,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }}
                           className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
                         >
-                          {isRu ? 'Да' : 'Yes'}
+                          {t.settings.data.confirmYes}
                         </button>
                         <button
                           type="button"

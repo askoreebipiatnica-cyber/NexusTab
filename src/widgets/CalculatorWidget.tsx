@@ -197,7 +197,7 @@ export const CalculatorWidget: React.FC = () => {
         <>
           {/* Display Screen */}
           <div className="macos-input-surface rounded-2xl px-3 py-2 mb-2.5 text-right">
-            <div className="text-[10px] font-mono tabular-nums macos-text-muted h-3.5">
+            <div className="text-[11px] font-mono tabular-nums macos-text-muted h-4">
               {accumulator !== null && pendingOp ? `${accumulator} ${pendingOp}` : ''}
             </div>
             <div

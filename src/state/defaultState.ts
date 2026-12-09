@@ -4,6 +4,7 @@ import {
   MessengerPresetKey,
   NexusAppState,
 } from './types';
+import { detectBrowserLanguage } from '../i18n';
 
 export const DEFAULT_PRESET_MESSENGERS: Record<
   MessengerPresetKey,
@@ -137,7 +138,7 @@ export function createDefaultAppState(): NexusAppState {
       showDpiButton: true,
       dpiProxyProtocol: 'SOCKS5',
       dpiProxyPort: 1080,
-      language: 'ru',
+      language: detectBrowserLanguage(),
     },
     activeWorkspaceId: 'ws-main',
     workspaces: [

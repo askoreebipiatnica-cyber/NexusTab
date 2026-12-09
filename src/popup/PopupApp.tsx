@@ -13,7 +13,7 @@ import { pushStateToChromeSync } from '../storage/chromeSync';
 import { writeAutoBackupSilent } from '../storage/autoBackup';
 import { resolveConcreteTheme } from '../themes/themes';
 import { applyThemeCssVariablesToDocument } from '../themes/applyTheme';
-import { getDictionary } from '../i18n';
+import { detectBrowserLanguage, getDictionary } from '../i18n';
 import { NexusLogo } from '../components/brand/NexusLogo';
 import { SiteFavicon } from '../components/speeddial/SiteFavicon';
 import {
@@ -86,11 +86,12 @@ export const PopupApp: React.FC = () => {
       systemPrefersDark
     );
     applyThemeCssVariablesToDocument(activeTheme, appState.settings);
+    document.documentElement.lang = appState.settings.language;
     document.body.style.backgroundColor = 'var(--surface-modal)';
     document.body.style.color = 'var(--text-primary)';
   }, [appState, systemPrefersDark]);
 
-  const lang = appState?.settings.language || 'ru';
+  const lang = appState?.settings.language || detectBrowserLanguage();
   const t = useMemo(() => getDictionary(lang), [lang]);
 
   const selectedWorkspace = useMemo(() => {
