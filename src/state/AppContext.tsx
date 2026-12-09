@@ -35,112 +35,40 @@ import {
 import { getDictionary, TranslationDict } from '../i18n';
 import {
   extractBookmarkFromFolder,
-  MACOS_WALLPAPERS,
+  WALLPAPER_PRESETS,
   mergeItemsIntoFolder,
   reorderSpeedDialItems,
   sanitizeHttpUrl,
 } from './domain';
 import {
   applyAtomicThemeSettings,
-  resolveAccentTokens,
   resolveConcreteTheme,
-  resolveDesktopTextTokens,
   ThemeDefinition,
 } from '../themes/themes';
+import { applyThemeCssVariablesToDocument } from '../themes/applyTheme';
+import {
+  AUTO_BACKUP_DEBOUNCE_MS,
+  AutoBackupStateInfo,
+  disconnectAutoBackup,
+  getAutoBackupInfo,
+  isFileSystemBackupSupported,
+  pickAutoBackupFileAndWrite,
+  resumeAutoBackupPermissionAndWrite,
+  writeAutoBackupSilent,
+} from '../storage/autoBackup';
+import {
+  hasChromeSyncStorage,
+  pullFresherStateFromChromeSync,
+  pushStateToChromeSync,
+} from '../storage/chromeSync';
+import { generateUniqueId } from '../utils/id';
 
 export const computeUpdatedSettings = applyAtomicThemeSettings;
 
-function applyThemeCssVariablesToDocument(
-  activeTheme: ThemeDefinition,
-  settings: AppSettings
-): void {
-  if (typeof document === 'undefined') return;
-  const root = document.documentElement;
-  const { tokens } = activeTheme;
-
-  const accentTokens = resolveAccentTokens(
-    activeTheme,
-    settings.accentColor,
-    settings.customAccentColor
-  );
-
-  const desktopTokens = resolveDesktopTextTokens({
-    theme: activeTheme,
-    desktopTextColorMode: settings.desktopTextColorMode,
-    wallpaperType: settings.wallpaperType,
-    wallpaperId: settings.wallpaperId,
-    solidColor: settings.solidColor,
-    syncWallpaperWithTheme: settings.syncWallpaperWithTheme,
-  });
-
-  const selectedWallpaperPreset =
-    MACOS_WALLPAPERS.find((w) => w.id === settings.wallpaperId) || MACOS_WALLPAPERS[0];
-
-  const resolvedBgWallpaper =
-    settings.syncWallpaperWithTheme && settings.wallpaperType !== 'custom'
-      ? activeTheme.wallpaperGradient
-      : settings.wallpaperType === 'solid'
-        ? settings.solidColor
-        : selectedWallpaperPreset.cssGradient;
-
-  root.lang = settings.language;
-  root.dataset.theme = activeTheme.id;
-  root.dataset.themeMode = settings.theme;
-  root.dataset.contrast = activeTheme.contrast;
-
-  if (activeTheme.contrast === 'dark') {
-    root.classList.add('dark');
-  } else {
-    root.classList.remove('dark');
-  }
-
-  root.style.setProperty('--bg-wallpaper', resolvedBgWallpaper);
-  root.style.setProperty('--surface-modal', tokens.surfaceModal);
-  root.style.setProperty('--surface-sidebar', tokens.surfaceSidebar);
-  root.style.setProperty('--surface-card', tokens.surfaceCard);
-  root.style.setProperty('--surface-input', tokens.surfaceInput);
-  root.style.setProperty('--surface-hover', tokens.surfaceHover);
-  root.style.setProperty('--surface-active', tokens.surfaceActive);
-
-  root.style.setProperty('--text-primary', tokens.textPrimary);
-  root.style.setProperty('--text-secondary', tokens.textSecondary);
-  root.style.setProperty('--text-muted', tokens.textMuted);
-
-  root.style.setProperty('--border-subtle', tokens.borderSubtle);
-  root.style.setProperty('--border-strong', tokens.borderStrong);
-
-  root.style.setProperty('--glass-opacity', String(settings.panelOpacity));
-  root.style.setProperty('--glass-rgb', tokens.glassRgb);
-  root.style.setProperty('--glass-bg-elevated', tokens.glassBgElevated);
-  root.style.setProperty('--glass-border', tokens.glassBorder);
-  root.style.setProperty('--glass-border-subtle', tokens.glassBorderSubtle);
-  root.style.setProperty('--glass-text', tokens.glassText);
-  root.style.setProperty('--glass-text-muted', tokens.glassTextMuted);
-  root.style.setProperty('--tile-bg', tokens.tileBg);
-  root.style.setProperty('--tile-border', tokens.tileBorder);
-  root.style.setProperty('--tile-shadow', tokens.tileShadow);
-  root.style.setProperty('--panel-shadow', tokens.panelShadow);
-
-  root.style.setProperty('--accent', accentTokens.accent);
-  root.style.setProperty('--accent-color', accentTokens.accent);
-  root.style.setProperty('--accent-hover', accentTokens.accentHover);
-  root.style.setProperty('--accent-soft', accentTokens.accentSoft);
-  root.style.setProperty('--accent-contrast', accentTokens.accentContrast);
-  root.style.setProperty('--accent-text', accentTokens.accentText);
-
-  root.style.setProperty('--desktop-text', desktopTokens.desktopText);
-  root.style.setProperty('--desktop-text-muted', desktopTokens.desktopTextMuted);
-  root.style.setProperty('--desktop-text-shadow', desktopTokens.desktopTextShadow);
-  root.style.setProperty('--desktop-control-bg', desktopTokens.desktopControlBg);
-  root.style.setProperty(
-    '--desktop-control-hover-bg',
-    desktopTokens.desktopControlHoverBg
-  );
-
-  root.style.setProperty('--calc-btn-bg', tokens.calcBtnBg);
-  root.style.setProperty('--calc-btn-fn-bg', tokens.calcBtnFnBg);
-  root.style.setProperty('--calc-btn-op-bg', accentTokens.accent);
-  root.style.setProperty('--scrollbar-thumb', tokens.scrollbarThumb);
+export interface ChromeSyncStatusInfo {
+  supported: boolean;
+  status: 'idle' | 'synced' | 'quota-exceeded';
+  lastSyncedAt: number | null;
 }
 
 interface AppContextValue {
@@ -190,7 +118,15 @@ interface AppContextValue {
   resetMessengerItemToDefault: (id: string) => void;
   resetMessengerDockToDefaults: () => void;
   importFullState: (jsonString: string) => boolean;
+  applyImportedState: (nextState: NexusAppState) => void;
   resetToFactoryDefaults: () => void;
+  autoBackupInfo: AutoBackupStateInfo;
+  pickAutoBackupFile: () => Promise<void>;
+  resumeAutoBackup: () => Promise<void>;
+  disconnectAutoBackupFile: () => Promise<void>;
+  chromeSyncInfo: ChromeSyncStatusInfo;
+  syncRestoredNotice: boolean;
+  dismissSyncRestoredNotice: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -199,6 +135,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [state, setState] = useState<NexusAppState>(() => createDefaultAppState());
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
   const [storageQuotaWarning, setStorageQuotaWarning] = useState<boolean>(false);
+  const [syncRestoredNotice, setSyncRestoredNotice] = useState<boolean>(false);
+  const [autoBackupInfo, setAutoBackupInfo] = useState<AutoBackupStateInfo>(() => ({
+    status: isFileSystemBackupSupported() ? 'unconfigured' : 'unsupported',
+    fileName: null,
+    lastSavedAt: null,
+  }));
+  const [chromeSyncInfo, setChromeSyncInfo] = useState<ChromeSyncStatusInfo>(() => ({
+    supported: hasChromeSyncStorage(),
+    status: 'idle',
+    lastSyncedAt: null,
+  }));
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -217,29 +164,112 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     let mounted = true;
-    loadAppState().then((loaded) => {
-      if (mounted) {
+    (async () => {
+      const loaded = await loadAppState();
+      if (!mounted) return;
+
+      const localUpdatedAt = loaded.updatedAt ?? 0;
+      const syncResult = await pullFresherStateFromChromeSync(localUpdatedAt);
+      if (!mounted) return;
+
+      if (syncResult.restored && syncResult.state) {
+        const mergedState: NexusAppState = {
+          ...syncResult.state,
+          settings: {
+            ...syncResult.state.settings,
+            // Preserve local custom wallpaper if one exists locally
+            ...(loaded.settings.wallpaperType === 'custom' &&
+            loaded.settings.customWallpaperDataUrl
+              ? {
+                  wallpaperType: 'custom' as const,
+                  customWallpaperDataUrl: loaded.settings.customWallpaperDataUrl,
+                }
+              : {}),
+          },
+        };
+        setState(mergedState);
+        setSyncRestoredNotice(true);
+        void saveAppState(mergedState);
+      } else {
         setState(loaded);
+      }
+
+      const backupStatus = await getAutoBackupInfo();
+      if (mounted) {
+        setAutoBackupInfo(backupStatus);
         setIsHydrated(true);
       }
-    });
+    })();
+
     return () => {
       mounted = false;
     };
   }, []);
 
   useEffect(() => {
-    if (isHydrated) {
-      saveAppState(state).then((res) => {
-        if (res.quotaExceeded) {
-          setStorageQuotaWarning(true);
-        }
-      });
+    if (!isHydrated) return;
+
+    saveAppState(state).then((res) => {
+      if (res.quotaExceeded) {
+        setStorageQuotaWarning(true);
+      }
+    });
+
+    if (!state.updatedAt || state.updatedAt <= 0) {
+      return;
     }
+
+    const timer = window.setTimeout(() => {
+      void writeAutoBackupSilent(state).then((info) => {
+        setAutoBackupInfo((prev) => {
+          if (info.status === 'active') return info;
+          if (info.status === 'needs-permission' || info.status === 'error') {
+            return { ...info, lastSavedAt: prev.lastSavedAt };
+          }
+          return prev.status === info.status ? prev : info;
+        });
+      });
+
+      if (hasChromeSyncStorage()) {
+        void pushStateToChromeSync(state, state.updatedAt).then((res) => {
+          if (res.ok) {
+            setChromeSyncInfo({
+              supported: true,
+              status: 'synced',
+              lastSyncedAt: Date.now(),
+            });
+          } else if (res.quotaExceeded) {
+            setChromeSyncInfo((prev) => ({
+              ...prev,
+              supported: true,
+              status: 'quota-exceeded',
+            }));
+          }
+        });
+      }
+    }, AUTO_BACKUP_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [state, isHydrated]);
+
+  const mutateState = useCallback(
+    (updater: (prev: NexusAppState) => NexusAppState) => {
+      setState((prev) => ({
+        ...updater(prev),
+        updatedAt: Date.now(),
+      }));
+    },
+    []
+  );
 
   const clearStorageQuotaWarning = useCallback(() => {
     setStorageQuotaWarning(false);
+  }, []);
+
+  const dismissSyncRestoredNotice = useCallback(() => {
+    setSyncRestoredNotice(false);
   }, []);
 
   const activeTheme = resolveConcreteTheme(state.settings.theme, systemPrefersDark);
@@ -254,7 +284,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateActiveWorkspaceItems = useCallback(
     (updater: (items: SpeedDialItem[]) => SpeedDialItem[], targetWsId?: string) => {
-      setState((prev) => {
+      mutateState((prev) => {
         const wsId = targetWsId || prev.activeWorkspaceId;
         return {
           ...prev,
@@ -264,12 +294,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       });
     },
-    []
+    [mutateState]
   );
 
   const updateSettings = useCallback(
     (partial: Partial<AppSettings>) => {
-      setState((prev) => {
+      mutateState((prev) => {
         const nextSettings = computeUpdatedSettings(
           prev.settings,
           partial,
@@ -283,63 +313,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       });
     },
-    [systemPrefersDark]
+    [mutateState, systemPrefersDark]
   );
 
-  const setActiveWorkspace = useCallback((workspaceId: string) => {
-    setState((prev) => ({
-      ...prev,
-      activeWorkspaceId: workspaceId,
-    }));
-  }, []);
-
-  const addWorkspace = useCallback((name: string) => {
-    const clean = name.trim();
-    if (!clean) return;
-    const newWs: Workspace = {
-      id: `ws-${Date.now()}`,
-      name: clean,
-      icon: 'folder',
-      items: [],
-    };
-    setState((prev) => ({
-      ...prev,
-      workspaces: [...prev.workspaces, newWs],
-      activeWorkspaceId: newWs.id,
-    }));
-  }, []);
-
-  const renameWorkspace = useCallback((workspaceId: string, name: string) => {
-    const clean = name.trim();
-    if (!clean) return;
-    setState((prev) => ({
-      ...prev,
-      workspaces: prev.workspaces.map((ws) =>
-        ws.id === workspaceId ? { ...ws, name: clean } : ws
-      ),
-    }));
-  }, []);
-
-  const deleteWorkspace = useCallback((workspaceId: string) => {
-    setState((prev) => {
-      if (prev.workspaces.length <= 1) return prev;
-      const filtered = prev.workspaces.filter((ws) => ws.id !== workspaceId);
-      const nextActive =
-        prev.activeWorkspaceId === workspaceId ? filtered[0].id : prev.activeWorkspaceId;
-      return {
+  const setActiveWorkspace = useCallback(
+    (workspaceId: string) => {
+      mutateState((prev) => ({
         ...prev,
-        workspaces: filtered,
-        activeWorkspaceId: nextActive,
+        activeWorkspaceId: workspaceId,
+      }));
+    },
+    [mutateState]
+  );
+
+  const addWorkspace = useCallback(
+    (name: string) => {
+      const clean = name.trim();
+      if (!clean) return;
+      const newWs: Workspace = {
+        id: generateUniqueId('ws'),
+        name: clean,
+        icon: 'folder',
+        items: [],
       };
-    });
-  }, []);
+      mutateState((prev) => ({
+        ...prev,
+        workspaces: [...prev.workspaces, newWs],
+        activeWorkspaceId: newWs.id,
+      }));
+    },
+    [mutateState]
+  );
+
+  const renameWorkspace = useCallback(
+    (workspaceId: string, name: string) => {
+      const clean = name.trim();
+      if (!clean) return;
+      mutateState((prev) => ({
+        ...prev,
+        workspaces: prev.workspaces.map((ws) =>
+          ws.id === workspaceId ? { ...ws, name: clean } : ws
+        ),
+      }));
+    },
+    [mutateState]
+  );
+
+  const deleteWorkspace = useCallback(
+    (workspaceId: string) => {
+      mutateState((prev) => {
+        if (prev.workspaces.length <= 1) return prev;
+        const filtered = prev.workspaces.filter((ws) => ws.id !== workspaceId);
+        const nextActive =
+          prev.activeWorkspaceId === workspaceId ? filtered[0].id : prev.activeWorkspaceId;
+        return {
+          ...prev,
+          workspaces: filtered,
+          activeWorkspaceId: nextActive,
+        };
+      });
+    },
+    [mutateState]
+  );
 
   const addBookmark = useCallback(
     (title: string, url: string, customIcon?: string, workspaceId?: string) => {
       const safeUrl = sanitizeHttpUrl(url);
       if (!safeUrl) return;
       const newBookmark: BookmarkTile = {
-        id: `bm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: generateUniqueId('bm'),
         type: 'bookmark',
         title: title.trim() || safeUrl,
         url: safeUrl,
@@ -418,7 +460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createFolder = useCallback(
     (title: string, initialBookmarks: BookmarkTile[] = []) => {
       const folder: FolderTile = {
-        id: `folder-${Date.now()}`,
+        id: generateUniqueId('folder'),
         type: 'folder',
         title: title.trim() || 'Новая папка',
         children: initialBookmarks,
@@ -467,79 +509,97 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [updateActiveWorkspaceItems]
   );
 
-  const toggleWidget = useCallback((widgetId: WidgetId, forceState?: boolean) => {
-    setState((prev) => ({
-      ...prev,
-      widgets: {
-        ...prev.widgets,
-        enabled: {
-          ...prev.widgets.enabled,
-          [widgetId]:
-            typeof forceState === 'boolean' ? forceState : !prev.widgets.enabled[widgetId],
+  const toggleWidget = useCallback(
+    (widgetId: WidgetId, forceState?: boolean) => {
+      mutateState((prev) => ({
+        ...prev,
+        widgets: {
+          ...prev.widgets,
+          enabled: {
+            ...prev.widgets.enabled,
+            [widgetId]:
+              typeof forceState === 'boolean' ? forceState : !prev.widgets.enabled[widgetId],
+          },
         },
-      },
-    }));
-  }, []);
+      }));
+    },
+    [mutateState]
+  );
 
-  const updateWidgetOpacity = useCallback((opacity: number) => {
-    setState((prev) => ({
-      ...prev,
-      widgets: {
-        ...prev.widgets,
-        opacity,
-      },
-    }));
-  }, []);
-
-  const updateWeatherConfig = useCallback((partial: Partial<WeatherWidgetConfig>) => {
-    setState((prev) => ({
-      ...prev,
-      widgets: {
-        ...prev.widgets,
-        weather: {
-          ...prev.widgets.weather,
-          ...partial,
+  const updateWidgetOpacity = useCallback(
+    (opacity: number) => {
+      mutateState((prev) => ({
+        ...prev,
+        widgets: {
+          ...prev.widgets,
+          opacity,
         },
-      },
-    }));
-  }, []);
+      }));
+    },
+    [mutateState]
+  );
 
-  const updateNotes = useCallback((notes: NoteItem[]) => {
-    setState((prev) => ({
-      ...prev,
-      widgets: {
-        ...prev.widgets,
-        notes,
-      },
-    }));
-  }, []);
-
-  const updateCalculatorHistory = useCallback((history: string[]) => {
-    setState((prev) => ({
-      ...prev,
-      widgets: {
-        ...prev.widgets,
-        calculatorHistory: history,
-      },
-    }));
-  }, []);
-
-  const updateCurrencyConfig = useCallback((partial: Partial<CurrencyWidgetConfig>) => {
-    setState((prev) => ({
-      ...prev,
-      widgets: {
-        ...prev.widgets,
-        currency: {
-          ...prev.widgets.currency,
-          ...partial,
+  const updateWeatherConfig = useCallback(
+    (partial: Partial<WeatherWidgetConfig>) => {
+      mutateState((prev) => ({
+        ...prev,
+        widgets: {
+          ...prev.widgets,
+          weather: {
+            ...prev.widgets.weather,
+            ...partial,
+          },
         },
-      },
-    }));
-  }, []);
+      }));
+    },
+    [mutateState]
+  );
+
+  const updateNotes = useCallback(
+    (notes: NoteItem[]) => {
+      mutateState((prev) => ({
+        ...prev,
+        widgets: {
+          ...prev.widgets,
+          notes,
+        },
+      }));
+    },
+    [mutateState]
+  );
+
+  const updateCalculatorHistory = useCallback(
+    (history: string[]) => {
+      mutateState((prev) => ({
+        ...prev,
+        widgets: {
+          ...prev.widgets,
+          calculatorHistory: history,
+        },
+      }));
+    },
+    [mutateState]
+  );
+
+  const updateCurrencyConfig = useCallback(
+    (partial: Partial<CurrencyWidgetConfig>) => {
+      mutateState((prev) => ({
+        ...prev,
+        widgets: {
+          ...prev.widgets,
+          currency: {
+            ...prev.widgets.currency,
+            ...partial,
+          },
+        },
+      }));
+    },
+    [mutateState]
+  );
 
   const updateElementPosition = useCallback(
     (id: FloatingElementId, pos: WeatherFloatingPosition | null) => {
-      setState((prev) => ({
+      mutateState((prev) => ({
         ...prev,
         widgets: {
           ...prev.widgets,
@@ -554,11 +614,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    []
+    [mutateState]
   );
 
   const resetAllElementPositions = useCallback(() => {
-    setState((prev) => ({
+    mutateState((prev) => ({
       ...prev,
       widgets: {
         ...prev.widgets,
@@ -569,11 +629,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         positions: {},
       },
     }));
-  }, []);
+  }, [mutateState]);
 
   const updateMessengerDock = useCallback(
     (partial: Partial<Pick<MessengerDockConfig, 'showDock' | 'dockSize'>>) => {
-      setState((prev) => ({
+      mutateState((prev) => ({
         ...prev,
         messengerDock: {
           ...prev.messengerDock,
@@ -581,12 +641,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    []
+    [mutateState]
   );
 
   const updateMessengerItem = useCallback(
     (id: string, updates: Partial<MessengerDockItem>) => {
-      setState((prev) => ({
+      mutateState((prev) => ({
         ...prev,
         messengerDock: {
           ...prev.messengerDock,
@@ -610,21 +670,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    []
+    [mutateState]
   );
 
   const addMessengerItem = useCallback(
     (item: Omit<MessengerDockItem, 'id'>): string => {
       const safeUrl = sanitizeHttpUrl(item.url);
       if (!safeUrl) return '';
-      const newId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const newId = generateUniqueId('msg');
       const newItem: MessengerDockItem = {
         ...item,
         id: newId,
         title: item.title.trim() || safeUrl,
         url: safeUrl,
       };
-      setState((prev) => ({
+      mutateState((prev) => ({
         ...prev,
         messengerDock: {
           ...prev.messengerDock,
@@ -633,22 +693,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
       return newId;
     },
-    []
+    [mutateState]
   );
 
-  const deleteMessengerItem = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      messengerDock: {
-        ...prev.messengerDock,
-        items: prev.messengerDock.items.filter((item) => item.id !== id),
-      },
-    }));
-  }, []);
+  const deleteMessengerItem = useCallback(
+    (id: string) => {
+      mutateState((prev) => ({
+        ...prev,
+        messengerDock: {
+          ...prev.messengerDock,
+          items: prev.messengerDock.items.filter((item) => item.id !== id),
+        },
+      }));
+    },
+    [mutateState]
+  );
 
   const moveMessengerItem = useCallback(
     (id: string, direction: 'left' | 'right') => {
-      setState((prev) => {
+      mutateState((prev) => {
         const items = [...prev.messengerDock.items];
         const idx = items.findIndex((i) => i.id === id);
         if (idx === -1) return prev;
@@ -665,13 +728,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       });
     },
-    []
+    [mutateState]
   );
 
   const reorderMessengerItems = useCallback(
     (sourceId: string, targetId: string) => {
       if (sourceId === targetId) return;
-      setState((prev) => {
+      mutateState((prev) => {
         const items = [...prev.messengerDock.items];
         const srcIdx = items.findIndex((i) => i.id === sourceId);
         const tgtIdx = items.findIndex((i) => i.id === targetId);
@@ -687,39 +750,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       });
     },
-    []
+    [mutateState]
   );
 
-  const resetMessengerItemToDefault = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      messengerDock: {
-        ...prev.messengerDock,
-        items: prev.messengerDock.items.map((item) => {
-          if (item.id !== id) return item;
-          const def = getDefaultPresetMessenger(item.presetKey);
-          return {
-            ...item,
-            title: item.presetKey ? def.title : item.title,
-            url: item.presetKey ? def.url : item.url,
-            iconMode: 'svg',
-            svgIconId: item.presetKey ? def.svgIconId : item.svgIconId,
-            customIconDataUrl: undefined,
-            bgMode: 'solid',
-            bgColor: item.presetKey ? def.bgColor : '#007AFF',
-            symbolColorMode: 'white',
-            symbolColor: '#FFFFFF',
-          };
-        }),
-      },
-    }));
-  }, []);
+  const resetMessengerItemToDefault = useCallback(
+    (id: string) => {
+      mutateState((prev) => ({
+        ...prev,
+        messengerDock: {
+          ...prev.messengerDock,
+          items: prev.messengerDock.items.map((item) => {
+            if (item.id !== id) return item;
+            const def = getDefaultPresetMessenger(item.presetKey);
+            return {
+              ...item,
+              title: item.presetKey ? def.title : item.title,
+              url: item.presetKey ? def.url : item.url,
+              iconMode: 'svg',
+              svgIconId: item.presetKey ? def.svgIconId : item.svgIconId,
+              customIconDataUrl: undefined,
+              bgMode: 'solid',
+              bgColor: item.presetKey ? def.bgColor : '#007AFF',
+              symbolColorMode: 'white',
+              symbolColor: '#FFFFFF',
+            };
+          }),
+        },
+      }));
+    },
+    [mutateState]
+  );
 
   const resetMessengerDockToDefaults = useCallback(() => {
-    setState((prev) => ({
+    mutateState((prev) => ({
       ...prev,
       messengerDock: createDefaultMessengerDockConfig(),
     }));
+  }, [mutateState]);
+
+  const applyImportedState = useCallback((nextState: NexusAppState) => {
+    setState({
+      ...nextState,
+      updatedAt: Date.now(),
+    });
   }, []);
 
   const importFullState = useCallback((jsonString: string): boolean => {
@@ -727,13 +800,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!sanitized) {
       return false;
     }
-    setState(sanitized);
+    setState({
+      ...sanitized,
+      updatedAt: Date.now(),
+    });
     return true;
   }, []);
 
   const resetToFactoryDefaults = useCallback(() => {
     const fresh = createDefaultAppState();
-    setState(fresh);
+    setState({
+      ...fresh,
+      updatedAt: Date.now(),
+    });
+  }, []);
+
+  const pickAutoBackupFile = useCallback(async () => {
+    const result = await pickAutoBackupFileAndWrite(state);
+    if (result) {
+      setAutoBackupInfo(result);
+    }
+  }, [state]);
+
+  const resumeAutoBackup = useCallback(async () => {
+    const result = await resumeAutoBackupPermissionAndWrite(state);
+    setAutoBackupInfo(result);
+  }, [state]);
+
+  const disconnectAutoBackupFile = useCallback(async () => {
+    const result = await disconnectAutoBackup();
+    setAutoBackupInfo(result);
   }, []);
 
   const t = getDictionary(state.settings.language);
@@ -778,7 +874,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resetMessengerItemToDefault,
         resetMessengerDockToDefaults,
         importFullState,
+        applyImportedState,
         resetToFactoryDefaults,
+        autoBackupInfo,
+        pickAutoBackupFile,
+        resumeAutoBackup,
+        disconnectAutoBackupFile,
+        chromeSyncInfo,
+        syncRestoredNotice,
+        dismissSyncRestoredNotice,
       }}
     >
       {children}

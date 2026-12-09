@@ -60,7 +60,7 @@ export const ActiveWidgetsLayer: React.FC = () => {
   }
 
   return (
-    <section aria-label="macOS Widgets" data-testid="active-widgets-layer">
+    <section aria-label="Desktop Widgets" data-testid="active-widgets-layer">
       {activeEntries.map(
         ({ id, Component, selfDraggable, estimatedWidth, estimatedHeight }) => {
           if (selfDraggable) {

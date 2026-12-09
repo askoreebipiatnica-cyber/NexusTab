@@ -511,7 +511,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                       }
                     }}
                     aria-label={isRu ? 'Удалить мессенджер' : 'Delete messenger'}
-                    className="p-2 rounded-xl text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                    className="p-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -934,7 +934,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
           {errorMsg && (
             <div
               role="alert"
-              className="px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-400"
+              className="px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400"
             >
               {errorMsg}
             </div>

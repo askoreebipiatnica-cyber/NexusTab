@@ -30,10 +30,10 @@ export const MESSENGER_BG_COLOR_PRESETS: ReadonlyArray<{
   { id: 'wechat', color: '#07C160', labelRu: 'WeChat Изумрудный', labelEn: 'WeChat Emerald' },
   { id: 'telegram', color: '#2AABEE', labelRu: 'Telegram Голубой', labelEn: 'Telegram Sky' },
   { id: 'max', color: '#5B5BFF', labelRu: 'MAX Индиго', labelEn: 'MAX Indigo' },
-  { id: 'blue', color: '#007AFF', labelRu: 'macOS Синий', labelEn: 'macOS Blue' },
-  { id: 'purple', color: '#AF52DE', labelRu: 'macOS Фиолетовый', labelEn: 'macOS Purple' },
-  { id: 'pink', color: '#FF2D55', labelRu: 'macOS Розовый', labelEn: 'macOS Pink' },
-  { id: 'orange', color: '#FF9500', labelRu: 'macOS Оранжевый', labelEn: 'macOS Orange' },
+  { id: 'blue', color: '#007AFF', labelRu: 'Синий', labelEn: 'Blue' },
+  { id: 'purple', color: '#AF52DE', labelRu: 'Фиолетовый', labelEn: 'Purple' },
+  { id: 'pink', color: '#FF2D55', labelRu: 'Розовый', labelEn: 'Pink' },
+  { id: 'orange', color: '#FF9500', labelRu: 'Оранжевый', labelEn: 'Orange' },
   { id: 'slate', color: '#1E293B', labelRu: 'Тёмный графит', labelEn: 'Dark Slate' },
 ];
 
@@ -344,6 +344,7 @@ export const MessengerTileIcon: React.FC<{
           url={item.url}
           title={item.title}
           brandColor={item.bgMode === 'solid' ? item.bgColor : undefined}
+          embeddedInTile
           sizeClass="w-full h-full"
           iconScaleClass="text-sm"
         />

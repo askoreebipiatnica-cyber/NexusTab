@@ -21,14 +21,20 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  HardDrive,
+  RefreshCw,
+  FolderInput,
+  ShieldCheck,
+  Compass,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
-import { MACOS_WALLPAPERS, SEARCH_ENGINES } from '../../state/domain';
+import { WALLPAPER_PRESETS, SEARCH_ENGINES } from '../../state/domain';
 import {
+  CustomWallpaperFit,
+  IconBackdropMode,
   MessengerDockSize,
   SearchEngineId,
   TileSize,
-  TileStyle,
   WidgetId,
 } from '../../state/types';
 import {
@@ -37,14 +43,20 @@ import {
   THEME_GALLERY_CARDS,
 } from '../../themes/themes';
 import { formatText } from '../../i18n';
-import { compressImageFile } from '../../platform/imageUtils';
+import { compressImageFile, isSafeRasterDataUrl } from '../../platform/imageUtils';
 import { MessengerTileIcon } from '../dock/MessengerIcons';
+import {
+  ParsedImportBundle,
+  parseImportFileContent,
+  requestAndReadBrowserBookmarks,
+} from '../../import/importers';
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenMessengerEditor?: (itemId: string) => void;
   onOpenAddMessenger?: () => void;
+  onOpenMigrationCenter?: (initialBundle?: ParsedImportBundle | null) => void;
 }
 
 type SettingsTabId = 'appearance' | 'messengers' | 'bookmarks' | 'widgets' | 'data';
@@ -54,6 +66,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onOpenMessengerEditor,
   onOpenAddMessenger,
+  onOpenMigrationCenter,
 }) => {
   const {
     state,
@@ -73,17 +86,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     resetMessengerDockToDefaults,
     importFullState,
     resetToFactoryDefaults,
+    autoBackupInfo,
+    pickAutoBackupFile,
+    resumeAutoBackup,
+    disconnectAutoBackupFile,
+    chromeSyncInfo,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>('appearance');
   const [confirmReset, setConfirmReset] = useState(false);
   const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'err'>('idle');
   const [wallpaperError, setWallpaperError] = useState<string | null>(null);
+  const [browserImportMessage, setBrowserImportMessage] = useState<string | null>(null);
+  const [isReadingBrowser, setIsReadingBrowser] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
   const { settings, widgets, messengerDock } = state;
   const isRu = settings.language === 'ru';
+
+  const handleDirectBrowserImport = async () => {
+    setBrowserImportMessage(null);
+    setIsReadingBrowser(true);
+    try {
+      const result = await requestAndReadBrowserBookmarks();
+      if (result.status === 'ok') {
+        if (result.bundle.folders.length === 0) {
+          setBrowserImportMessage(t.migration.parseError);
+          return;
+        }
+        onClose();
+        onOpenMigrationCenter?.(result.bundle);
+      } else if (result.status === 'permission_denied') {
+        setBrowserImportMessage(t.migration.sourceBrowserDenied);
+      } else if (result.status === 'unsupported_env') {
+        setBrowserImportMessage(t.migration.sourceBrowserWebPreview);
+      } else {
+        setBrowserImportMessage(result.message);
+      }
+    } finally {
+      setIsReadingBrowser(false);
+    }
+  };
 
   const handleWallpaperUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -91,8 +135,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setWallpaperError(null);
     try {
       const compressedDataUrl = await compressImageFile(file, {
-        maxWidth: 1920,
-        maxHeight: 1080,
+        maxWidth: 2560,
+        maxHeight: 2560,
         outputMime: 'image/jpeg',
         quality: 0.82,
       });
@@ -100,6 +144,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         syncWallpaperWithTheme: false,
         wallpaperType: 'custom',
         customWallpaperDataUrl: compressedDataUrl,
+        wallpaperFit: 'contain-blur',
+        wallpaperPositionX: 50,
+        wallpaperPositionY: 50,
       });
     } catch (err) {
       const code = err instanceof Error ? err.message : 'decode_failed';
@@ -136,18 +183,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        const ok = importFullState(reader.result);
-        setImportStatus(ok ? 'ok' : 'err');
-        setTimeout(() => setImportStatus('idle'), 3000);
+      if (typeof reader.result !== 'string') {
+        setImportStatus('err');
+        return;
       }
+      const parsed = parseImportFileContent(reader.result, file.name);
+      if (parsed) {
+        if (parsed.format === 'nexus-backup' && !onOpenMigrationCenter) {
+          const ok = importFullState(reader.result);
+          setImportStatus(ok ? 'ok' : 'err');
+          setTimeout(() => setImportStatus('idle'), 3000);
+          return;
+        }
+        if (onOpenMigrationCenter) {
+          onClose();
+          onOpenMigrationCenter(parsed);
+          return;
+        }
+      }
+
+      const ok = importFullState(reader.result);
+      setImportStatus(ok ? 'ok' : 'err');
+      setTimeout(() => setImportStatus('idle'), 3000);
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
   const WIDGET_META: Array<{
@@ -161,28 +226,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       id: 'weather',
       title: t.widgets.weather.name,
       description: t.widgets.weather.description,
-      icon: <CloudSun className="w-5 h-5 text-sky-400" />,
+      icon: <CloudSun className="w-5 h-5 text-sky-600 dark:text-sky-400" />,
       accent: 'bg-sky-500/15',
     },
     {
       id: 'calculator',
       title: t.widgets.calculator.name,
       description: t.widgets.calculator.description,
-      icon: <Calculator className="w-5 h-5 text-amber-400" />,
+      icon: <Calculator className="w-5 h-5 text-amber-600 dark:text-amber-400" />,
       accent: 'bg-amber-500/15',
     },
     {
       id: 'notes',
       title: t.widgets.notes.name,
       description: t.widgets.notes.description,
-      icon: <StickyNote className="w-5 h-5 text-yellow-400" />,
+      icon: <StickyNote className="w-5 h-5 text-yellow-600 dark:text-yellow-400" />,
       accent: 'bg-yellow-500/15',
     },
     {
       id: 'currency',
       title: t.widgets.currency.name,
       description: t.widgets.currency.description,
-      icon: <Coins className="w-5 h-5 text-emerald-400" />,
+      icon: <Coins className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />,
       accent: 'bg-emerald-500/15',
     },
   ];
@@ -545,33 +610,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                {/* Tile Style & Size */}
+                {/* Icon Backdrop & Tile Size */}
                 <div className="macos-card-surface p-4 rounded-2xl space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold macos-text-primary">
-                      {t.settings.appearance.tileStyle}
-                    </span>
-                    <div className="macos-input-surface inline-flex p-1 rounded-xl gap-1">
-                      {(
-                        [
-                          ['squircle', t.settings.appearance.styleSquircle],
-                          ['cards', t.settings.appearance.styleCards],
-                        ] as Array<[TileStyle, string]>
-                      ).map(([style, label]) => (
-                        <button
-                          key={style}
-                          type="button"
-                          onClick={() => updateSettings({ tileStyle: style })}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                            settings.tileStyle === style
-                              ? 'macos-accent-bg shadow-xs'
-                              : 'macos-text-secondary macos-row-hover'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold macos-text-primary">
+                        {t.settings.appearance.iconBackdrop}
+                      </span>
+                      <div
+                        className="macos-input-surface inline-flex p-1 rounded-xl gap-1"
+                        role="group"
+                        aria-label={t.settings.appearance.iconBackdrop}
+                      >
+                        {(
+                          [
+                            ['borderless', t.settings.appearance.iconBackdropBorderless],
+                            ['glass', t.settings.appearance.iconBackdropGlass],
+                          ] as Array<[IconBackdropMode, string]>
+                        ).map(([mode, label]) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => updateSettings({ iconBackdropMode: mode })}
+                            aria-pressed={settings.iconBackdropMode === mode}
+                            data-testid={`icon-backdrop-${mode}`}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                              settings.iconBackdropMode === mode
+                                ? 'macos-accent-bg shadow-xs'
+                                : 'macos-text-secondary macos-row-hover'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
+                    <p className="text-[11px] macos-text-muted leading-relaxed">
+                      {t.settings.appearance.iconBackdropHint}
+                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t macos-border-subtle">
@@ -680,7 +756,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {wallpaperError && (
                     <div
                       role="alert"
-                      className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-medium"
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-medium"
                     >
                       <AlertCircle className="w-4 h-4 shrink-0" />
                       <span>{wallpaperError}</span>
@@ -688,7 +764,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )}
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    {MACOS_WALLPAPERS.map((wp) => {
+                    {WALLPAPER_PRESETS.map((wp) => {
                       const isSelected =
                         settings.wallpaperType === 'gradient' &&
                         (settings.syncWallpaperWithTheme
@@ -727,6 +803,122 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       );
                     })}
                   </div>
+
+                  {/* Custom Wallpaper Fit Mode & Position Controls (only visible when custom wallpaper is active) */}
+                  {settings.wallpaperType === 'custom' &&
+                    isSafeRasterDataUrl(settings.customWallpaperDataUrl) && (
+                      <div
+                        data-testid="custom-wallpaper-fit-controls"
+                        className="pt-3 border-t macos-border-subtle space-y-3"
+                      >
+                        <div className="flex flex-col gap-2">
+                          <span className="text-xs font-semibold macos-text-primary">
+                            {t.settings.appearance.wallpaperFit}
+                          </span>
+                          <div
+                            role="group"
+                            aria-label={t.settings.appearance.wallpaperFit}
+                            className="macos-input-surface grid grid-cols-1 sm:grid-cols-3 p-1 rounded-xl gap-1"
+                          >
+                            {(
+                              [
+                                [
+                                  'contain-blur',
+                                  t.settings.appearance.wallpaperFitContainBlur,
+                                ],
+                                [
+                                  'contain',
+                                  t.settings.appearance.wallpaperFitContain,
+                                ],
+                                [
+                                  'cover',
+                                  t.settings.appearance.wallpaperFitCover,
+                                ],
+                              ] as Array<[CustomWallpaperFit, string]>
+                            ).map(([fitMode, label]) => {
+                              const isActiveFit = settings.wallpaperFit === fitMode;
+                              return (
+                                <button
+                                  key={fitMode}
+                                  type="button"
+                                  onClick={() =>
+                                    updateSettings({ wallpaperFit: fitMode })
+                                  }
+                                  aria-pressed={isActiveFit}
+                                  data-testid={`wallpaper-fit-${fitMode}`}
+                                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap truncate ${
+                                    isActiveFit
+                                      ? 'macos-accent-bg shadow-xs'
+                                      : 'macos-text-secondary macos-row-hover'
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {settings.wallpaperFit === 'cover' && (
+                          <div
+                            data-testid="custom-wallpaper-position-controls"
+                            className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1"
+                          >
+                            <div>
+                              <div className="flex justify-between text-xs mb-1">
+                                <span className="font-medium">
+                                  {t.settings.appearance.wallpaperPosX}
+                                </span>
+                                <span className="font-mono tabular-nums macos-text-muted">
+                                  {settings.wallpaperPositionX}%
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0}
+                                max={100}
+                                step={1}
+                                value={settings.wallpaperPositionX}
+                                aria-label={t.settings.appearance.wallpaperPosX}
+                                data-testid="wallpaper-pos-x"
+                                onChange={(e) =>
+                                  updateSettings({
+                                    wallpaperPositionX: Number(e.target.value),
+                                  })
+                                }
+                                className="w-full macos-accent-control cursor-pointer"
+                              />
+                            </div>
+
+                            <div>
+                              <div className="flex justify-between text-xs mb-1">
+                                <span className="font-medium">
+                                  {t.settings.appearance.wallpaperPosY}
+                                </span>
+                                <span className="font-mono tabular-nums macos-text-muted">
+                                  {settings.wallpaperPositionY}%
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0}
+                                max={100}
+                                step={1}
+                                value={settings.wallpaperPositionY}
+                                aria-label={t.settings.appearance.wallpaperPosY}
+                                data-testid="wallpaper-pos-y"
+                                onChange={(e) =>
+                                  updateSettings({
+                                    wallpaperPositionY: Number(e.target.value),
+                                  })
+                                }
+                                className="w-full macos-accent-control cursor-pointer"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                   {/* Blur, Dimming & Panel Opacity Sliders */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t macos-border-subtle">
@@ -1004,7 +1196,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               type="button"
                               onClick={() => deleteMessengerItem(item.id)}
                               aria-label={`Удалить ${item.title}`}
-                              className="p-1.5 rounded-xl text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                              className="p-1.5 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1086,6 +1278,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="w-4 h-4 macos-accent-control rounded cursor-pointer"
                   />
                 </div>
+
+                <label className="flex items-center justify-between gap-3 pt-3 border-t macos-border-subtle cursor-pointer">
+                  <span className="text-xs font-medium">
+                    {t.settings.bookmarks.switchToExistingTabForMessengers}
+                  </span>
+                  <input
+                    type="checkbox"
+                    data-testid="toggle-switch-existing-messengers"
+                    aria-label={t.settings.bookmarks.switchToExistingTabForMessengers}
+                    checked={settings.switchToExistingTabForMessengers}
+                    onChange={(e) =>
+                      updateSettings({
+                        switchToExistingTabForMessengers: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 macos-accent-control rounded cursor-pointer shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-3 pt-3 border-t macos-border-subtle cursor-pointer">
+                  <span className="text-xs font-medium">
+                    {t.settings.bookmarks.switchToExistingTabForBookmarks}
+                  </span>
+                  <input
+                    type="checkbox"
+                    data-testid="toggle-switch-existing-bookmarks"
+                    aria-label={t.settings.bookmarks.switchToExistingTabForBookmarks}
+                    checked={settings.switchToExistingTabForBookmarks}
+                    onChange={(e) =>
+                      updateSettings({
+                        switchToExistingTabForBookmarks: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 macos-accent-control rounded cursor-pointer shrink-0"
+                  />
+                </label>
 
                 <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
                   <span className="text-xs font-medium">
@@ -1182,7 +1410,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   ? { backgroundColor: 'var(--surface-input)' }
                                   : undefined
                               }
-                              className="macos-switch-track w-10 h-6 border macos-border-subtle peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"
+                              className="macos-switch-track pointer-events-none w-10 h-6 border macos-border-strong peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:shadow-sm after:rounded-full after:h-5 after:w-5 after:transition-all"
                             />
                           </label>
                         </div>
@@ -1317,11 +1545,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             )}
 
-            {/* TAB 4: DATA, LANGUAGE & EXTENSION GUIDE */}
+            {/* TAB 4: DATA, MIGRATION, AUTO-BACKUP & LANGUAGE */}
             {activeTab === 'data' && (
               <div className="space-y-4">
                 {/* Language Switcher */}
-                <div className="macos-card-surface p-4 rounded-2xl flex items-center justify-between">
+                <div className="macos-card-surface p-4 rounded-2xl flex items-center justify-between gap-3">
                   <span className="text-xs font-semibold">{t.settings.data.language}</span>
                   <div className="macos-input-surface inline-flex p-1 rounded-xl gap-1">
                     <button
@@ -1349,8 +1577,220 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                {/* JSON Backup Export / Import / Reset */}
+                {/* Universal Bookmark Migration & Backup Block */}
+                <div
+                  data-testid="settings-migration-card"
+                  className="macos-card-surface p-4 rounded-2xl space-y-3"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl macos-input-surface flex items-center justify-center shrink-0">
+                      <FolderInput className="w-4 h-4 macos-accent-text" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold macos-text-primary">
+                        {t.settings.data.migrationCenterTitle}
+                      </div>
+                      <div className="text-[11px] macos-text-muted mt-0.5 leading-relaxed">
+                        {t.settings.data.migrationCenterDesc}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="macos-input-surface p-3.5 rounded-xl flex flex-col justify-between gap-2.5">
+                      <button
+                        type="button"
+                        data-testid="settings-browser-import-btn"
+                        disabled={isReadingBrowser}
+                        onClick={() => void handleDirectBrowserImport()}
+                        className="macos-accent-bg w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-center shadow-sm cursor-pointer disabled:opacity-60"
+                      >
+                        <Compass className="w-4 h-4 shrink-0" />
+                        <span>{t.migration.sourceBrowserBtn}</span>
+                      </button>
+                      <p className="text-[11px] macos-text-muted leading-relaxed">
+                        {t.migration.sourceBrowserDesc}
+                      </p>
+                    </div>
+
+                    <div className="macos-input-surface p-3.5 rounded-xl flex flex-col justify-between gap-2.5">
+                      <label className="macos-card-surface macos-row-hover w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-center transition-colors cursor-pointer">
+                        <Upload className="w-4 h-4 macos-accent-text shrink-0" />
+                        <span>{t.migration.sourceFileBtn}</span>
+                        <input
+                          type="file"
+                          data-testid="settings-migration-file-input"
+                          accept=".json,.html,.htm,application/json,text/html"
+                          onChange={handleImportFile}
+                          className="hidden"
+                        />
+                      </label>
+                      <p className="text-[11px] macos-text-muted leading-relaxed">
+                        {t.migration.sourceFileDesc}
+                      </p>
+                    </div>
+                  </div>
+
+                  {browserImportMessage && (
+                    <div
+                      data-testid="settings-browser-import-notice"
+                      className="flex items-start gap-2 text-xs text-amber-600 dark:text-amber-400 pt-0.5"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{browserImportMessage}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Tier 1: File System Access API Auto-Backup to Disk */}
+                <div
+                  data-testid="settings-autobackup-card"
+                  className="macos-card-surface p-4 rounded-2xl space-y-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl macos-input-surface flex items-center justify-center shrink-0">
+                      <HardDrive className="w-4 h-4 macos-accent-text" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold macos-text-primary">
+                          {t.settings.data.autoBackupTitle}
+                        </span>
+                        {autoBackupInfo.status === 'active' && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            <Check className="w-3.5 h-3.5" />
+                            <span>
+                              {t.settings.data.autoBackupActive}
+                              {autoBackupInfo.fileName ? ` · ${autoBackupInfo.fileName}` : ''}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] macos-text-muted mt-1 leading-relaxed">
+                        {t.settings.data.autoBackupHint}
+                      </p>
+                    </div>
+                  </div>
+
+                  {autoBackupInfo.status === 'unsupported' ? (
+                    <p className="text-[11px] macos-text-muted">
+                      {t.settings.data.autoBackupUnsupported}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {autoBackupInfo.status === 'needs-permission' ? (
+                          <button
+                            type="button"
+                            data-testid="autobackup-resume-btn"
+                            onClick={() => void resumeAutoBackup()}
+                            className="macos-accent-bg inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>{t.settings.data.autoBackupResume}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid="autobackup-choose-btn"
+                            onClick={() => void pickAutoBackupFile()}
+                            className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                          >
+                            <HardDrive className="w-3.5 h-3.5 macos-accent-text" />
+                            <span>
+                              {autoBackupInfo.status === 'active'
+                                ? t.settings.data.autoBackupChangeFile
+                                : t.settings.data.autoBackupChoose}
+                            </span>
+                          </button>
+                        )}
+
+                        {(autoBackupInfo.status === 'active' ||
+                          autoBackupInfo.status === 'needs-permission') && (
+                          <button
+                            type="button"
+                            onClick={() => void disconnectAutoBackupFile()}
+                            className="px-3 py-2 rounded-xl text-xs font-medium macos-text-muted hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                          >
+                            {t.settings.data.autoBackupDisconnect}
+                          </button>
+                        )}
+                      </div>
+
+                      {autoBackupInfo.status === 'needs-permission' && (
+                        <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                          {t.settings.data.autoBackupNeedsPermission}
+                          {autoBackupInfo.fileName ? ` (${autoBackupInfo.fileName})` : ''}
+                        </span>
+                      )}
+
+                      {autoBackupInfo.status === 'active' &&
+                        autoBackupInfo.lastSavedAt && (
+                          <span className="text-[11px] font-mono tabular-nums macos-text-muted">
+                            {formatText(t.settings.data.autoBackupLastSaved, {
+                              time: new Date(
+                                autoBackupInfo.lastSavedAt
+                              ).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit',
+                              }),
+                            })}
+                          </span>
+                        )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Tier 2: Browser Profile Sync (chrome.storage.sync) */}
+                <div
+                  data-testid="settings-browsersync-card"
+                  className="macos-card-surface p-4 rounded-2xl flex items-start justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl macos-input-surface flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-4 h-4 macos-accent-text" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold macos-text-primary">
+                          {t.settings.data.browserSyncTitle}
+                        </span>
+                        {chromeSyncInfo.supported &&
+                          chromeSyncInfo.status === 'synced' && (
+                            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              · {t.settings.data.browserSyncSynced}
+                            </span>
+                          )}
+                      </div>
+                      <p className="text-[11px] macos-text-muted mt-0.5 leading-relaxed">
+                        {t.settings.data.browserSyncDesc}
+                      </p>
+                      {!chromeSyncInfo.supported && (
+                        <p className="text-[11px] macos-text-muted mt-1">
+                          {t.settings.data.browserSyncUnavailable}
+                        </p>
+                      )}
+                      {chromeSyncInfo.status === 'quota-exceeded' && (
+                        <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
+                          {t.settings.data.browserSyncQuota}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tier 3: Portable All-in-One Export / Import / Reset */}
                 <div className="macos-card-surface p-4 rounded-2xl space-y-3">
+                  <div>
+                    <div className="text-xs font-semibold macos-text-primary">
+                      {t.settings.data.portableTitle}
+                    </div>
+                    <div className="text-[11px] macos-text-muted mt-0.5">
+                      {t.settings.data.portableDesc}
+                    </div>
+                  </div>
+
                   <div className="flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
@@ -1366,24 +1806,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <span>{t.settings.data.importJson}</span>
                       <input
                         type="file"
-                        accept="application/json"
-                        onChange={handleImportJson}
+                        accept=".json,.html,.htm,application/json,text/html"
+                        onChange={handleImportFile}
                         className="hidden"
                       />
                     </label>
 
                     {importStatus === 'ok' && (
-                      <span className="inline-flex items-center gap-1 text-xs text-emerald-400 font-medium">
+                      <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                         <Check className="w-3.5 h-3.5" />{' '}
                         {isRu ? 'Импортировано!' : 'Imported!'}
                       </span>
                     )}
                     {importStatus === 'err' && (
-                      <span className="inline-flex items-center gap-1 text-xs text-rose-400 font-medium">
+                      <span className="inline-flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400 font-medium">
                         <AlertCircle className="w-3.5 h-3.5" />{' '}
                         {isRu
-                          ? 'Ошибка: повреждённый или некорректный JSON'
-                          : 'Error: corrupted or invalid JSON backup'}
+                          ? 'Ошибка: повреждённый или неподдерживаемый файл'
+                          : 'Error: corrupted or unsupported file'}
                       </span>
                     )}
                   </div>
@@ -1393,14 +1833,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmReset(true)}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>{t.settings.data.resetDefaults}</span>
                       </button>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-rose-400 font-medium">
+                        <span className="text-xs text-rose-600 dark:text-rose-400 font-medium">
                           {t.settings.data.resetConfirm}
                         </span>
                         <button
@@ -1411,14 +1851,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }}
                           className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
                         >
-                          Да
+                          {isRu ? 'Да' : 'Yes'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmReset(false)}
                           className="macos-input-surface macos-row-hover px-3 py-1.5 rounded-lg text-xs cursor-pointer"
                         >
-                          Отмена
+                          {t.speedDial.cancel}
                         </button>
                       </div>
                     )}

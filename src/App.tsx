@@ -4,7 +4,14 @@
  */
 
 import React, { useRef, useState } from 'react';
-import { Settings, Layers, FolderPlus, AlertTriangle, X } from 'lucide-react';
+import {
+  Settings,
+  Layers,
+  FolderPlus,
+  AlertTriangle,
+  X,
+  CheckCircle2,
+} from 'lucide-react';
 import { AppProvider, useApp } from './state/AppContext';
 import { BookmarkTile, FolderTile, SpeedDialItem } from './state/types';
 import { SearchBar } from './components/speeddial/SearchBar';
@@ -15,10 +22,13 @@ import { FolderModal } from './components/speeddial/FolderModal';
 import { ContextMenu, ContextMenuState } from './components/speeddial/ContextMenu';
 import { TabManagerDrawer } from './components/tabs/TabManagerDrawer';
 import { SettingsModal } from './components/settings/SettingsModal';
+import { MigrationModal } from './components/import/MigrationModal';
+import { ParsedImportBundle } from './import/importers';
 import { ActiveWidgetsLayer } from './widgets/WidgetRegistry';
 import { NexusLogo } from './components/brand/NexusLogo';
 import { useStaticObstacleZone } from './components/layout/DesktopDraggable';
 import { isSafeRasterDataUrl } from './platform/imageUtils';
+import { resolveCustomWallpaperLayers } from './utils/wallpaper';
 import { MessengerDock } from './components/dock/MessengerDock';
 import { MessengerEditorModal } from './components/dock/MessengerEditorModal';
 
@@ -30,6 +40,8 @@ const NexusTabDesktop: React.FC = () => {
     deleteSpeedDialItem,
     storageQuotaWarning,
     clearStorageQuotaWarning,
+    syncRestoredNotice,
+    dismissSyncRestoredNotice,
   } = useApp();
   const { settings, messengerDock } = state;
 
@@ -46,6 +58,13 @@ const NexusTabDesktop: React.FC = () => {
   const [activeFolder, setActiveFolder] = useState<FolderTile | null>(null);
   const [isTabDrawerOpen, setIsTabDrawerOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [migrationModalState, setMigrationModalState] = useState<{
+    isOpen: boolean;
+    initialBundle?: ParsedImportBundle | null;
+  }>({
+    isOpen: false,
+    initialBundle: null,
+  });
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [messengerEditorState, setMessengerEditorState] = useState<{
     isOpen: boolean;
@@ -68,24 +87,22 @@ const NexusTabDesktop: React.FC = () => {
   const isMessengerDockVisible =
     messengerDock.showDock && messengerDock.items.some((i) => i.enabled);
 
-  // Resolve wallpaper style:
-  // 1) Custom uploaded image always takes precedence when active.
-  // 2) If syncWallpaperWithTheme is enabled (and not custom), use the active theme's signature macOS gradient.
-  // 3) Otherwise use the user's manually chosen solid color or gradient preset.
-  const wallpaperStyle: React.CSSProperties =
+  const hasValidCustomWallpaper =
     settings.wallpaperType === 'custom' &&
-    isSafeRasterDataUrl(settings.customWallpaperDataUrl)
-      ? {
-          backgroundImage: `url(${settings.customWallpaperDataUrl})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }
-      : {
-          background: 'var(--bg-wallpaper)',
-        };
+    isSafeRasterDataUrl(settings.customWallpaperDataUrl);
+
+  const customWallpaperLayers = hasValidCustomWallpaper
+    ? resolveCustomWallpaperLayers({
+        fit: settings.wallpaperFit,
+        blurPx: settings.wallpaperBlur,
+        positionX: settings.wallpaperPositionX,
+        positionY: settings.wallpaperPositionY,
+        themeBackground: activeTheme.tokens.bgWallpaper,
+      })
+    : null;
 
   const isLightWallpaper =
-    settings.wallpaperType !== 'custom' &&
+    !hasValidCustomWallpaper &&
     ((settings.syncWallpaperWithTheme && activeTheme.contrast === 'light') ||
       (!settings.syncWallpaperWithTheme &&
         settings.wallpaperType === 'gradient' &&
@@ -117,22 +134,59 @@ const NexusTabDesktop: React.FC = () => {
       }`}
     >
       {/* Dynamic macOS Wallpaper Layer */}
-      <div
-        aria-hidden="true"
-        data-testid="desktop-wallpaper-layer"
-        className="fixed inset-0 -z-20"
-        style={{
-          ...wallpaperStyle,
-          filter:
-            settings.wallpaperBlur > 0
-              ? `blur(${settings.wallpaperBlur}px) scale(1.04)`
-              : undefined,
-        }}
-      />
+      {hasValidCustomWallpaper && customWallpaperLayers ? (
+        <div
+          aria-hidden="true"
+          data-testid="desktop-wallpaper-layer"
+          data-wallpaper-fit={customWallpaperLayers.mode}
+          className="fixed inset-0 -z-20 overflow-hidden select-none pointer-events-none"
+          style={
+            customWallpaperLayers.themeBackdropBackground
+              ? { background: customWallpaperLayers.themeBackdropBackground }
+              : undefined
+          }
+        >
+          {customWallpaperLayers.showAmbientLayer &&
+            customWallpaperLayers.ambientStyle && (
+              <img
+                src={settings.customWallpaperDataUrl}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                data-testid="custom-wallpaper-ambient"
+                className="absolute inset-0 w-full h-full pointer-events-none"
+                style={customWallpaperLayers.ambientStyle}
+              />
+            )}
+          <img
+            src={settings.customWallpaperDataUrl}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            data-testid="custom-wallpaper-foreground"
+            className="relative w-full h-full pointer-events-none"
+            style={customWallpaperLayers.foregroundStyle}
+          />
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          data-testid="desktop-wallpaper-layer"
+          className="fixed inset-0 -z-20 overflow-hidden"
+          style={{
+            background: 'var(--bg-wallpaper)',
+            filter:
+              settings.wallpaperBlur > 0
+                ? `blur(${settings.wallpaperBlur}px) scale(1.04)`
+                : undefined,
+          }}
+        />
+      )}
 
       {/* Adjustable Wallpaper Dimming Scrim */}
       <div
         aria-hidden="true"
+        data-testid="desktop-wallpaper-dim"
         className="fixed inset-0 -z-10 pointer-events-none transition-opacity duration-200"
         style={{
           backgroundColor: isLightWallpaper
@@ -197,7 +251,7 @@ const NexusTabDesktop: React.FC = () => {
         />
       )}
 
-      {/* Main Speed Dial Content Area (automatically reserves bottom padding for macOS Messenger Dock) */}
+      {/* Main Speed Dial Content Area (automatically reserves bottom padding for Messenger Dock) */}
       <main
         className={`flex-1 flex flex-col items-center justify-center pt-4 space-y-5 ${
           isMessengerDockVisible ? 'pb-24' : 'pb-4'
@@ -254,9 +308,9 @@ const NexusTabDesktop: React.FC = () => {
       {storageQuotaWarning && (
         <div
           role="alert"
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 macos-glass-elevated px-4 py-2.5 rounded-2xl shadow-2xl border border-amber-400/40 flex items-center gap-2.5 text-xs font-medium"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 macos-glass-elevated px-4 py-2.5 rounded-2xl shadow-2xl border border-amber-500/40 dark:border-amber-400/40 flex items-center gap-2.5 text-xs font-medium"
         >
-          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
           <span>
             {settings.language === 'ru'
               ? 'Хранилище браузера переполнено: тяжёлые обои были сброшены, чтобы сохранить ваши закладки и заметки.'
@@ -266,7 +320,27 @@ const NexusTabDesktop: React.FC = () => {
             type="button"
             onClick={clearStorageQuotaWarning}
             aria-label="Закрыть уведомление"
-            className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
+            className="p-1 rounded-lg macos-row-hover cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Quiet Browser Sync Auto-Restore Notification */}
+      {syncRestoredNotice && (
+        <div
+          role="status"
+          data-testid="sync-restored-toast"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 macos-glass-elevated px-4 py-2.5 rounded-2xl shadow-2xl border border-emerald-500/35 dark:border-emerald-400/35 flex items-center gap-2.5 text-xs font-medium"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span>{t.settings.data.syncRestoredToast}</span>
+          <button
+            type="button"
+            onClick={dismissSyncRestoredNotice}
+            aria-label={t.speedDial.cancel}
+            className="p-1 rounded-lg macos-row-hover cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -314,6 +388,12 @@ const NexusTabDesktop: React.FC = () => {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
+        onOpenMigrationCenter={(initialBundle) =>
+          setMigrationModalState({
+            isOpen: true,
+            initialBundle: initialBundle ?? null,
+          })
+        }
         onOpenMessengerEditor={(itemId) => {
           setMessengerEditorState({
             isOpen: true,
@@ -328,6 +408,14 @@ const NexusTabDesktop: React.FC = () => {
             initialCreateMode: true,
           });
         }}
+      />
+
+      <MigrationModal
+        isOpen={migrationModalState.isOpen}
+        initialBundle={migrationModalState.initialBundle}
+        onClose={() =>
+          setMigrationModalState({ isOpen: false, initialBundle: null })
+        }
       />
 
       <MessengerEditorModal

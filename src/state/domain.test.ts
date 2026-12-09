@@ -246,8 +246,8 @@ test('security hardening: blocks javascript/data/vbscript/file URLs, prevents JS
   assert.equal(sanitizeHttpUrl('vbscript:msgbox(1)'), null);
   assert.equal(sanitizeHttpUrl('file:///etc/passwd'), null);
   assert.equal(isSafeHttpUrl('javascript:void(0)'), false);
-  assert.equal(sanitizeHttpUrl('apple.com'), 'https://apple.com');
-  assert.equal(isSafeHttpUrl('https://developer.apple.com/design/'), true);
+  assert.equal(sanitizeHttpUrl('example.com'), 'https://example.com');
+  assert.equal(isSafeHttpUrl('https://developer.mozilla.org/en-US/docs/Web/CSS'), true);
 
   // 2. Floating-point precision & NaN/Infinity guard in Calculator
   assert.equal(evaluateCalculatorBinary(0.1, 0.2, '+'), 0.3);
@@ -398,8 +398,10 @@ test('10-theme registry, accent color tokens, desktop contrast adaptation, and J
 
 import {
   buildFaviconCascade,
+  classifyFaviconDisplay,
   extractCleanHostname,
   normalizeBookmarkUrlInput,
+  resolveSiteIconPresentation,
   suggestTitleFromUrl,
 } from '../utils/favicon';
 import { computeDefaultSearchBarWidth } from './layoutCollision';
@@ -427,15 +429,15 @@ test('favicon cascade, URL normalization, domain title suggestion, wider search 
     isExtensionRuntime: false,
   });
   assert.equal(cascade.length, 3);
-  assert.equal(cascade[0].kind, 'yandex');
+  assert.equal(cascade[0].kind, 'google');
   assert.equal(
     cascade[0].url,
-    'https://favicon.yandex.net/favicon/v2/https://ozon.ru?size=128&stub=1'
+    'https://www.google.com/s2/favicons?domain=ozon.ru&sz=128'
   );
-  assert.equal(cascade[1].kind, 'google');
+  assert.equal(cascade[1].kind, 'yandex');
   assert.equal(
     cascade[1].url,
-    'https://www.google.com/s2/favicons?domain=ozon.ru&sz=128'
+    'https://favicon.yandex.net/favicon/v2/https://ozon.ru?size=128&stub=1'
   );
   assert.equal(cascade[2].kind, 'origin-ico');
   assert.equal(cascade[2].url, 'https://ozon.ru/favicon.ico');
@@ -477,7 +479,7 @@ test('favicon cascade, URL normalization, domain title suggestion, wider search 
   const migratedV1 = parseAndSanitizeAppState(legacyV1StateJson);
   assert.notEqual(migratedV1, null);
   if (migratedV1) {
-    assert.equal(migratedV1.version, 2);
+    assert.equal(migratedV1.version, 3);
     assert.equal(migratedV1.widgets.positions?.search, null);
     assert.deepEqual(migratedV1.widgets.positions?.notes, {
       xPct: 70,
@@ -610,7 +612,7 @@ import {
   getDefaultPresetMessenger,
 } from './defaultState';
 
-test('macOS Messenger Dock presets, wave magnification math, symbol color modes, storage sanitization, and static obstacle collision avoidance work deterministically', () => {
+test('Messenger Dock presets, wave magnification math, symbol color modes, storage sanitization, and static obstacle collision avoidance work deterministically', () => {
   // 1. Default 4 web messengers: WhatsApp, WeChat, Telegram, MAX
   const defaultDock = createDefaultMessengerDockConfig();
   assert.equal(defaultDock.showDock, true);
@@ -638,7 +640,7 @@ test('macOS Messenger Dock presets, wave magnification math, symbol color modes,
   assert.equal(maxReset.bgColor, '#5B5BFF');
   assert.equal(maxReset.svgIconId, 'max');
 
-  // 2. macOS Dock wave magnification math
+  // 2. Dock wave magnification math
   const activeHover = computeDockWaveTransform({
     index: 1,
     hoveredIndex: 1,
@@ -793,6 +795,1253 @@ test('macOS Messenger Dock presets, wave magnification math, symbol color modes,
     obstaclesAfterHide.some((o) => o.id === 'static-messenger-dock'),
     false
   );
+});
+
+test('borderless Speed Dial icons, smart small/transparent favicon classification, frosted glass backdrop setting, and storage sanitization work deterministically', () => {
+  // 1. Default setting is 'borderless'
+  const defaults = createDefaultAppState();
+  assert.equal(defaults.settings.iconBackdropMode, 'borderless');
+
+  // 2. Smart icon display classification
+  assert.equal(
+    classifyFaviconDisplay({
+      naturalWidth: 128,
+      naturalHeight: 128,
+      isCustom: false,
+      sourceKind: 'yandex',
+    }),
+    'full-bleed'
+  );
+  assert.equal(
+    classifyFaviconDisplay({
+      naturalWidth: 32,
+      naturalHeight: 32,
+      isCustom: false,
+      sourceKind: 'google',
+    }),
+    'small-transparent'
+  );
+  assert.equal(
+    classifyFaviconDisplay({
+      naturalWidth: 128,
+      naturalHeight: 128,
+      isCustom: false,
+      sourceKind: 'google',
+      pixelStats: { opaqueCornerCount: 0, opaqueRatio: 0.25 },
+    }),
+    'small-transparent'
+  );
+  assert.equal(
+    classifyFaviconDisplay({
+      naturalWidth: 128,
+      naturalHeight: 128,
+      isCustom: true,
+      pixelStats: { opaqueCornerCount: 4, opaqueRatio: 0.98 },
+    }),
+    'full-bleed'
+  );
+
+  // 3. Presentation resolver across borderless, glass, and embedded modes
+  assert.deepEqual(
+    resolveSiteIconPresentation({
+      backdropMode: 'borderless',
+      state: 'full-bleed',
+    }),
+    { useGlassContainer: false, fillMode: 'cover' }
+  );
+  assert.deepEqual(
+    resolveSiteIconPresentation({
+      backdropMode: 'borderless',
+      state: 'small-transparent',
+    }),
+    { useGlassContainer: true, fillMode: 'contain' }
+  );
+  assert.deepEqual(
+    resolveSiteIconPresentation({
+      backdropMode: 'borderless',
+      state: 'monogram',
+    }),
+    { useGlassContainer: true, fillMode: 'monogram' }
+  );
+  assert.deepEqual(
+    resolveSiteIconPresentation({
+      backdropMode: 'glass',
+      state: 'full-bleed',
+    }),
+    { useGlassContainer: true, fillMode: 'contain' }
+  );
+  assert.deepEqual(
+    resolveSiteIconPresentation({
+      backdropMode: 'glass',
+      state: 'full-bleed',
+      embeddedInTile: true,
+    }),
+    { useGlassContainer: false, fillMode: 'cover' }
+  );
+
+  // 4. Storage backup sanitization for iconBackdropMode
+  const validGlassJson = JSON.stringify({
+    workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+    settings: { iconBackdropMode: 'glass' },
+  });
+  const parsedGlass = parseAndSanitizeAppState(validGlassJson);
+  assert.notEqual(parsedGlass, null);
+  assert.equal(parsedGlass?.settings.iconBackdropMode, 'glass');
+
+  const invalidModeJson = JSON.stringify({
+    workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+    settings: { iconBackdropMode: 'bright-white' },
+  });
+  const parsedInvalid = parseAndSanitizeAppState(invalidModeJson);
+  assert.notEqual(parsedInvalid, null);
+  assert.equal(parsedInvalid?.settings.iconBackdropMode, 'borderless');
+});
+
+import {
+  openExternalUrl,
+  shouldBlockClickAfterDrag,
+} from '../utils/navigation';
+
+test('openExternalUrl, drag-click suppression, openInNewTab default, and v3 migration work deterministically', () => {
+  // 1. Default state enables openInNewTab: true at schema version 3
+  const defaults = createDefaultAppState();
+  assert.equal(defaults.version, 3);
+  assert.equal(defaults.settings.openInNewTab, true);
+
+  // 2. Legacy v1/v2 saved states migrate openInNewTab to true
+  const legacyV2Json = JSON.stringify({
+    version: 2,
+    workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+    settings: { openInNewTab: false },
+  });
+  const migratedV2 = parseAndSanitizeAppState(legacyV2Json);
+  assert.notEqual(migratedV2, null);
+  assert.equal(migratedV2?.version, 3);
+  assert.equal(migratedV2?.settings.openInNewTab, true);
+
+  // 3. Explicit user opt-out in v3 is preserved
+  const explicitV3FalseJson = JSON.stringify({
+    version: 3,
+    workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+    settings: { openInNewTab: false },
+  });
+  const preservedV3 = parseAndSanitizeAppState(explicitV3FalseJson);
+  assert.notEqual(preservedV3, null);
+  assert.equal(preservedV3?.settings.openInNewTab, false);
+
+  // 4. Drag-click suppression helper blocks clicks while dragging or within cooldown
+  assert.equal(shouldBlockClickAfterDrag(true, 0, 1000), true);
+  assert.equal(shouldBlockClickAfterDrag(false, 1000, 1150, 250), true);
+  assert.equal(shouldBlockClickAfterDrag(false, 1000, 1300, 250), false);
+  assert.equal(shouldBlockClickAfterDrag(false, 0, 1300, 250), false);
+
+  // 5. openExternalUrl strict scheme guard + Chrome tabs.create + window.open + window.location.assign
+  const g = globalThis as unknown as {
+    chrome?: { tabs?: { create?: (props: { url: string; active?: boolean }) => void } };
+    window?: {
+      open?: (url: string, target?: string, features?: string) => unknown;
+      location?: { assign: (url: string) => void };
+    };
+  };
+  const prevChrome = g.chrome;
+  const prevWindow = g.window;
+
+  try {
+    // Blocks unsafe protocols regardless of environment
+    assert.equal(openExternalUrl('javascript:alert(1)', true), false);
+    assert.equal(openExternalUrl('data:text/html,<script>alert(1)</script>', true), false);
+    assert.equal(openExternalUrl('vbscript:msgbox(1)', false), false);
+
+    // Chrome extension runtime uses chrome.tabs.create({ url, active: true })
+    const chromeCalls: Array<{ url: string; active?: boolean }> = [];
+    g.chrome = {
+      tabs: {
+        create: (props) => {
+          chromeCalls.push(props);
+        },
+      },
+    };
+    g.window = {
+      open: () => {
+        throw new Error('window.open should not be called when chrome.tabs.create succeeds');
+      },
+      location: { assign: () => undefined },
+    };
+    assert.equal(openExternalUrl('github.com', true), true);
+    assert.deepEqual(chromeCalls, [{ url: 'https://github.com', active: true }]);
+
+    // Standard browser runtime uses window.open(safeUrl, '_blank', 'noopener,noreferrer')
+    g.chrome = undefined;
+    const windowOpenCalls: Array<[string, string | undefined, string | undefined]> = [];
+    const assignCalls: string[] = [];
+    g.window = {
+      open: (url, target, features) => {
+        windowOpenCalls.push([url, target, features]);
+        return {};
+      },
+      location: {
+        assign: (url) => {
+          assignCalls.push(url);
+        },
+      },
+    };
+    assert.equal(openExternalUrl('https://web.telegram.org/'), true);
+    assert.deepEqual(windowOpenCalls, [
+      ['https://web.telegram.org/', '_blank', 'noopener,noreferrer'],
+    ]);
+
+    // When openInNewTab === false, navigates current tab via window.location.assign
+    assert.equal(openExternalUrl('https://web.whatsapp.com/', false), true);
+    assert.deepEqual(assignCalls, ['https://web.whatsapp.com/']);
+  } finally {
+    g.chrome = prevChrome;
+    g.window = prevWindow;
+  }
+});
+
+import { computeScaledDimensions } from '../platform/imageUtils';
+import { resolveCustomWallpaperLayers } from '../utils/wallpaper';
+
+test('custom wallpaper aspect-preserving resize (max 2560px), two-layer fit modes, and storage sanitization work deterministically', () => {
+  // 1. Strict aspect-ratio preservation up to 2560px max side (no 16:9 or square crop)
+  assert.deepEqual(computeScaledDimensions(3840, 2160, 2560, 2560), {
+    width: 2560,
+    height: 1440,
+  });
+  assert.deepEqual(computeScaledDimensions(2000, 4000, 2560, 2560), {
+    width: 1280,
+    height: 2560,
+  });
+  assert.deepEqual(computeScaledDimensions(3000, 3000, 2560, 2560), {
+    width: 2560,
+    height: 2560,
+  });
+  assert.deepEqual(computeScaledDimensions(1000, 800, 2560, 2560), {
+    width: 1000,
+    height: 800,
+  });
+
+  // 2. Default state settings
+  const defaults = createDefaultAppState();
+  assert.equal(defaults.settings.wallpaperFit, 'contain-blur');
+  assert.equal(defaults.settings.wallpaperPositionX, 50);
+  assert.equal(defaults.settings.wallpaperPositionY, 50);
+
+  // 3. Layer style resolution across all 3 fit modes
+  const containBlur = resolveCustomWallpaperLayers({
+    fit: 'contain-blur',
+    blurPx: 0,
+    positionX: 50,
+    positionY: 50,
+    themeBackground: '#111827',
+  });
+  assert.equal(containBlur.mode, 'contain-blur');
+  assert.equal(containBlur.showAmbientLayer, true);
+  assert.equal(containBlur.ambientStyle?.objectFit, 'cover');
+  assert.equal(containBlur.ambientStyle?.transform, 'scale(1.12)');
+  assert.equal(
+    containBlur.ambientStyle?.filter,
+    'blur(44px) saturate(130%) brightness(0.8)'
+  );
+  assert.equal(containBlur.foregroundStyle.objectFit, 'contain');
+  assert.equal(
+    containBlur.foregroundStyle.filter,
+    'drop-shadow(0 12px 36px rgba(0, 0, 0, 0.35))'
+  );
+
+  // User blur slider integrates cleanly on both layers in contain-blur
+  const containBlurWithUserBlur = resolveCustomWallpaperLayers({
+    fit: 'contain-blur',
+    blurPx: 8,
+    positionX: 50,
+    positionY: 50,
+    themeBackground: '#111827',
+  });
+  assert.equal(
+    containBlurWithUserBlur.ambientStyle?.filter,
+    'blur(52px) saturate(130%) brightness(0.8)'
+  );
+  assert.equal(
+    containBlurWithUserBlur.foregroundStyle.filter,
+    'drop-shadow(0 12px 36px rgba(0, 0, 0, 0.35)) blur(8px)'
+  );
+
+  const containTheme = resolveCustomWallpaperLayers({
+    fit: 'contain',
+    blurPx: 0,
+    positionX: 50,
+    positionY: 50,
+    themeBackground: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
+  });
+  assert.equal(containTheme.mode, 'contain');
+  assert.equal(containTheme.showAmbientLayer, false);
+  assert.equal(
+    containTheme.themeBackdropBackground,
+    'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)'
+  );
+  assert.equal(containTheme.foregroundStyle.objectFit, 'contain');
+
+  const coverCustomPos = resolveCustomWallpaperLayers({
+    fit: 'cover',
+    blurPx: 4,
+    positionX: 25,
+    positionY: 80,
+    themeBackground: '#000',
+  });
+  assert.equal(coverCustomPos.mode, 'cover');
+  assert.equal(coverCustomPos.showAmbientLayer, false);
+  assert.equal(coverCustomPos.foregroundStyle.objectFit, 'cover');
+  assert.equal(coverCustomPos.foregroundStyle.objectPosition, '25% 80%');
+  assert.equal(coverCustomPos.foregroundStyle.filter, 'blur(4px)');
+  assert.equal(coverCustomPos.foregroundStyle.transform, 'scale(1.04)');
+
+  // 4. Storage sanitization & JSON export/import round-trip for wallpaperFit and position X/Y
+  const customBackupJson = JSON.stringify({
+    version: 3,
+    workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+    settings: {
+      wallpaperType: 'custom',
+      customWallpaperDataUrl:
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      wallpaperFit: 'cover',
+      wallpaperPositionX: 15,
+      wallpaperPositionY: 140, // out of range -> clamped to 100
+    },
+  });
+  const parsed = parseAndSanitizeAppState(customBackupJson);
+  assert.notEqual(parsed, null);
+  assert.equal(parsed?.settings.wallpaperFit, 'cover');
+  assert.equal(parsed?.settings.wallpaperPositionX, 15);
+  assert.equal(parsed?.settings.wallpaperPositionY, 100);
+
+  const invalidFitJson = JSON.stringify({
+    version: 3,
+    workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+    settings: {
+      wallpaperFit: 'stretch-distort',
+    },
+  });
+  const parsedInvalidFit = parseAndSanitizeAppState(invalidFitJson);
+  assert.equal(parsedInvalidFit?.settings.wallpaperFit, 'contain-blur');
+});
+
+import { WALLPAPER_PRESETS } from './domain';
+import ruMessages from '../i18n/ru.json';
+import enMessages from '../i18n/en.json';
+
+test('UI cleanup: zero macOS/Apple or browser/extension brand copy in i18n, theme names, wallpapers, or defaults; legacy tileStyle JSON imports cleanly', () => {
+  const forbiddenBrandPattern = /\b(macos|mac|apple|sequoia|sonoma|safari|launchpad)\b/i;
+  const forbiddenBrowserExtPattern = /\b(vivaldi|fvd|toby|chromium|netscape|firefox|opera)\b|speed dial 2|group speed dial|\bchrome\b|\bedge\b/i;
+
+  // 1. Theme display names in RU & EN contain no forbidden brand strings
+  assert.equal(ruMessages.settings.appearance.themes['macos-light'], 'Светлая');
+  assert.equal(ruMessages.settings.appearance.themes['macos-dark'], 'Тёмная');
+  assert.equal(ruMessages.settings.appearance.themes['sonoma-dusk'], 'Тёплый закат');
+  assert.equal(enMessages.settings.appearance.themes['macos-light'], 'Pure Light');
+  assert.equal(enMessages.settings.appearance.themes['macos-dark'], 'Pure Dark');
+  assert.equal(enMessages.settings.appearance.themes['sonoma-dusk'], 'Warm Dusk');
+
+  // 2. Entire RU and EN visible strings contain zero forbidden brand mentions
+  const collectStrings = (node: unknown): string[] => {
+    if (typeof node === 'string') return [node];
+    if (Array.isArray(node)) return node.flatMap(collectStrings);
+    if (node && typeof node === 'object') {
+      return Object.values(node).flatMap(collectStrings);
+    }
+    return [];
+  };
+  for (const str of [...collectStrings(ruMessages), ...collectStrings(enMessages)]) {
+    assert.equal(
+      forbiddenBrandPattern.test(str),
+      false,
+      `Forbidden reference found in i18n string: "${str}"`
+    );
+    assert.equal(
+      forbiddenBrowserExtPattern.test(str),
+      false,
+      `Forbidden browser/extension brand found in i18n string: "${str}"`
+    );
+  }
+  assert.equal('firstRunBannerDismissed' in createDefaultAppState().settings, false);
+
+  // 3. Built-in wallpaper preset names contain zero forbidden brand strings
+  for (const preset of WALLPAPER_PRESETS) {
+    assert.equal(
+      forbiddenBrandPattern.test(preset.name),
+      false,
+      `Forbidden reference found in wallpaper preset name: "${preset.name}"`
+    );
+  }
+
+  // 4. Default state has no tileStyle property and no Apple bookmark
+  const defaults = createDefaultAppState();
+  assert.equal('tileStyle' in defaults.settings, false);
+  const allDefaultBookmarks = defaults.workspaces.flatMap((ws) => ws.items);
+  for (const item of allDefaultBookmarks) {
+    if (item.type === 'bookmark') {
+      assert.equal(forbiddenBrandPattern.test(item.title), false);
+    }
+  }
+
+  // 5. Legacy backup JSON with "tileStyle": "cards" imports cleanly and omits tileStyle
+  const legacyCardsJson = JSON.stringify({
+    version: 3,
+    workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+    settings: {
+      theme: 'macos-dark',
+      tileStyle: 'cards',
+      tileSize: 'medium',
+      columns: 5,
+    },
+  });
+  const importedLegacy = parseAndSanitizeAppState(legacyCardsJson);
+  assert.notEqual(importedLegacy, null);
+  if (importedLegacy) {
+    assert.equal('tileStyle' in importedLegacy.settings, false);
+    assert.equal(importedLegacy.settings.tileSize, 'medium');
+    assert.equal(importedLegacy.settings.columns, 5);
+  }
+});
+
+import {
+  applyImportBundleToState,
+  collectAllFolderIds,
+  computeImportPreviewStats,
+  isSpeedDialFolderName,
+  MAX_IMPORT_DEPTH,
+  normalizeUrlForDedup,
+  parseChromeBookmarkTree,
+  parseImportFileContent,
+  parseJsonImportBundle,
+  parseNetscapeBookmarksHtml,
+} from '../import/importers';
+import {
+  MAX_SYNC_CHUNK_BYTES,
+  pullFresherStateFromChromeSync,
+  pushStateToChromeSync,
+  reassembleSyncChunks,
+  splitPayloadIntoSyncChunks,
+  stripHeavyAssetsForSync,
+  SYNC_CHUNK_PREFIX,
+  SYNC_META_KEY,
+} from '../storage/chromeSync';
+
+test('universal importers auto-detect Speed Dial 2, FVD, Group SD, Toby, Nexus backup, Chrome tree, and Netscape HTML with deduplication & security filtering', () => {
+  // 1. Speed Dial 2 JSON + prototype pollution + unsafe URL filtering
+  const sd2Json = JSON.stringify({
+    __proto__: { pollutedImport: true },
+    groups: [
+      { id: 1, title: 'Экспресс-панель' },
+      { id: 2, title: 'Работа' },
+    ],
+    dials: [
+      { idgroup: 1, title: 'GitHub', url: 'https://github.com/' },
+      { idgroup: 1, title: 'Bad JS', url: 'javascript:alert(1)' },
+      { idgroup: 2, title: 'Linear', url: 'https://linear.app' },
+      { idgroup: 2, title: 'Chrome Internal', url: 'chrome://settings' },
+    ],
+  });
+  const sd2Bundle = parseImportFileContent(sd2Json, 'sd2-export.json');
+  assert.notEqual(sd2Bundle, null);
+  assert.equal(({} as Record<string, unknown>).pollutedImport, undefined);
+  assert.equal(sd2Bundle?.format, 'speed-dial-2');
+  assert.equal(sd2Bundle?.skippedUnsafeUrls, 2);
+  assert.equal(sd2Bundle?.folders.length, 2);
+  assert.equal(sd2Bundle?.folders[0].isSpeedDialRoot, true);
+  assert.equal(sd2Bundle?.folders[0].bookmarks.length, 1);
+  assert.equal(sd2Bundle?.folders[1].bookmarks.length, 1);
+
+  // 2. FVD Speed Dial ({ db: { groups, dials } })
+  const fvdJson = JSON.stringify({
+    db: {
+      groups: [{ rowid: 10, name: 'Media' }],
+      dials: [
+        { group_id: 10, title: 'YouTube', url: 'https://youtube.com', thumb: 'x' },
+        { group_id: 10, title: 'Bad File', url: 'file:///etc/passwd', thumb: 'x' },
+      ],
+    },
+  });
+  const fvdBundle = parseJsonImportBundle(fvdJson);
+  assert.notEqual(fvdBundle, null);
+  assert.equal(fvdBundle?.format, 'fvd-speed-dial');
+  assert.equal(fvdBundle?.skippedUnsafeUrls, 1);
+  assert.equal(fvdBundle?.folders[0].bookmarks[0].url, 'https://youtube.com');
+
+  // 3. Group Speed Dial nested dials
+  const gsdJson = JSON.stringify({
+    groups: [
+      {
+        id: 'g1',
+        name: 'Speed Dial',
+        dials: [
+          { title: 'Habr', url: 'https://habr.com' },
+          { title: 'Bad Data', url: 'data:text/html,<script>1</script>' },
+        ],
+      },
+    ],
+  });
+  const gsdBundle = parseJsonImportBundle(gsdJson);
+  assert.equal(gsdBundle?.format, 'group-speed-dial');
+  assert.equal(gsdBundle?.folders[0].isSpeedDialRoot, true);
+  assert.equal(gsdBundle?.folders[0].bookmarks.length, 1);
+  assert.equal(gsdBundle?.skippedUnsafeUrls, 1);
+
+  // 4. Toby JSON ({ lists: [{ title, cards }] })
+  const tobyJson = JSON.stringify({
+    lists: [
+      {
+        title: 'Design',
+        cards: [
+          { customTitle: 'Figma', url: 'https://figma.com' },
+          { title: 'Awwwards', url: 'https://awwwards.com' },
+        ],
+      },
+    ],
+  });
+  const tobyBundle = parseJsonImportBundle(tobyJson);
+  assert.equal(tobyBundle?.format, 'toby-json');
+  assert.equal(tobyBundle?.folders[0].title, 'Design');
+  assert.equal(tobyBundle?.folders[0].bookmarks.length, 2);
+
+  // 5. Chrome / Vivaldi bookmark tree parsing with Speed Dial detection + folder selection + dedup
+  const chromeTree = parseChromeBookmarkTree([
+    {
+      id: '0',
+      title: '',
+      children: [
+        {
+          id: '1',
+          title: 'Экспресс-панель',
+          speeddial: true,
+          children: [
+            { id: '10', title: 'Ozon', url: 'https://ozon.ru/' },
+            { id: '11', title: 'XSS', url: 'javascript:void(0)' },
+            {
+              id: '12',
+              title: 'Покупки',
+              children: [
+                { id: '13', title: 'Wildberries', url: 'https://wildberries.ru' },
+              ],
+            },
+          ],
+        },
+        {
+          id: '2',
+          title: 'Закладки',
+          children: [
+            { id: '20', title: 'Ozon Duplicate', url: 'https://OZON.RU' },
+            { id: '21', title: 'Lobsters', url: 'https://lobste.rs' },
+          ],
+        },
+      ],
+    },
+  ]);
+
+  assert.equal(chromeTree.format, 'chrome-bookmarks');
+  assert.equal(chromeTree.skippedUnsafeUrls, 1);
+  assert.equal(chromeTree.folders[0].isSpeedDialRoot, true);
+  assert.equal(chromeTree.folders[0].totalBookmarkCount, 2);
+
+  const baseState = createDefaultAppState();
+  const allIds = new Set(collectAllFolderIds(chromeTree.folders));
+  assert.equal(normalizeUrlForDedup('https://OZON.RU/'), 'https://ozon.ru');
+  assert.equal(isSpeedDialFolderName('Vivaldi Speed Dial'), true);
+
+  // Apply into separate workspaces with skipDuplicates: true
+  const preview = computeImportPreviewStats(chromeTree, baseState, {
+    selectedFolderIds: allIds,
+    placementMode: 'workspaces',
+    mergeStrategy: 'append',
+    skipDuplicates: true,
+  });
+  assert.equal(preview.workspacesCount, 2);
+  assert.equal(preview.foldersCount, 1);
+  assert.equal(preview.bookmarksCount, 3); // Ozon + Wildberries + Lobsters (duplicate Ozon skipped)
+  assert.equal(preview.duplicatesSkippedCount, 1);
+
+  const appliedWorkspaces = applyImportBundleToState(chromeTree, baseState, {
+    selectedFolderIds: allIds,
+    placementMode: 'workspaces',
+    mergeStrategy: 'append',
+    skipDuplicates: true,
+  });
+  assert.equal(appliedWorkspaces.nextState.workspaces.length, baseState.workspaces.length + 2);
+
+  // Apply into folders inside current workspace with replace strategy & skipDuplicates: false
+  const appliedFolders = applyImportBundleToState(chromeTree, baseState, {
+    selectedFolderIds: allIds,
+    placementMode: 'folders-in-current',
+    mergeStrategy: 'replace',
+    skipDuplicates: false,
+  });
+  assert.equal(appliedFolders.stats.duplicatesSkippedCount, 0);
+  assert.equal(appliedFolders.stats.bookmarksCount, 4);
+
+  // 6. Nexus Tab full backup restore (replace preserves theme/dock)
+  const nexusBackupState = {
+    ...baseState,
+    settings: { ...baseState.settings, theme: 'evergreen' as const },
+  };
+  const nexusBundle = parseImportFileContent(
+    JSON.stringify(nexusBackupState),
+    'nexus-tab-backup.json'
+  );
+  assert.equal(nexusBundle?.format, 'nexus-backup');
+  if (nexusBundle) {
+    const restored = applyImportBundleToState(nexusBundle, baseState, {
+      selectedFolderIds: new Set(collectAllFolderIds(nexusBundle.folders)),
+      placementMode: 'workspaces',
+      mergeStrategy: 'replace',
+      skipDuplicates: true,
+    });
+    assert.equal(restored.nextState.settings.theme, 'evergreen');
+  }
+
+  // 7. Netscape HTML bookmarks parser via DOMParser stub in Node test environment
+  interface MockEl {
+    tagName: string;
+    textContent: string;
+    attrs: Record<string, string>;
+    children: MockEl[];
+    getAttribute: (name: string) => string | null;
+    hasAttribute: (name: string) => boolean;
+  }
+  const mkEl = (
+    tagName: string,
+    textContent: string,
+    attrs: Record<string, string>,
+    children: MockEl[] = []
+  ): MockEl => ({
+    tagName,
+    textContent,
+    attrs,
+    children,
+    getAttribute: (n) => (n in attrs ? attrs[n] : null),
+    hasAttribute: (n) => n in attrs,
+  });
+
+  const g = globalThis as unknown as { DOMParser?: unknown };
+  const prevDomParser = g.DOMParser;
+  try {
+    g.DOMParser = class {
+      parseFromString(_html: string) {
+        return {
+          body: mkEl('BODY', '', {}, [
+            mkEl('DL', '', {}, [
+              mkEl('DT', '', {}, [
+                mkEl('H3', 'Экспресс-панель', { speeddial: '1' }),
+                mkEl('DL', '', {}, [
+                  mkEl('DT', '', {}, [
+                    mkEl('A', 'GitHub', { href: 'https://github.com' }),
+                  ]),
+                  mkEl('DT', '', {}, [
+                    mkEl('A', 'Evil', { href: 'javascript:alert(1)' }),
+                  ]),
+                ]),
+              ]),
+            ]),
+          ]),
+        };
+      }
+    };
+
+    const htmlBundle = parseNetscapeBookmarksHtml('<DL><DT><H3>Экспресс-панель</H3></DL>');
+    assert.equal(htmlBundle.format, 'netscape-html');
+    assert.equal(htmlBundle.skippedUnsafeUrls, 1);
+    assert.equal(htmlBundle.folders.length, 1);
+    assert.equal(htmlBundle.folders[0].isSpeedDialRoot, true);
+    assert.equal(htmlBundle.folders[0].bookmarks[0].url, 'https://github.com');
+  } finally {
+    g.DOMParser = prevDomParser;
+  }
+});
+
+test('chromeSync strips heavy base64 assets, keeps UTF-8 chunks <= 7000 bytes, and auto-restores fresher state', async () => {
+  const defaults = createDefaultAppState();
+  const heavyState = {
+    ...defaults,
+    updatedAt: 5000,
+    settings: {
+      ...defaults.settings,
+      theme: 'nordic-frost' as const,
+      wallpaperType: 'custom' as const,
+      customWallpaperDataUrl: 'data:image/png;base64,' + 'A'.repeat(25000),
+    },
+    workspaces: [
+      {
+        id: 'ws-sync',
+        name: 'Рабочее пространство с длинным кириллическим названием 🚀',
+        icon: 'compass',
+        items: Array.from({ length: 45 }, (_, idx) => ({
+          id: `bm-${idx}`,
+          type: 'bookmark' as const,
+          title: `Закладка кириллицей номер ${idx} — Надёжный портал`,
+          url: `https://example-${idx}.ru/path`,
+          iconMode: 'custom' as const,
+          customIcon: 'data:image/png;base64,' + 'B'.repeat(2000),
+        })),
+      },
+    ],
+    messengerDock: {
+      ...defaults.messengerDock,
+      items: defaults.messengerDock.items.map((item, i) =>
+        i === 0
+          ? {
+              ...item,
+              iconMode: 'custom' as const,
+              customIconDataUrl: 'data:image/png;base64,' + 'C'.repeat(2000),
+            }
+          : item
+      ),
+    },
+  };
+
+  // 1. Heavy base64 fields are stripped before syncing
+  const stripped = stripHeavyAssetsForSync(heavyState);
+  assert.equal(stripped.settings.wallpaperType, 'gradient');
+  assert.equal(stripped.settings.customWallpaperDataUrl, undefined);
+  assert.equal(stripped.messengerDock.items[0].iconMode, 'svg');
+  assert.equal(stripped.messengerDock.items[0].customIconDataUrl, undefined);
+  const firstBm = stripped.workspaces[0].items[0];
+  if (firstBm.type === 'bookmark') {
+    assert.equal(firstBm.customIcon, undefined);
+    assert.equal(firstBm.iconMode, 'auto');
+  }
+
+  // 2. UTF-8 byte-safe chunking never exceeds MAX_SYNC_CHUNK_BYTES (7000 bytes)
+  const serialized = JSON.stringify(stripped);
+  const chunks = splitPayloadIntoSyncChunks(serialized, MAX_SYNC_CHUNK_BYTES);
+  assert.ok(chunks.length >= 2);
+  const encoder = new TextEncoder();
+  for (const chunk of chunks) {
+    assert.ok(encoder.encode(chunk).length <= MAX_SYNC_CHUNK_BYTES);
+  }
+
+  // 3. Reassembly restores exact workspaces and updatedAt
+  const mockRecords: Record<string, unknown> = {
+    [SYNC_META_KEY]: {
+      version: 1,
+      updatedAt: 5000,
+      chunkCount: chunks.length,
+      byteLength: encoder.encode(serialized).length,
+    },
+  };
+  chunks.forEach((c, i) => {
+    mockRecords[`${SYNC_CHUNK_PREFIX}${i}`] = c;
+  });
+  const reassembled = reassembleSyncChunks(mockRecords);
+  assert.notEqual(reassembled, null);
+  assert.equal(reassembled?.updatedAt, 5000);
+  assert.equal(reassembled?.state.settings.theme, 'nordic-frost');
+  assert.equal(reassembled?.state.workspaces[0].items.length, 45);
+
+  // 4. End-to-end mock chrome.storage.sync push + fresher pull
+  const g = globalThis as unknown as {
+    chrome?: {
+      runtime?: { lastError?: { message?: string } };
+      storage?: {
+        sync?: {
+          get: (keys: string[] | null, cb: (res: Record<string, unknown>) => void) => void;
+          set: (items: Record<string, unknown>, cb?: () => void) => void;
+          remove: (keys: string[], cb?: () => void) => void;
+        };
+      };
+    };
+  };
+  const prevChrome = g.chrome;
+  try {
+    const store: Record<string, unknown> = {
+      [`${SYNC_CHUNK_PREFIX}99`]: 'stale-chunk-should-be-cleaned',
+    };
+    g.chrome = {
+      runtime: {},
+      storage: {
+        sync: {
+          get: (_keys, cb) => cb({ ...store }),
+          set: (items, cb) => {
+            Object.assign(store, items);
+            cb?.();
+          },
+          remove: (keys, cb) => {
+            for (const k of keys) delete store[k];
+            cb?.();
+          },
+        },
+      },
+    };
+
+    const pushRes = await pushStateToChromeSync(heavyState, 9000);
+    assert.equal(pushRes.ok, true);
+    assert.equal(pushRes.quotaExceeded, false);
+    assert.equal(`${SYNC_CHUNK_PREFIX}99` in store, false);
+
+    // Clean local state (updatedAt = 0) should restore fresher sync state (9000)
+    const pullFresher = await pullFresherStateFromChromeSync(0);
+    assert.equal(pullFresher.restored, true);
+    assert.equal(pullFresher.updatedAt, 9000);
+    assert.equal(pullFresher.state?.workspaces[0].items.length, 45);
+
+    // Equally fresh or newer local state should not overwrite
+    const pullOlder = await pullFresherStateFromChromeSync(9000);
+    assert.equal(pullOlder.restored, false);
+  } finally {
+    g.chrome = prevChrome;
+  }
+});
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { generateUniqueId } from '../utils/id';
+import { pickAutoBackupFileAndWrite } from '../storage/autoBackup';
+
+test('i18n ru/en 100% recursive key parity and non-empty values', () => {
+  function collectLeafPaths(obj: unknown, prefix = ''): Map<string, string> {
+    const out = new Map<string, string>();
+    if (typeof obj === 'string') {
+      out.set(prefix, obj);
+      return out;
+    }
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      for (const [k, v] of Object.entries(obj)) {
+        const nextPrefix = prefix ? `${prefix}.${k}` : k;
+        for (const [lp, lv] of collectLeafPaths(v, nextPrefix)) {
+          out.set(lp, lv);
+        }
+      }
+    }
+    return out;
+  }
+
+  const ruMap = collectLeafPaths(ruMessages);
+  const enMap = collectLeafPaths(enMessages);
+
+  assert.equal(ruMap.size, enMap.size);
+  for (const [key, ruVal] of ruMap) {
+    assert.equal(enMap.has(key), true, `Missing EN key: ${key}`);
+    assert.ok(ruVal.trim().length > 0, `Empty RU string at ${key}`);
+    assert.ok((enMap.get(key) ?? '').trim().length > 0, `Empty EN string at ${key}`);
+  }
+});
+
+test('manifest.json complies with MV3 permissions, icons, and contains zero static key field', () => {
+  const manifestPath = path.resolve(process.cwd(), 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
+    manifest_version: number;
+    key?: unknown;
+    permissions: string[];
+    optional_permissions: string[];
+    optional_host_permissions: string[];
+    icons: Record<string, string>;
+  };
+
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal('key' in manifest, false);
+  for (const perm of ['storage', 'unlimitedStorage', 'tabs', 'favicon']) {
+    assert.ok(manifest.permissions.includes(perm), `Missing MV3 permission: ${perm}`);
+  }
+  assert.ok(manifest.optional_permissions.includes('bookmarks'));
+  assert.ok(manifest.optional_host_permissions.includes('https://api.open-meteo.com/*'));
+  assert.ok(manifest.optional_host_permissions.includes('https://www.google.com/*'));
+  for (const size of ['16', '32', '48', '128']) {
+    assert.equal(manifest.icons[size], `icons/icon-${size}.png`);
+  }
+});
+
+test('generateUniqueId and importers produce collision-free IDs and cap recursion at MAX_IMPORT_DEPTH', () => {
+  const generatedIds = new Set<string>();
+  for (let i = 0; i < 200; i += 1) {
+    generatedIds.add(generateUniqueId('test'));
+  }
+  assert.equal(generatedIds.size, 200);
+
+  // Overlapping group IDs in two imports produce unique React folder keys
+  const sd2A = parseJsonImportBundle(
+    JSON.stringify({
+      groups: [{ id: 1, title: 'G1' }],
+      dials: [{ idgroup: 1, title: 'A', url: 'https://a.example' }],
+    })
+  );
+  const sd2B = parseJsonImportBundle(
+    JSON.stringify({
+      groups: [{ id: 1, title: 'G1' }],
+      dials: [{ idgroup: 1, title: 'B', url: 'https://b.example' }],
+    })
+  );
+  assert.notEqual(sd2A?.folders[0].id, sd2B?.folders[0].id);
+
+  // Build 18-level nested Chrome bookmark tree + verify max depth capped cleanly at MAX_IMPORT_DEPTH (10)
+  let deepNode: { id: string; title: string; children: Array<{ id: string; title: string; url?: string; children?: unknown[] }> } = {
+    id: 'deep-18',
+    title: 'Level 18',
+    children: [{ id: 'bm-18', title: 'Too Deep', url: 'https://deep.example' }],
+  };
+  for (let level = 17; level >= 0; level -= 1) {
+    deepNode = {
+      id: `deep-${level}`,
+      title: `Level ${level}`,
+      children: [
+        { id: `bm-${level}`, title: `Link ${level}`, url: `https://l${level}.example` },
+        deepNode,
+      ],
+    };
+  }
+  const deepBundle = parseChromeBookmarkTree([deepNode as unknown as Parameters<typeof parseChromeBookmarkTree>[0][number]]);
+  const measureDepth = (folder: { children: typeof deepBundle.folders }): number => {
+    if (folder.children.length === 0) return 0;
+    return 1 + Math.max(...folder.children.map(measureDepth));
+  };
+  assert.ok(measureDepth(deepBundle.folders[0]) <= MAX_IMPORT_DEPTH);
+
+  // Deep generic JSON tree stops cleanly at MAX_IMPORT_DEPTH
+  let genericDeep: Record<string, unknown> = {
+    title: 'Leaf Folder',
+    children: [{ title: 'Leaf Link', url: 'https://leaf.example' }],
+  };
+  for (let i = 0; i < 18; i += 1) {
+    genericDeep = {
+      title: `Gen ${i}`,
+      children: [{ title: `Link ${i}`, url: `https://gen${i}.example` }, genericDeep],
+    };
+  }
+  const genericBundle = parseJsonImportBundle(JSON.stringify([genericDeep]));
+  assert.notEqual(genericBundle, null);
+  assert.ok(measureDepth(genericBundle!.folders[0]) <= MAX_IMPORT_DEPTH);
+
+  // Tampered nexus-backup reports skippedUnsafeUrls accurately
+  const tamperedBackup = createDefaultAppState();
+  tamperedBackup.workspaces[0].items.push({
+    id: 'evil-bm',
+    type: 'bookmark',
+    title: 'Evil',
+    url: 'javascript:alert(1)',
+  });
+  const backupBundle = parseJsonImportBundle(JSON.stringify(tamperedBackup));
+  assert.equal(backupBundle?.skippedUnsafeUrls, 1);
+});
+
+test('chromeSync removes stale trailing chunks when payload shrinks and autoBackup treats AbortError silently', async () => {
+  const g = globalThis as unknown as {
+    chrome?: {
+      runtime?: { lastError?: { message?: string } };
+      storage?: {
+        sync?: {
+          get: (keys: string[] | null, cb: (res: Record<string, unknown>) => void) => void;
+          set: (items: Record<string, unknown>, cb?: () => void) => void;
+          remove: (keys: string[], cb?: () => void) => void;
+        };
+      };
+    };
+    window?: unknown;
+    indexedDB?: unknown;
+  };
+  const prevChrome = g.chrome;
+  try {
+    const store: Record<string, unknown> = {};
+    g.chrome = {
+      runtime: {},
+      storage: {
+        sync: {
+          get: (_keys, cb) => cb({ ...store }),
+          set: (items, cb) => {
+            Object.assign(store, items);
+            cb?.();
+          },
+          remove: (keys, cb) => {
+            for (const k of keys) delete store[k];
+            cb?.();
+          },
+        },
+      },
+    };
+
+    const bigState = createDefaultAppState();
+    bigState.workspaces[0].items = Array.from({ length: 65 }, (_, idx) => ({
+      id: `bm-big-${idx}`,
+      type: 'bookmark' as const,
+      title: `Long Bookmark Entry Title For Multi Chunk Split ${idx}`,
+      url: `https://service-${idx}.example.com/workspace/dashboard`,
+    }));
+    const bigPush = await pushStateToChromeSync(bigState, 1000);
+    assert.equal(bigPush.ok, true);
+    assert.ok(bigPush.chunkCount >= 2);
+    const oldChunkCount = bigPush.chunkCount;
+
+    // Shrink payload to a minimal single-bookmark state -> trailing nexus_sync_N chunks must be deleted
+    const smallState = createDefaultAppState();
+    smallState.workspaces = [
+      {
+        id: 'ws-small',
+        name: 'Small',
+        icon: 'compass',
+        items: [
+          {
+            id: 'bm-1',
+            type: 'bookmark',
+            title: 'Only',
+            url: 'https://only.example',
+          },
+        ],
+      },
+    ];
+    smallState.widgets.notes = [];
+    const smallPush = await pushStateToChromeSync(smallState, 2000);
+    assert.equal(smallPush.ok, true);
+    assert.ok(smallPush.chunkCount < oldChunkCount);
+    for (let i = smallPush.chunkCount; i < oldChunkCount; i += 1) {
+      assert.equal(`${SYNC_CHUNK_PREFIX}${i}` in store, false);
+    }
+  } finally {
+    g.chrome = prevChrome;
+  }
+
+  // autoBackup: AbortError (even as plain Error) cancels silently returning null
+  const prevWindow = g.window;
+  const prevIdb = g.indexedDB;
+  try {
+    g.indexedDB = {};
+    g.window = {
+      showSaveFilePicker: async () => {
+        const err = new Error('The user aborted a request.');
+        err.name = 'AbortError';
+        throw err;
+      },
+    };
+    const cancelledResult = await pickAutoBackupFileAndWrite(createDefaultAppState());
+    assert.equal(cancelledResult, null);
+  } finally {
+    g.window = prevWindow;
+    g.indexedDB = prevIdb;
+  }
+});
+
+import {
+  addBookmarkToAppState,
+  findDuplicateTabIds,
+  isUrlInWorkspace,
+  normalizeTabUrlForDedup,
+} from './domain';
+import { extractNormalizedDomain } from '../utils/navigation';
+import { closeDuplicateBrowserTabs, queryOpenTabs } from '../platform/tabs';
+import { isRestrictedBrowserUrl } from '../popup/popupUtils';
+
+test('smart tab switching matches normalized domain, activates tab/window without duplicates, and defaults work cleanly', () => {
+  assert.equal(extractNormalizedDomain('https://web.telegram.org/a/'), 'web.telegram.org');
+  assert.equal(extractNormalizedDomain('https://www.github.com/pulls?q=1'), 'github.com');
+  assert.equal(extractNormalizedDomain('javascript:alert(1)'), null);
+
+  const def = createDefaultAppState();
+  assert.equal(def.settings.switchToExistingTabForMessengers, true);
+  assert.equal(def.settings.switchToExistingTabForBookmarks, false);
+
+  const parsedCustom = parseAndSanitizeAppState(
+    JSON.stringify({
+      ...def,
+      settings: {
+        ...def.settings,
+        switchToExistingTabForMessengers: false,
+        switchToExistingTabForBookmarks: true,
+      },
+    })
+  );
+  assert.ok(parsedCustom);
+  assert.equal(parsedCustom.settings.switchToExistingTabForMessengers, false);
+  assert.equal(parsedCustom.settings.switchToExistingTabForBookmarks, true);
+
+  const g = globalThis as unknown as {
+    chrome?: {
+      tabs?: {
+        query?: (q: Record<string, unknown>, cb: (tabs: Array<Record<string, unknown>>) => void) => void;
+        update?: (id: number, props: Record<string, unknown>) => void;
+        create?: (props: Record<string, unknown>) => void;
+      };
+      windows?: {
+        update?: (id: number, props: Record<string, unknown>) => void;
+      };
+    };
+  };
+  const prevChrome = g.chrome;
+  try {
+    const updatedTabs: Array<[number, Record<string, unknown>]> = [];
+    const focusedWindows: Array<[number, Record<string, unknown>]> = [];
+    const createdTabs: Array<Record<string, unknown>> = [];
+
+    g.chrome = {
+      tabs: {
+        query: (_q, cb) => {
+          cb([
+            { id: 42, windowId: 7, url: 'https://web.telegram.org/a/#12345' },
+            { id: 99, windowId: 8, url: 'https://www.youtube.com/watch?v=abc' },
+          ]);
+        },
+        update: (id, props) => updatedTabs.push([id, props]),
+        create: (props) => createdTabs.push(props),
+      },
+      windows: {
+        update: (id, props) => focusedWindows.push([id, props]),
+      },
+    };
+
+    // Match on normalized domain activates existing tab & window without opening a new tab
+    assert.equal(
+      openExternalUrl('https://web.telegram.org/', true, { switchToExistingTab: true }),
+      true
+    );
+    assert.deepEqual(updatedTabs, [[42, { active: true }]]);
+    assert.deepEqual(focusedWindows, [[7, { focused: true }]]);
+    assert.equal(createdTabs.length, 0);
+
+    // Match strips www. too
+    assert.equal(
+      openExternalUrl('https://youtube.com/', true, { switchToExistingTab: true }),
+      true
+    );
+    assert.deepEqual(updatedTabs[1], [99, { active: true }]);
+    assert.deepEqual(focusedWindows[1], [8, { focused: true }]);
+    assert.equal(createdTabs.length, 0);
+
+    // No open match creates a new tab normally
+    assert.equal(
+      openExternalUrl('https://github.com/', true, { switchToExistingTab: true }),
+      true
+    );
+    assert.deepEqual(createdTabs, [{ url: 'https://github.com/', active: true }]);
+
+    // Toggle off ignores existing tabs and opens a new tab
+    assert.equal(
+      openExternalUrl('https://web.telegram.org/', true, { switchToExistingTab: false }),
+      true
+    );
+    assert.deepEqual(createdTabs[1], { url: 'https://web.telegram.org/', active: true });
+  } finally {
+    g.chrome = prevChrome;
+  }
+});
+
+test('normalizeTabUrlForDedup, findDuplicateTabIds, and closeDuplicateBrowserTabs deduplicate accurately', async () => {
+  assert.equal(
+    normalizeTabUrlForDedup('https://github.com/pulls/'),
+    'https://github.com/pulls'
+  );
+  assert.equal(
+    normalizeTabUrlForDedup('https://github.com/pulls/#comments'),
+    'https://github.com/pulls'
+  );
+  // Query parameters distinguish unique pages
+  assert.notEqual(
+    normalizeTabUrlForDedup('https://youtube.com/watch?v=1'),
+    normalizeTabUrlForDedup('https://youtube.com/watch?v=2')
+  );
+
+  const dupIds = findDuplicateTabIds([
+    { id: 1, title: 'GitHub', url: 'https://github.com/pulls', active: false },
+    { id: 2, title: 'GitHub Comments', url: 'https://github.com/pulls/#comments', active: true },
+    { id: 3, title: 'GitHub Trailing', url: 'https://github.com/pulls/', active: false },
+    { id: 4, title: 'Video 1', url: 'https://www.youtube.com/watch?v=1', active: false },
+    { id: 5, title: 'Video 2', url: 'https://www.youtube.com/watch?v=2', active: false },
+    { id: 6, title: 'Video 2 dup', url: 'https://www.youtube.com/watch?v=2#t=10', active: false },
+  ]);
+  // Keeps active tab (id 2) in GitHub group, drops 1 & 3; keeps first (id 5) in Video 2 group, drops 6
+  assert.deepEqual(dupIds, [1, 3, 6]);
+
+  // Demo mode closeDuplicateBrowserTabs removes duplicates and pushes them to closed history
+  const initialDemo = await queryOpenTabs();
+  const initialDupIds = findDuplicateTabIds(initialDemo);
+  assert.ok(initialDupIds.length >= 1);
+  const removedCount = await closeDuplicateBrowserTabs(initialDupIds);
+  assert.equal(removedCount, initialDupIds.length);
+  const afterDemo = await queryOpenTabs();
+  assert.equal(findDuplicateTabIds(afterDemo).length, 0);
+});
+
+test('popup helpers detect restricted URLs, workspace duplicates, and save bookmarks cleanly', () => {
+  assert.equal(isRestrictedBrowserUrl('chrome://settings'), true);
+  assert.equal(isRestrictedBrowserUrl('edge://extensions'), true);
+  assert.equal(isRestrictedBrowserUrl('about:blank'), true);
+  assert.equal(isRestrictedBrowserUrl('chrome-extension://abcdef/index.html'), true);
+  assert.equal(isRestrictedBrowserUrl('view-source:https://example.com'), true);
+  assert.equal(isRestrictedBrowserUrl('https://github.com/explore'), false);
+  assert.equal(isRestrictedBrowserUrl('http://localhost:3000'), false);
+
+  const state = createDefaultAppState();
+  const ws = state.workspaces[0];
+  ws.items = [
+    { id: 'bm-1', type: 'bookmark', title: 'GitHub', url: 'https://github.com/' },
+    {
+      id: 'fld-1',
+      type: 'folder',
+      title: 'Dev',
+      children: [{ id: 'bm-2', type: 'bookmark', title: 'MDN', url: 'https://developer.mozilla.org/en-US/' }],
+    },
+  ];
+
+  assert.equal(isUrlInWorkspace('https://github.com/#top', ws), true);
+  assert.equal(isUrlInWorkspace('https://developer.mozilla.org/en-US', ws), true);
+  assert.equal(isUrlInWorkspace('https://news.ycombinator.com', ws), false);
+
+  const savedToRoot = addBookmarkToAppState(state, {
+    title: 'Hacker News',
+    url: 'https://news.ycombinator.com/',
+    workspaceId: ws.id,
+  });
+  assert.ok(savedToRoot);
+  assert.equal(savedToRoot.workspaces[0].items.length, 3);
+
+  const savedToFolder = addBookmarkToAppState(savedToRoot, {
+    title: 'Docs',
+    url: 'https://react.dev',
+    workspaceId: ws.id,
+    folderId: 'fld-1',
+  });
+  assert.ok(savedToFolder);
+  const folder = savedToFolder.workspaces[0].items[1];
+  assert.equal(folder.type, 'folder');
+  if (folder.type === 'folder') {
+    assert.equal(folder.children.length, 2);
+    assert.equal(folder.children[1].url, 'https://react.dev');
+  }
+});
+
+test('manifest.json declares popup.html action and ru/en i18n dictionaries remain clean with 100% key parity', () => {
+  const manifestRaw = fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf8');
+  const manifest = JSON.parse(manifestRaw) as {
+    action?: { default_popup?: string; default_title?: string };
+  };
+  assert.equal(manifest.action?.default_popup, 'popup.html');
+  assert.equal(manifest.action?.default_title, 'Nexus Tab');
+
+  const collectEntries = (
+    obj: Record<string, unknown>,
+    prefix = ''
+  ): Array<[string, string]> => {
+    const entries: Array<[string, string]> = [];
+    for (const [k, v] of Object.entries(obj)) {
+      const fullKey = prefix ? `${prefix}.${k}` : k;
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        entries.push(...collectEntries(v as Record<string, unknown>, fullKey));
+      } else if (typeof v === 'string') {
+        entries.push([fullKey, v]);
+      }
+    }
+    return entries;
+  };
+
+  const ruEntries = collectEntries(ruMessages as unknown as Record<string, unknown>);
+  const enEntries = collectEntries(enMessages as unknown as Record<string, unknown>);
+  assert.deepEqual(
+    ruEntries.map(([k]) => k).sort(),
+    enEntries.map(([k]) => k).sort()
+  );
+
+  for (const [key, value] of [...ruEntries, ...enEntries]) {
+    const lowerVal = value.toLowerCase();
+    for (const forbidden of ['macos', 'apple', 'sequoia', 'sonoma', 'safari', 'launchpad', 'vivaldi']) {
+      assert.equal(
+        lowerVal.includes(forbidden),
+        false,
+        `Forbidden brand token "${forbidden}" found in visible i18n value at "${key}": ${value}`
+      );
+    }
+  }
 });
 
 

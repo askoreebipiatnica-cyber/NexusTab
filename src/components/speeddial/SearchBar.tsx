@@ -13,9 +13,9 @@ import {
   extractDomain,
   filterBookmarksByQuery,
   filterTabsByQuery,
-  openSafeHttpUrl,
   SEARCH_ENGINES,
 } from '../../state/domain';
+import { openExternalUrl } from '../../utils/navigation';
 import { BrowserTabItem, SearchEngineId } from '../../state/types';
 import { formatText } from '../../i18n';
 import { activateBrowserTab, queryOpenTabs } from '../../platform/tabs';
@@ -96,8 +96,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   const totalSuggestions = matchedBookmarks.length + matchedTabs.length;
 
-  const openUrl = (url: string) => {
-    openSafeHttpUrl(url, state.settings.openInNewTab);
+  const openUrl = (url: string, isBookmarkMatch = false) => {
+    openExternalUrl(
+      url,
+      state.settings.openInNewTab,
+      isBookmarkMatch
+        ? { switchToExistingTab: state.settings.switchToExistingTabForBookmarks }
+        : undefined
+    );
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -123,7 +129,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
       if (selectedIndex > 0 && selectedIndex <= matchedBookmarks.length) {
         const bm = matchedBookmarks[selectedIndex - 1];
-        openUrl(bm.url);
+        openUrl(bm.url, true);
         return;
       }
       if (
@@ -323,7 +329,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                     <button
                       key={bm.id}
                       type="button"
-                      onClick={() => openUrl(bm.url)}
+                      onClick={() => openUrl(bm.url, true)}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
                         isSelected ? 'macos-accent-bg' : 'macos-row-hover'
                       }`}

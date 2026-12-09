@@ -2,7 +2,9 @@ import {
   AppSettings,
   BookmarkTile,
   CurrencyWidgetConfig,
+  CustomWallpaperFit,
   FolderTile,
+  IconBackdropMode,
   MessengerBgMode,
   MessengerBuiltInIconId,
   MessengerDockConfig,
@@ -17,7 +19,6 @@ import {
   SearchEngineId,
   SpeedDialItem,
   TileSize,
-  TileStyle,
   WallpaperType,
   WeatherDisplayMode,
   WeatherFloatingPosition,
@@ -252,8 +253,16 @@ export function sanitizeAppStateObject(
   const defS = defaults.settings;
 
   const validWpTypes: ReadonlyArray<WallpaperType> = ['gradient', 'solid', 'custom'];
-  const validTileStyles: ReadonlyArray<TileStyle> = ['squircle', 'cards'];
+  const validWpFits: ReadonlyArray<CustomWallpaperFit> = [
+    'contain-blur',
+    'contain',
+    'cover',
+  ];
   const validTileSizes: ReadonlyArray<TileSize> = ['small', 'medium', 'large'];
+  const validIconBackdropModes: ReadonlyArray<IconBackdropMode> = [
+    'borderless',
+    'glass',
+  ];
   const validEngines: ReadonlyArray<SearchEngineId> = [
     'google',
     'yandex',
@@ -303,14 +312,25 @@ export function sanitizeAppStateObject(
         ? sRaw.solidColor.trim()
         : defS.solidColor,
     customWallpaperDataUrl,
+    wallpaperFit: validWpFits.includes(sRaw.wallpaperFit as CustomWallpaperFit)
+      ? (sRaw.wallpaperFit as CustomWallpaperFit)
+      : defS.wallpaperFit,
+    wallpaperPositionX: Math.round(
+      clampNum(sRaw.wallpaperPositionX, 0, 100, defS.wallpaperPositionX)
+    ),
+    wallpaperPositionY: Math.round(
+      clampNum(sRaw.wallpaperPositionY, 0, 100, defS.wallpaperPositionY)
+    ),
     wallpaperBlur: clampNum(sRaw.wallpaperBlur, 0, 24, defS.wallpaperBlur),
     wallpaperDim: clampNum(sRaw.wallpaperDim, 0, 70, defS.wallpaperDim),
-    tileStyle: validTileStyles.includes(sRaw.tileStyle as TileStyle)
-      ? (sRaw.tileStyle as TileStyle)
-      : defS.tileStyle,
     tileSize: validTileSizes.includes(sRaw.tileSize as TileSize)
       ? (sRaw.tileSize as TileSize)
       : defS.tileSize,
+    iconBackdropMode: validIconBackdropModes.includes(
+      sRaw.iconBackdropMode as IconBackdropMode
+    )
+      ? (sRaw.iconBackdropMode as IconBackdropMode)
+      : defS.iconBackdropMode,
     columns: Math.round(clampNum(sRaw.columns, 4, 8, defS.columns)),
     gridGap: Math.round(clampNum(sRaw.gridGap, 16, 40, defS.gridGap)),
     panelOpacity: clampNum(sRaw.panelOpacity, 0.5, 0.95, defS.panelOpacity),
@@ -330,7 +350,19 @@ export function sanitizeAppStateObject(
       ? (sRaw.defaultSearchEngine as SearchEngineId)
       : defS.defaultSearchEngine,
     openInNewTab:
-      typeof sRaw.openInNewTab === 'boolean' ? sRaw.openInNewTab : defS.openInNewTab,
+      rawSchemaVersion < 3
+        ? true
+        : typeof sRaw.openInNewTab === 'boolean'
+          ? sRaw.openInNewTab
+          : defS.openInNewTab,
+    switchToExistingTabForMessengers:
+      typeof sRaw.switchToExistingTabForMessengers === 'boolean'
+        ? sRaw.switchToExistingTabForMessengers
+        : defS.switchToExistingTabForMessengers,
+    switchToExistingTabForBookmarks:
+      typeof sRaw.switchToExistingTabForBookmarks === 'boolean'
+        ? sRaw.switchToExistingTabForBookmarks
+        : defS.switchToExistingTabForBookmarks,
     autoFocusSearch:
       typeof sRaw.autoFocusSearch === 'boolean'
         ? sRaw.autoFocusSearch
@@ -647,8 +679,16 @@ export function sanitizeAppStateObject(
     items: dockItems.length > 0 ? dockItems : defDock.items,
   };
 
+  const updatedAt =
+    typeof raw.updatedAt === 'number' &&
+    Number.isFinite(raw.updatedAt) &&
+    raw.updatedAt >= 0
+      ? raw.updatedAt
+      : defaults.updatedAt ?? 0;
+
   return {
     version: defaults.version,
+    updatedAt,
     settings,
     workspaces,
     activeWorkspaceId,

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { SpeedDialItem } from '../../state/types';
-import { openSafeHttpUrl } from '../../state/domain';
+import { openExternalUrl } from '../../utils/navigation';
 
 export interface ContextMenuState {
   x: number;
@@ -74,7 +74,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                 type="button"
                 onClick={() => {
                   if (menu.targetItem?.type === 'bookmark') {
-                    openSafeHttpUrl(menu.targetItem.url, false);
+                    openExternalUrl(menu.targetItem.url, false);
                   }
                   onClose();
                 }}
@@ -87,7 +87,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                 type="button"
                 onClick={() => {
                   if (menu.targetItem?.type === 'bookmark') {
-                    openSafeHttpUrl(menu.targetItem.url, true);
+                    openExternalUrl(menu.targetItem.url, true);
                   }
                   onClose();
                 }}

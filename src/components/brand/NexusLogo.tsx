@@ -2,14 +2,18 @@ import React, { useId } from 'react';
 
 interface NexusLogoProps {
   containerRef?: React.RefObject<HTMLDivElement | null>;
+  variant?: 'desktop' | 'modal';
 }
 
 /**
- * macOS Sequoia-inspired "Nexus Tab" brand emblem & typography block.
+ * Clean "Nexus Tab" brand emblem & typography block.
  * Features a 28x28 squircle glass icon with a faceted 4-ray isometric nexus node
- * and clean SF Pro Display typography ("Nexus" weight 600 + "Tab" weight 300).
+ * and clean display typography ("Nexus" weight 600 + "Tab" weight 300).
  */
-export const NexusLogo: React.FC<NexusLogoProps> = ({ containerRef }) => {
+export const NexusLogo: React.FC<NexusLogoProps> = ({
+  containerRef,
+  variant = 'desktop',
+}) => {
   const uid = useId().replace(/:/g, '');
 
   return (
@@ -145,10 +149,22 @@ export const NexusLogo: React.FC<NexusLogoProps> = ({ containerRef }) => {
         <circle cx="14" cy="14" r="1.4" fill="#FFFFFF" />
       </svg>
 
-      {/* Brand Wordmark: Nexus (600) + Tab (300) controlled by --desktop-text & --desktop-text-shadow */}
+      {/* Brand Wordmark: Nexus (600) + Tab (300) */}
       <div className="flex items-baseline gap-1 text-[15px] leading-none tracking-[-0.015em]">
-        <span className="font-semibold macos-desktop-text">Nexus</span>
-        <span className="font-light macos-desktop-text-muted">Tab</span>
+        <span
+          className={`font-semibold ${
+            variant === 'modal' ? 'macos-text-primary' : 'macos-desktop-text'
+          }`}
+        >
+          Nexus
+        </span>
+        <span
+          className={`font-light ${
+            variant === 'modal' ? 'macos-text-muted' : 'macos-desktop-text-muted'
+          }`}
+        >
+          Tab
+        </span>
       </div>
     </div>
   );

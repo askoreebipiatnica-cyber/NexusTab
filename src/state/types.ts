@@ -58,9 +58,10 @@ export interface ClosedTabItem {
 }
 
 export type ThemeMode = ThemeId;
-export type TileStyle = 'squircle' | 'cards';
 export type TileSize = 'small' | 'medium' | 'large';
+export type IconBackdropMode = 'borderless' | 'glass';
 export type WallpaperType = 'gradient' | 'solid' | 'custom';
+export type CustomWallpaperFit = 'contain-blur' | 'contain' | 'cover';
 
 export type WidgetId = 'weather' | 'calculator' | 'notes' | 'currency';
 
@@ -168,10 +169,13 @@ export interface AppSettings {
   wallpaperId: string;
   solidColor: string;
   customWallpaperDataUrl?: string;
+  wallpaperFit: CustomWallpaperFit;
+  wallpaperPositionX: number; // 0 to 100 %
+  wallpaperPositionY: number; // 0 to 100 %
   wallpaperBlur: number; // 0 to 24 px
   wallpaperDim: number; // 0 to 70 %
-  tileStyle: TileStyle;
   tileSize: TileSize;
+  iconBackdropMode: IconBackdropMode;
   columns: number; // 4 to 8
   gridGap: number; // 16 to 40 px
   panelOpacity: number; // 0.50 to 0.95
@@ -180,6 +184,8 @@ export interface AppSettings {
   showSearchBar: boolean;
   defaultSearchEngine: SearchEngineId;
   openInNewTab: boolean;
+  switchToExistingTabForMessengers: boolean;
+  switchToExistingTabForBookmarks: boolean;
   autoFocusSearch: boolean;
   showTabManagerButton: boolean;
   refreshIntervalMinutes: number; // 5, 15, 30, 60
@@ -188,6 +194,7 @@ export interface AppSettings {
 
 export interface NexusAppState {
   version: number;
+  updatedAt?: number;
   settings: AppSettings;
   workspaces: Workspace[];
   activeWorkspaceId: string;

@@ -1,11 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { IconBackdropMode } from '../../state/types';
 import {
+  analyzeImagePixelStats,
   buildFaviconCascade,
+  classifyFaviconDisplay,
   extractCleanHostname,
   FaviconCascadeSource,
+  FaviconContentKind,
+  FaviconPresentationState,
   getMonogramFallback,
   isFaviconImageLoadedInSession,
   markFaviconImageLoadedInSession,
+  resolveSiteIconPresentation,
   setCachedFaviconUrl,
 } from '../../utils/favicon';
 
@@ -14,6 +20,8 @@ export interface SiteFaviconProps {
   title?: string;
   customIcon?: string;
   brandColor?: string;
+  backdropMode?: IconBackdropMode;
+  embeddedInTile?: boolean;
   sizeClass?: string;
   iconScaleClass?: string;
   testId?: string;
@@ -24,16 +32,23 @@ export interface SiteFaviconProps {
   }) => void;
 }
 
+const sessionContentKindCache = new Map<string, FaviconContentKind>();
+
 /**
- * Smart macOS Squircle site icon component (`<SiteFavicon />`) with a sequential
- * multi-provider fallback cascade (Custom -> Cached -> Yandex 128px -> Google S2 128px -> Chrome _favicon -> /favicon.ico -> Monogram)
- * using a local attempt index (`attemptIndex`) so `onError` never enters an infinite loop.
+ * Smart macOS Squircle site icon component (`<SiteFavicon />`) with:
+ * - Zero harsh white backgrounds or borders
+ * - `macos-squircle` (`border-radius: 22%`, `overflow: hidden`) + soft `drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))`
+ * - Full-bleed edge-to-edge rendering for large site logos
+ * - Delicate theme-tinted glass backing (`--surface-card` + `blur(12px)` + `--border-subtle`)
+ *   for small/transparent favicons, letter monograms, or when `backdropMode === 'glass'`
  */
 export const SiteFavicon: React.FC<SiteFaviconProps> = ({
   url,
   title = '',
   customIcon,
   brandColor,
+  backdropMode = 'borderless',
+  embeddedInTile = false,
   sizeClass = 'w-14 h-14',
   iconScaleClass = 'text-lg',
   testId,
@@ -60,19 +75,22 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
     const first = cascade[0]?.url;
     return first ? isFaviconImageLoadedInSession(first) : false;
   });
+  const [contentKind, setContentKind] = useState<FaviconContentKind>(() => {
+    const first = cascade[0]?.url;
+    return (first && sessionContentKindCache.get(first)) || 'full-bleed';
+  });
 
   useEffect(() => {
     setAttemptIndex(0);
     const first = cascade[0]?.url;
     setImageLoaded(first ? isFaviconImageLoadedInSession(first) : false);
+    setContentKind(
+      (first && sessionContentKindCache.get(first)) || 'full-bleed'
+    );
   }, [cascadeSignature, cascade]);
 
   const activeSource: FaviconCascadeSource | undefined = cascade[attemptIndex];
   const monogram = useMemo(() => getMonogramFallback(title, url), [title, url]);
-
-  const monogramBg = brandColor
-    ? `linear-gradient(145deg, ${brandColor} 0%, #1e293b 100%)`
-    : monogram.background;
 
   useEffect(() => {
     if (!onStatusChange) return;
@@ -92,25 +110,68 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
       const next = prev + 1;
       const nextUrl = cascade[next]?.url;
       setImageLoaded(nextUrl ? isFaviconImageLoadedInSession(nextUrl) : false);
+      setContentKind(
+        (nextUrl && sessionContentKindCache.get(nextUrl)) || 'full-bleed'
+      );
       return next;
     });
   };
 
-  // Final offline / fallback state: deterministic macOS monogram squircle
+  const isCustom = activeSource?.kind === 'custom';
+
+  const presentationState: FaviconPresentationState = !activeSource
+    ? 'monogram'
+    : imageLoaded
+      ? contentKind
+      : 'loading';
+
+  const presentation = resolveSiteIconPresentation({
+    backdropMode,
+    state: presentationState,
+    embeddedInTile,
+  });
+
+  const containerStyle: React.CSSProperties = embeddedInTile
+    ? { backgroundColor: 'transparent', backgroundImage: 'none' }
+    : presentation.useGlassContainer
+      ? {
+          backgroundColor: 'var(--surface-card)',
+          backgroundImage:
+            presentation.fillMode === 'monogram' && brandColor
+              ? `radial-gradient(circle at 28% 24%, ${brandColor}30 0%, transparent 72%)`
+              : 'none',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+          border: '1px solid var(--border-subtle)',
+          filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))',
+        }
+      : {
+          backgroundColor: 'transparent',
+          backgroundImage: 'none',
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+          border: 'none',
+          filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))',
+        };
+
+  // Final offline / fallback state: delicate glass monogram squircle (no harsh white border)
   if (!activeSource) {
     return (
       <div
         data-testid={testId}
         data-favicon-mode="monogram"
-        className={`${sizeClass} macos-squircle flex items-center justify-center shadow-md border border-white/25 shrink-0 font-semibold text-white tracking-tight select-none ${iconScaleClass}`}
-        style={{ background: monogramBg }}
+        data-backdrop-mode={backdropMode}
+        data-glass-backing={presentation.useGlassContainer ? 'true' : 'false'}
+        className={`${sizeClass} macos-squircle overflow-hidden flex items-center justify-center shrink-0 font-semibold tracking-tight select-none ${iconScaleClass}`}
+        style={{
+          ...containerStyle,
+          color: embeddedInTile ? 'currentColor' : 'var(--text-primary)',
+        }}
       >
         {monogram.initials}
       </div>
     );
   }
-
-  const isCustom = activeSource.kind === 'custom';
 
   return (
     <div
@@ -119,20 +180,20 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
         imageLoaded ? (isCustom ? 'custom' : 'auto-image') : 'loading'
       }
       data-favicon-kind={activeSource.kind}
-      className={`${sizeClass} relative macos-squircle overflow-hidden flex items-center justify-center shadow-md border border-white/25 shrink-0 select-none transition-transform duration-150`}
-      style={{
-        background: imageLoaded
-          ? isCustom
-            ? 'rgba(15, 23, 42, 0.45)'
-            : 'linear-gradient(145deg, rgba(255, 255, 255, 0.97) 0%, rgba(241, 245, 249, 0.92) 100%)'
-          : monogramBg,
-      }}
+      data-favicon-content={imageLoaded ? contentKind : 'loading'}
+      data-backdrop-mode={backdropMode}
+      data-glass-backing={presentation.useGlassContainer ? 'true' : 'false'}
+      className={`${sizeClass} relative macos-squircle overflow-hidden flex items-center justify-center shrink-0 select-none transition-transform duration-150`}
+      style={containerStyle}
     >
-      {/* Smooth monogram underlayer shown while the high-res favicon is loading */}
+      {/* Subtle monogram underlayer while image loads */}
       {!imageLoaded && (
         <span
           aria-hidden="true"
-          className={`font-semibold text-white tracking-tight ${iconScaleClass}`}
+          className={`font-semibold tracking-tight ${iconScaleClass}`}
+          style={{
+            color: embeddedInTile ? 'currentColor' : 'var(--text-primary)',
+          }}
         >
           {monogram.initials}
         </span>
@@ -146,11 +207,11 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
         referrerPolicy="no-referrer"
         decoding="async"
         className={
-          isCustom
+          presentation.fillMode === 'cover'
             ? `w-full h-full object-cover transition-opacity duration-150 ${
                 imageLoaded ? 'opacity-100' : 'opacity-0 absolute inset-0'
               }`
-            : `w-[68%] h-[68%] object-contain rounded-[20%] drop-shadow-[0_1px_2px_rgba(15,23,42,0.12)] transition-opacity duration-150 ${
+            : `w-[66%] h-[66%] object-contain rounded-[16%] transition-opacity duration-150 ${
                 imageLoaded ? 'opacity-100' : 'opacity-0 absolute'
               }`
         }
@@ -161,10 +222,21 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
             advanceToNextSource();
             return;
           }
+          const pixelStats = analyzeImagePixelStats(img);
+          const detectedKind = classifyFaviconDisplay({
+            naturalWidth: img.naturalWidth,
+            naturalHeight: img.naturalHeight,
+            isCustom,
+            sourceKind: activeSource.kind,
+            pixelStats,
+          });
+
+          sessionContentKindCache.set(activeSource.url, detectedKind);
           markFaviconImageLoadedInSession(activeSource.url);
           if (!isCustom && hostname) {
             setCachedFaviconUrl(hostname, activeSource.url);
           }
+          setContentKind(detectedKind);
           setImageLoaded(true);
         }}
         onError={() => {

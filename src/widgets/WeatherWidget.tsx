@@ -31,6 +31,7 @@ import {
   WeatherData,
 } from '../services/weatherProviders';
 import { DesktopDraggable } from '../components/layout/DesktopDraggable';
+import { openExternalUrl } from '../utils/navigation';
 
 interface GeocodingApiResultItem {
   id: number;
@@ -414,7 +415,7 @@ export const WeatherWidget: React.FC = () => {
       id="weather"
       testId="widget-card-weather"
       dataAttributes={{ 'data-display-mode': displayMode }}
-      estimatedWidth={isMini ? 276 : 336}
+      estimatedWidth={isMini ? 248 : 262}
       estimatedHeight={isMini ? 60 : 186}
       elevated={isPopoverOpen}
       onClose={() => toggleWidget('weather', false)}
@@ -437,8 +438,8 @@ export const WeatherWidget: React.FC = () => {
       }}
       className={`macos-desktop-text ${
         isMini
-          ? 'px-3 py-2 w-auto min-w-[256px] max-w-[390px]'
-          : 'p-3.5 w-auto min-w-[318px] max-w-[400px]'
+          ? 'px-3 py-2 w-auto min-w-[244px] max-w-[340px]'
+          : 'p-3.5 w-auto min-w-[260px] max-w-[276px]'
       }`}
     >
       <div ref={contentRef} className="relative">
@@ -521,23 +522,23 @@ export const WeatherWidget: React.FC = () => {
            * FULL MODE: 100% Transparent Detailed Apple Weather Widget
            * ========================================================= */
           <div className="relative z-10 space-y-2.5">
-            {/* Header Row: City/Country Selector + Hover-Revealed Controls */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
+            {/* Header Row: City/Country Selector + Floating Hover-Revealed Controls */}
+            <div className="relative flex items-start justify-between gap-2">
+              <div className="min-w-0 pr-2">
                 <button
                   type="button"
                   onClick={() => setIsPopoverOpen((prev) => !prev)}
                   aria-label={t.widgets.weather.changeLocation}
                   aria-expanded={isPopoverOpen}
                   style={TEXT_SHADOW_STYLE}
-                  className="group/city flex flex-col items-start text-left cursor-pointer focus:outline-none"
+                  className="group/city flex flex-col items-start text-left cursor-pointer focus:outline-none max-w-full"
                 >
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 max-w-full">
                     <MapPin
                       style={ICON_DROP_SHADOW_STYLE}
                       className="w-3.5 h-3.5 macos-accent-text shrink-0"
                     />
-                    <span className="text-base font-semibold tracking-tight whitespace-nowrap">
+                    <span className="text-base font-semibold tracking-tight truncate">
                       {weather.city}
                     </span>
                     <ChevronDown
@@ -546,7 +547,7 @@ export const WeatherWidget: React.FC = () => {
                     />
                   </div>
                   {weather.country && (
-                    <div className="text-[11px] font-medium macos-desktop-text-muted whitespace-nowrap pl-5">
+                    <div className="text-[11px] font-medium macos-desktop-text-muted truncate max-w-full pl-5">
                       {countryCodeToFlag(weather.countryCode)} {weather.country}
                     </div>
                   )}
@@ -554,14 +555,14 @@ export const WeatherWidget: React.FC = () => {
 
                 <div
                   style={TEXT_SHADOW_STYLE}
-                  className="text-[11px] font-medium macos-desktop-text-muted capitalize mt-0.5 pl-5 whitespace-nowrap"
+                  className="text-[11px] font-medium macos-desktop-text-muted capitalize mt-0.5 pl-5 truncate"
                 >
                   {formattedDate} · {t.widgets.weather.conditions[visualCategory]}
                 </div>
               </div>
 
-              {/* Hover-Revealed Auxiliary Controls (°C/°F + Refresh + Mini Mode Toggle; pr-7 leaves inline slot for × close button) */}
-              <div className="flex items-center gap-1 pr-7 shrink-0 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-200">
+              {/* Hover-Revealed Auxiliary Controls (°C/°F + Refresh + Mini Mode Toggle) */}
+              <div className="absolute top-0 right-7 z-20 flex items-center gap-1 shrink-0 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-200">
                 <button
                   type="button"
                   onClick={() =>
@@ -672,9 +673,13 @@ export const WeatherWidget: React.FC = () => {
 
               <a
                 href={rp5Url}
-                target="_blank"
+                target={state.settings.openInNewTab ? '_blank' : '_self'}
                 rel="noopener noreferrer"
                 data-testid="weather-rp5-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openExternalUrl(rp5Url, state.settings.openInNewTab);
+                }}
                 className="macos-desktop-text-muted hover:macos-desktop-text underline-offset-2 hover:underline font-medium transition-colors cursor-pointer shrink-0 ml-2"
               >
                 rp5.ru ↗
@@ -815,7 +820,7 @@ export const WeatherWidget: React.FC = () => {
                           }
                           className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
                             isFav
-                              ? 'text-amber-400 bg-amber-400/15'
+                              ? 'text-amber-600 dark:text-amber-400 bg-amber-500/15'
                               : 'opacity-50 hover:opacity-100 macos-row-hover'
                           }`}
                         >
@@ -897,7 +902,7 @@ export const WeatherWidget: React.FC = () => {
                           type="button"
                           onClick={() => removeSavedLocation(saved.id)}
                           aria-label={`${t.widgets.weather.removeFromFavorites}: ${saved.city}`}
-                          className="p-1 rounded-lg opacity-55 hover:opacity-100 hover:text-rose-400 cursor-pointer"
+                          className="p-1 rounded-lg opacity-55 hover:opacity-100 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

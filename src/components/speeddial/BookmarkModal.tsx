@@ -250,7 +250,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
               placeholder={
                 mode === 'folder'
                   ? 'Работа / Проекты'
-                  : suggestTitleFromUrl(previewUrl) || 'Ozon / YouTube / Apple'
+                  : suggestTitleFromUrl(previewUrl) || 'Ozon / YouTube / GitHub'
               }
               required={mode === 'folder'}
               autoFocus={mode !== 'add'}
@@ -270,6 +270,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
                     url={previewUrl}
                     title={previewTitle}
                     customIcon={customIcon}
+                    backdropMode={state.settings.iconBackdropMode}
                     sizeClass="w-12 h-12"
                     iconScaleClass="text-base"
                   />
@@ -322,7 +323,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
           {errorMessage && (
             <div
               role="alert"
-              className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-medium"
+              className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-medium"
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMessage}</span>

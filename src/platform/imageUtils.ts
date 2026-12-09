@@ -2,7 +2,8 @@
  * Strict image upload validation & client-side Canvas compression utility.
  * - Blocks `image/svg+xml` (which can embed executable `<script>` payloads) and non-image files.
  * - Enforces an 8 MB maximum raw file upload size.
- * - Compresses custom bookmark icons to max 128×128 px and custom desktop wallpapers to max 1920×1080 px
+ * - Compresses custom bookmark icons to max 128×128 px and custom desktop wallpapers
+ *   with original aspect ratio preserved (longest side capped at 2560 px, no forced crop)
  *   to prevent `QuotaExceededError` in `localStorage` / `chrome.storage.local`.
  */
 
@@ -40,6 +41,25 @@ export function isSafeRasterDataUrl(value: unknown): value is string {
 }
 
 /**
+ * Compute uniform scaled dimensions that strictly preserve the original aspect ratio
+ * without forcing 16:9 or square cropping.
+ */
+export function computeScaledDimensions(
+  srcWidth: number,
+  srcHeight: number,
+  maxWidth: number,
+  maxHeight: number
+): { width: number; height: number } {
+  const safeW = Math.max(1, srcWidth);
+  const safeH = Math.max(1, srcHeight);
+  const scale = Math.min(1, maxWidth / safeW, maxHeight / safeH);
+  return {
+    width: Math.max(1, Math.round(safeW * scale)),
+    height: Math.max(1, Math.round(safeH * scale)),
+  };
+}
+
+/**
  * Resize and compress a validated image File using an HTMLCanvasElement.
  */
 export function compressImageFile(
@@ -71,13 +91,12 @@ export function compressImageFile(
       img.onload = () => {
         const srcW = Math.max(1, img.naturalWidth || img.width);
         const srcH = Math.max(1, img.naturalHeight || img.height);
-        const scale = Math.min(
-          1,
-          options.maxWidth / srcW,
-          options.maxHeight / srcH
+        const { width: targetW, height: targetH } = computeScaledDimensions(
+          srcW,
+          srcH,
+          options.maxWidth,
+          options.maxHeight
         );
-        const targetW = Math.max(1, Math.round(srcW * scale));
-        const targetH = Math.max(1, Math.round(srcH * scale));
 
         const canvas = document.createElement('canvas');
         canvas.width = targetW;

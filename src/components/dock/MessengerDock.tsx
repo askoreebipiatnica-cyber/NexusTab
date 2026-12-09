@@ -8,6 +8,7 @@ import {
 } from './MessengerIcons';
 import { useStaticObstacleZone } from '../layout/DesktopDraggable';
 import { sanitizeHttpUrl } from '../../state/domain';
+import { openExternalUrl } from '../../utils/navigation';
 
 export interface MessengerDockProps {
   onEditMessenger: (itemId: string) => void;
@@ -192,10 +193,10 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
                 onPointerUp={() => setPressedIndex(null)}
                 onPointerCancel={() => setPressedIndex(null)}
                 onClick={(e) => {
-                  const verifiedUrl = sanitizeHttpUrl(item.url);
-                  if (!verifiedUrl) {
-                    e.preventDefault();
-                  }
+                  e.preventDefault();
+                  openExternalUrl(safeUrl, settings.openInNewTab, {
+                    switchToExistingTab: settings.switchToExistingTabForMessengers,
+                  });
                 }}
                 style={{
                   transform: wave.cssTransform,
@@ -219,7 +220,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
         <div
           aria-hidden="true"
           style={{ backgroundColor: 'var(--border-subtle)' }}
-          className="w-px h-7 mx-0.5 shrink-0 opacity-30 group-hover/dock:opacity-100 transition-opacity duration-150"
+          className="w-px h-7 mx-0.5 shrink-0 opacity-65 group-hover/dock:opacity-100 transition-opacity duration-150"
         />
 
         <div
@@ -261,7 +262,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
               borderColor: 'var(--border-subtle)',
               color: 'var(--text-secondary)',
             }}
-            className="w-8 h-8 rounded-xl border flex items-center justify-center opacity-0 group-hover/dock:opacity-100 focus-visible:opacity-100 hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer"
+            className="w-8 h-8 rounded-xl border flex items-center justify-center opacity-55 group-hover/dock:opacity-100 focus-visible:opacity-100 hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -313,7 +314,11 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             role="menuitem"
-            onClick={() => setDockMenu(null)}
+            onClick={(e) => {
+              e.preventDefault();
+              openExternalUrl(dockMenu.item.url, true);
+              setDockMenu(null);
+            }}
             className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl macos-row-hover text-left font-medium cursor-pointer"
           >
             <ExternalLink className="w-3.5 h-3.5 macos-text-secondary shrink-0" />
@@ -355,7 +360,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
                 updateMessengerItem(dockMenu.item.id, { enabled: false });
                 setDockMenu(null);
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-rose-500/15 text-rose-400 text-left font-medium cursor-pointer"
+              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 text-left font-medium cursor-pointer"
             >
               <EyeOff className="w-3.5 h-3.5 shrink-0" />
               <span>{isRu ? 'Скрыть из панели' : 'Hide from Dock'}</span>

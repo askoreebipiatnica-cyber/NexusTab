@@ -113,7 +113,7 @@ export const WorkspaceBar: React.FC = () => {
                       type="button"
                       onClick={() => deleteWorkspace(ws.id)}
                       aria-label={t.workspaces.delete}
-                      className="p-1 rounded-lg text-rose-400 hover:bg-rose-500/20 cursor-pointer"
+                      className="p-1 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>

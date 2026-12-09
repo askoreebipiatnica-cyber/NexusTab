@@ -166,7 +166,7 @@ select option {
 
 /* macOS Squircle Superellipse Approximation */
 .macos-squircle {
-  border-radius: 24%;
+  border-radius: 22%;
   position: relative;
 }
 

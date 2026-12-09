@@ -186,7 +186,7 @@ export const CalculatorWidget: React.FC = () => {
             <button
               type="button"
               onClick={() => updateCalculatorHistory([])}
-              className="mt-2 inline-flex items-center justify-center gap-1 text-[11px] text-rose-400 hover:underline cursor-pointer"
+              className="mt-2 inline-flex items-center justify-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
             >
               <Trash2 className="w-3 h-3" />
               <span>{t.widgets.calculator.clearHistory}</span>

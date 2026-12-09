@@ -6,6 +6,7 @@ import {
 } from '../state/domain';
 import { isSafeRasterDataUrl } from '../platform/imageUtils';
 import { isChromeExtensionEnv } from '../platform/storage';
+import { IconBackdropMode } from '../state/types';
 
 const FAVICON_CACHE_STORAGE_KEY = 'nexus_favicon_cache_v1';
 const MAX_CACHED_FAVICONS = 300;
@@ -389,16 +390,16 @@ export function buildFaviconCascade(params: {
     pushSource(cachedUrl, 'cached');
   }
 
-  // 2. High-resolution Yandex Favicon API (size=128&stub=1 returns 404 when missing so onError advances immediately)
-  pushSource(
-    `https://favicon.yandex.net/favicon/v2/https://${encodeURIComponent(hostname)}?size=128&stub=1`,
-    'yandex'
-  );
-
-  // 3. Reserve #1: Google S2 Favicon API (128px)
+  // 2. Primary high-res network icon: Google S2 Favicon API (128px)
   pushSource(
     `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=128`,
     'google'
+  );
+
+  // 3. Reserve #1: Yandex Favicon API (size=128&stub=1)
+  pushSource(
+    `https://favicon.yandex.net/favicon/v2/https://${encodeURIComponent(hostname)}?size=128&stub=1`,
+    'yandex'
   );
 
   // 4. Reserve #2: Chrome Extension MV3 local `_favicon` API
@@ -444,3 +445,167 @@ export function getMonogramFallback(title: string, url: string): {
     primaryColor: gradient.primaryColor,
   };
 }
+
+export type FaviconContentKind = 'full-bleed' | 'small-transparent';
+export type FaviconPresentationState =
+  | 'full-bleed'
+  | 'small-transparent'
+  | 'monogram'
+  | 'loading';
+
+export interface FaviconPixelStats {
+  opaqueCornerCount: number;
+  opaqueRatio: number;
+}
+
+/**
+ * Safely inspect pixel alpha channel on CORS-clean / data-URL images via a 24x24 offscreen canvas.
+ * Returns `null` if the browser canvas is tainted by cross-origin headers or unsupported.
+ */
+export function analyzeImagePixelStats(
+  img: HTMLImageElement
+): FaviconPixelStats | null {
+  if (typeof document === 'undefined') return null;
+  if (!img || img.naturalWidth <= 0 || img.naturalHeight <= 0) return null;
+
+  try {
+    const sampleSize = 24;
+    const canvas = document.createElement('canvas');
+    canvas.width = sampleSize;
+    canvas.height = sampleSize;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.clearRect(0, 0, sampleSize, sampleSize);
+    ctx.drawImage(img, 0, 0, sampleSize, sampleSize);
+    const data = ctx.getImageData(0, 0, sampleSize, sampleSize).data;
+
+    let opaquePixels = 0;
+    const totalPixels = sampleSize * sampleSize;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] >= 128) {
+        opaquePixels += 1;
+      }
+    }
+
+    const cornerCoords: Array<[number, number]> = [
+      [2, 2],
+      [sampleSize - 3, 2],
+      [2, sampleSize - 3],
+      [sampleSize - 3, sampleSize - 3],
+    ];
+    let opaqueCornerCount = 0;
+    for (const [cx, cy] of cornerCoords) {
+      const alpha = data[(cy * sampleSize + cx) * 4 + 3];
+      if (alpha >= 200) {
+        opaqueCornerCount += 1;
+      }
+    }
+
+    return {
+      opaqueCornerCount,
+      opaqueRatio: opaquePixels / totalPixels,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Determine whether a loaded site icon is a full-bleed squircle logo (`full-bleed`)
+ * or a small/transparent contour favicon (`small-transparent`) that benefits from
+ * a delicate theme-tinted glass container in `borderless` mode.
+ */
+export function classifyFaviconDisplay(input: {
+  naturalWidth: number;
+  naturalHeight: number;
+  isCustom: boolean;
+  sourceKind?: FaviconCascadeSource['kind'];
+  pixelStats?: FaviconPixelStats | null;
+}): FaviconContentKind {
+  const { naturalWidth, naturalHeight, isCustom, sourceKind, pixelStats } = input;
+
+  if (naturalWidth <= 0 || naturalHeight <= 0) {
+    return 'small-transparent';
+  }
+
+  if (isCustom) {
+    if (
+      pixelStats &&
+      pixelStats.opaqueCornerCount === 0 &&
+      pixelStats.opaqueRatio < 0.45
+    ) {
+      return 'small-transparent';
+    }
+    return 'full-bleed';
+  }
+
+  // Classic small 16x16 / 32x32 favicons should never be stretched edge-to-edge
+  if (naturalWidth < 48 || naturalHeight < 48) {
+    return 'small-transparent';
+  }
+
+  if (sourceKind === 'origin-ico' && naturalWidth < 64) {
+    return 'small-transparent';
+  }
+
+  if (
+    pixelStats &&
+    pixelStats.opaqueCornerCount <= 1 &&
+    pixelStats.opaqueRatio < 0.55
+  ) {
+    return 'small-transparent';
+  }
+
+  return 'full-bleed';
+}
+
+/**
+ * Resolve final container backing (`useGlassContainer`) and inner image sizing (`fillMode`)
+ * from user preference (`borderless` | `glass`) and detected icon state.
+ */
+export function resolveSiteIconPresentation(params: {
+  backdropMode: IconBackdropMode;
+  state: FaviconPresentationState;
+  embeddedInTile?: boolean;
+}): {
+  useGlassContainer: boolean;
+  fillMode: 'cover' | 'contain' | 'monogram';
+} {
+  const { backdropMode, state, embeddedInTile = false } = params;
+
+  if (embeddedInTile) {
+    return {
+      useGlassContainer: false,
+      fillMode:
+        state === 'monogram' || state === 'loading'
+          ? 'monogram'
+          : state === 'full-bleed'
+            ? 'cover'
+            : 'contain',
+    };
+  }
+
+  if (backdropMode === 'glass') {
+    return {
+      useGlassContainer: true,
+      fillMode:
+        state === 'monogram' || state === 'loading' ? 'monogram' : 'contain',
+    };
+  }
+
+  // 'borderless' default: full-bleed icons sit directly over the wallpaper without any box;
+  // small/transparent favicons and letter monograms automatically receive delicate theme glass.
+  if (state === 'full-bleed') {
+    return {
+      useGlassContainer: false,
+      fillMode: 'cover',
+    };
+  }
+
+  return {
+    useGlassContainer: true,
+    fillMode: state === 'small-transparent' ? 'contain' : 'monogram',
+  };
+}
+

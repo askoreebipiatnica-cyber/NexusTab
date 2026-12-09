@@ -10,7 +10,7 @@ interface ChromeTabsApi {
     updateProperties: Record<string, unknown>,
     callback?: () => void
   ) => void;
-  remove: (tabId: number, callback?: () => void) => void;
+  remove: (tabIds: number | number[], callback?: () => void) => void;
   create: (createProperties: Record<string, unknown>, callback?: () => void) => void;
 }
 
@@ -33,8 +33,8 @@ export function hasRealChromeTabsApi(): boolean {
 const DEMO_OPEN_TABS_INITIAL: BrowserTabItem[] = [
   {
     id: 101,
-    title: 'Apple Developer — Human Interface Guidelines (macOS Sequoia)',
-    url: 'https://developer.apple.com/design/human-interface-guidelines/designing-for-macos',
+    title: 'MDN Web Docs — CSS Layout & Glassmorphism Guide',
+    url: 'https://developer.mozilla.org/en-US/docs/Web/CSS',
     active: false,
   },
   {
@@ -71,6 +71,12 @@ const DEMO_OPEN_TABS_INITIAL: BrowserTabItem[] = [
     id: 107,
     title: 'Telegram Web — Рабочий чат команды фронтенда',
     url: 'https://web.telegram.org/k/',
+    active: false,
+  },
+  {
+    id: 108,
+    title: 'GitHub — Pull Requests & Code Review Dashboard (Copy)',
+    url: 'https://github.com/pulls/#comments',
     active: false,
   },
 ];
@@ -188,3 +194,38 @@ export async function restoreClosedTab(sessionId: string): Promise<void> {
     ...demoOpenTabs,
   ];
 }
+
+export async function closeDuplicateBrowserTabs(
+  duplicateIds: number[]
+): Promise<number> {
+  if (!Array.isArray(duplicateIds) || duplicateIds.length === 0) {
+    return 0;
+  }
+
+  const api = getChromeTabsApi();
+  if (api) {
+    return new Promise((resolve) => {
+      try {
+        api.remove(duplicateIds, () => resolve(duplicateIds.length));
+      } catch {
+        resolve(0);
+      }
+    });
+  }
+
+  const idSet = new Set(duplicateIds);
+  const removed = demoOpenTabs.filter((t) => idSet.has(t.id));
+  if (removed.length === 0) return 0;
+
+  demoOpenTabs = demoOpenTabs.filter((t) => !idSet.has(t.id));
+  const now = Date.now();
+  const newlyClosed: ClosedTabItem[] = removed.map((tab, idx) => ({
+    sessionId: `closed-dup-${now}-${idx}`,
+    title: tab.title,
+    url: tab.url,
+    closedAt: now,
+  }));
+  demoClosedTabs = [...newlyClosed, ...demoClosedTabs].slice(0, 10);
+  return removed.length;
+}
+

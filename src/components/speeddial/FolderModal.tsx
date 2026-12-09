@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, FolderInput, Pencil, Trash2 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { BookmarkTile, FolderTile, SpeedDialItem } from '../../state/types';
-import { openSafeHttpUrl } from '../../state/domain';
+import { openExternalUrl } from '../../utils/navigation';
 import { SiteIcon } from './SiteIcon';
 
 interface FolderModalProps {
@@ -26,6 +26,17 @@ export const FolderModal: React.FC<FolderModalProps> = ({
     }
   }, [folder]);
 
+  useEffect(() => {
+    if (!folder) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [folder, onClose]);
+
   if (!folder) return null;
 
   // Always get latest folder state from activeWorkspace using safe type predicate
@@ -46,7 +57,9 @@ export const FolderModal: React.FC<FolderModalProps> = ({
   };
 
   const openBookmark = (url: string) => {
-    openSafeHttpUrl(url, state.settings.openInNewTab);
+    openExternalUrl(url, state.settings.openInNewTab, {
+      switchToExistingTab: state.settings.switchToExistingTabForBookmarks,
+    });
   };
 
   return (
@@ -85,7 +98,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                 onClose();
               }}
               aria-label={t.speedDial.delete}
-              className="p-2 rounded-xl text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
+              className="p-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -105,62 +118,83 @@ export const FolderModal: React.FC<FolderModalProps> = ({
           {currentFolder.children.map((bm) => (
             <div
               key={bm.id}
-              className="group relative flex flex-col items-center text-center p-2 rounded-2xl macos-row-hover transition-colors"
+              className="group relative flex flex-col items-center text-center p-2.5 rounded-2xl macos-row-hover transition-colors"
             >
+              <div className="relative inline-flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => openBookmark(bm.url)}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) {
+                      e.preventDefault();
+                      openExternalUrl(bm.url, true);
+                    }
+                  }}
+                  aria-label={bm.title}
+                  className="cursor-pointer focus:outline-none macos-squircle"
+                >
+                  <SiteIcon
+                    title={bm.title}
+                    url={bm.url}
+                    customIcon={bm.customIcon}
+                    brandColor={bm.brandColor}
+                    sizeClass="w-14 h-14"
+                  />
+                </button>
+
+                {/* Quick actions on hover anchored tightly to icon corner */}
+                <div className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto absolute -top-2 -right-2 flex items-center gap-1 transition-opacity duration-150 z-10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      removeBookmarkFromFolder(currentFolder.id, bm.id);
+                      if (currentFolder.children.length <= 1) {
+                        onClose();
+                      }
+                    }}
+                    aria-label={`${t.speedDial.moveOutOfFolder} ${bm.title}`}
+                    className="w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md transition-colors cursor-pointer"
+                  >
+                    <FolderInput className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onEditBookmark(bm, currentFolder.id)}
+                    aria-label={`${t.speedDial.edit} ${bm.title}`}
+                    className="w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md transition-colors cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      deleteSpeedDialItem(bm.id, currentFolder.id);
+                      if (currentFolder.children.length <= 1) {
+                        onClose();
+                      }
+                    }}
+                    aria-label={`${t.speedDial.delete} ${bm.title}`}
+                    className="w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-rose-600 hover:text-white shadow-md transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+
               <button
                 type="button"
+                tabIndex={-1}
                 onClick={() => openBookmark(bm.url)}
-                className="flex flex-col items-center gap-2 cursor-pointer focus:outline-none"
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    openExternalUrl(bm.url, true);
+                  }
+                }}
+                className="mt-2 text-xs font-medium truncate max-w-[110px] macos-text-primary cursor-pointer focus:outline-none"
               >
-                <SiteIcon
-                  title={bm.title}
-                  url={bm.url}
-                  customIcon={bm.customIcon}
-                  brandColor={bm.brandColor}
-                  sizeClass="w-14 h-14"
-                />
-                <span className="text-xs font-medium truncate max-w-[110px] macos-text-primary">
-                  {bm.title}
-                </span>
+                {bm.title}
               </button>
-
-              {/* Quick actions on hover: Move out of folder / Edit / Delete */}
-              <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 mt-1.5 transition-opacity">
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeBookmarkFromFolder(currentFolder.id, bm.id);
-                    if (currentFolder.children.length <= 1) {
-                      onClose();
-                    }
-                  }}
-                  aria-label={t.speedDial.moveOutOfFolder}
-                  className="macos-input-surface p-1 rounded-lg hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors cursor-pointer"
-                >
-                  <FolderInput className="w-3 h-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onEditBookmark(bm, currentFolder.id)}
-                  aria-label={t.speedDial.edit}
-                  className="macos-input-surface p-1 rounded-lg hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors cursor-pointer"
-                >
-                  <Pencil className="w-3 h-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    deleteSpeedDialItem(bm.id, currentFolder.id);
-                    if (currentFolder.children.length <= 1) {
-                      onClose();
-                    }
-                  }}
-                  aria-label={t.speedDial.delete}
-                  className="macos-input-surface p-1 rounded-lg hover:bg-rose-600 hover:text-white transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </div>
             </div>
           ))}
         </div>

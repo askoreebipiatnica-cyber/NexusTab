@@ -2,10 +2,13 @@ import {
   BookmarkTile,
   BrowserTabItem,
   FolderTile,
+  NexusAppState,
   SearchEngineConfig,
   SearchEngineId,
   SpeedDialItem,
+  Workspace,
 } from './types';
+import { generateUniqueId } from '../utils/id';
 
 export const SEARCH_ENGINES: Record<SearchEngineId, SearchEngineConfig> = {
   google: {
@@ -47,17 +50,17 @@ export interface WallpaperPreset {
   previewGradient: string;
 }
 
-export const MACOS_WALLPAPERS: WallpaperPreset[] = [
+export const WALLPAPER_PRESETS: WallpaperPreset[] = [
   {
     id: 'sequoia-twilight',
-    name: 'macOS Sequoia Night',
+    name: 'Океан',
     cssGradient:
       'radial-gradient(circle at 18% 20%, #3b82f6 0%, transparent 45%), radial-gradient(circle at 82% 24%, #6366f1 0%, transparent 50%), radial-gradient(circle at 50% 80%, #0f172a 0%, #020617 100%), linear-gradient(135deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%)',
     previewGradient: 'linear-gradient(135deg, #3b82f6 0%, #4338ca 50%, #0f172a 100%)',
   },
   {
     id: 'sequoia-day',
-    name: 'macOS Sequoia Day',
+    name: 'Светлое небо',
     cssGradient:
       'radial-gradient(circle at 18% 18%, #bae6fd 0%, transparent 48%), radial-gradient(circle at 82% 22%, #c7d2fe 0%, transparent 52%), radial-gradient(circle at 50% 85%, #fde68a 0%, transparent 58%), linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 48%, #ede9fe 100%)',
     previewGradient: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #e0e7ff 100%)',
@@ -78,7 +81,7 @@ export const MACOS_WALLPAPERS: WallpaperPreset[] = [
   },
   {
     id: 'sonoma-dusk',
-    name: 'Sonoma Dusk',
+    name: 'Закат',
     cssGradient:
       'radial-gradient(circle at 20% 24%, rgba(251, 146, 60, 0.35) 0%, transparent 48%), radial-gradient(circle at 80% 30%, rgba(244, 63, 94, 0.28) 0%, transparent 50%), linear-gradient(145deg, #2a1829 0%, #3b1d38 48%, #1c1326 100%)',
     previewGradient: 'linear-gradient(135deg, #3b1d38 0%, #9d174d 50%, #fb923c 100%)',
@@ -182,11 +185,29 @@ export function normalizeUrl(raw: string): string {
  * Safely open an HTTP/HTTPS URL in either a new tab (`noopener,noreferrer`) or current tab.
  * Blocks any non-HTTP(S) scheme (`javascript:`, `data:`, `vbscript:`, `file:`).
  */
-export function openSafeHttpUrl(rawUrl: string, openInNewTab: boolean): boolean {
+export function openSafeHttpUrl(
+  rawUrl: string,
+  openInNewTab: boolean = true
+): boolean {
   const safeUrl = sanitizeHttpUrl(rawUrl);
   if (!safeUrl) return false;
 
   if (openInNewTab) {
+    const g = globalThis as unknown as {
+      chrome?: {
+        tabs?: {
+          create?: (props: { url: string; active?: boolean }) => void;
+        };
+      };
+    };
+    if (g.chrome?.tabs && typeof g.chrome.tabs.create === 'function') {
+      try {
+        g.chrome.tabs.create({ url: safeUrl, active: true });
+        return true;
+      } catch {
+        // Fall back to window.open
+      }
+    }
     window.open(safeUrl, '_blank', 'noopener,noreferrer');
   } else {
     window.location.assign(safeUrl);
@@ -317,7 +338,7 @@ export function mergeItemsIntoFolder(
   sourceId: string,
   targetId: string,
   defaultFolderName: string,
-  folderIdGenerator: () => string = () => `folder-${Date.now()}`
+  folderIdGenerator: () => string = () => generateUniqueId('folder')
 ): SpeedDialItem[] {
   if (sourceId === targetId) return items;
   const sourceItem = items.find((i) => i.id === sourceId);
@@ -587,3 +608,137 @@ export function convertCurrencyAmount(
   }
   return result.toFixed(2);
 }
+
+/**
+ * Normalize a browser tab URL for exact-page deduplication:
+ * strips `#hash` and trailing slash while preserving path and query parameters.
+ */
+export function normalizeTabUrlForDedup(rawUrl: string): string {
+  if (typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    parsed.hash = '';
+    const normalizedPath =
+      parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${normalizedPath}${parsed.search}`;
+  } catch {
+    return trimmed.replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase();
+  }
+}
+
+/**
+ * Identify duplicate open browser tabs by normalized URL (keeping the active tab
+ * in each duplicate group if present, otherwise the first occurrence).
+ */
+export function findDuplicateTabIds(tabs: ReadonlyArray<BrowserTabItem>): number[] {
+  const groups = new Map<string, BrowserTabItem[]>();
+  for (const tab of tabs) {
+    const key = normalizeTabUrlForDedup(tab.url);
+    if (!key) continue;
+    const list = groups.get(key);
+    if (list) {
+      list.push(tab);
+    } else {
+      groups.set(key, [tab]);
+    }
+  }
+
+  const duplicateIds: number[] = [];
+  for (const group of groups.values()) {
+    if (group.length <= 1) continue;
+    const activeIndex = group.findIndex((t) => t.active === true);
+    const keepIndex = activeIndex >= 0 ? activeIndex : 0;
+    group.forEach((tab, idx) => {
+      if (idx !== keepIndex && typeof tab.id === 'number') {
+        duplicateIds.push(tab.id);
+      }
+    });
+  }
+  return duplicateIds;
+}
+
+/**
+ * Check whether a bookmark with the same normalized URL already exists
+ * anywhere inside the given workspace (top-level or inside folders).
+ */
+export function isUrlInWorkspace(url: string, workspace?: Workspace | null): boolean {
+  if (!workspace) return false;
+  const target = normalizeTabUrlForDedup(url);
+  if (!target) return false;
+
+  for (const item of workspace.items) {
+    if (item.type === 'bookmark') {
+      if (normalizeTabUrlForDedup(item.url) === target) return true;
+    } else if (item.type === 'folder') {
+      for (const child of item.children) {
+        if (normalizeTabUrlForDedup(child.url) === target) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Immutably add a sanitized bookmark either into a specific folder or the root
+ * of a target workspace inside `NexusAppState` (used by Popup quick-save).
+ */
+export function addBookmarkToAppState(
+  state: NexusAppState,
+  params: {
+    title: string;
+    url: string;
+    workspaceId: string;
+    folderId?: string;
+    customIcon?: string;
+  }
+): NexusAppState | null {
+  const safeUrl = sanitizeHttpUrl(params.url);
+  if (!safeUrl) return null;
+
+  const targetWs =
+    state.workspaces.find((ws) => ws.id === params.workspaceId) ||
+    state.workspaces[0];
+  if (!targetWs) return null;
+
+  const newBookmark: BookmarkTile = {
+    id: generateUniqueId('bm'),
+    type: 'bookmark',
+    title: params.title.trim() || safeUrl,
+    url: safeUrl,
+    customIcon: params.customIcon || undefined,
+    iconMode: params.customIcon ? 'custom' : 'auto',
+  };
+
+  const folderId = params.folderId?.trim();
+  const hasMatchingFolder = Boolean(
+    folderId &&
+      targetWs.items.some(
+        (item) => item.type === 'folder' && item.id === folderId
+      )
+  );
+
+  return {
+    ...state,
+    updatedAt: Date.now(),
+    workspaces: state.workspaces.map((ws) => {
+      if (ws.id !== targetWs.id) return ws;
+      if (hasMatchingFolder && folderId) {
+        return {
+          ...ws,
+          items: ws.items.map((item) =>
+            item.type === 'folder' && item.id === folderId
+              ? { ...item, children: [...item.children, newBookmark] }
+              : item
+          ),
+        };
+      }
+      return {
+        ...ws,
+        items: [...ws.items, newBookmark],
+      };
+    }),
+  };
+}
+

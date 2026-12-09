@@ -7,18 +7,24 @@ import {
   Trash2,
   RotateCcw,
   Layers,
+  CopyX,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { BrowserTabItem, ClosedTabItem } from '../../state/types';
 import {
   activateBrowserTab,
   closeBrowserTab,
+  closeDuplicateBrowserTabs,
   hasRealChromeTabsApi,
   queryOpenTabs,
   queryRecentlyClosedTabs,
   restoreClosedTab,
 } from '../../platform/tabs';
-import { extractDomain, filterTabsByQuery } from '../../state/domain';
+import {
+  extractDomain,
+  filterTabsByQuery,
+  findDuplicateTabIds,
+} from '../../state/domain';
 import { formatText } from '../../i18n';
 import { SiteIcon } from '../speeddial/SiteIcon';
 
@@ -33,6 +39,7 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
   const [closedTabs, setClosedTabs] = useState<ClosedTabItem[]>([]);
   const [filterQuery, setFilterQuery] = useState('');
   const [addedTabIds, setAddedTabIds] = useState<Record<number, boolean>>({});
+  const [dedupNotice, setDedupNotice] = useState<string | null>(null);
   const timersRef = useRef<number[]>([]);
 
   const refreshTabs = useCallback(async () => {
@@ -47,6 +54,8 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
   useEffect(() => {
     if (isOpen) {
       refreshTabs();
+    } else {
+      setDedupNotice(null);
     }
     return () => {
       timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -57,6 +66,7 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
   if (!isOpen) return null;
 
   const filteredOpenTabs = filterTabsByQuery(openTabs, filterQuery);
+  const duplicateIds = findDuplicateTabIds(openTabs);
   const isRealExtension = hasRealChromeTabsApi();
 
   const handleAddTabToSpeedDial = (tab: BrowserTabItem) => {
@@ -85,6 +95,22 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
     }
   };
 
+  const handleRemoveDuplicates = async () => {
+    if (duplicateIds.length === 0) {
+      setDedupNotice(t.tabs.noDuplicatesNotice);
+    } else {
+      const removed = await closeDuplicateBrowserTabs(duplicateIds);
+      await refreshTabs();
+      setDedupNotice(
+        formatText(t.tabs.removedDuplicatesNotice, { count: removed })
+      );
+    }
+    const tid = window.setTimeout(() => {
+      setDedupNotice(null);
+    }, 3200);
+    timersRef.current.push(tid);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs"
@@ -99,27 +125,100 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b macos-border-subtle">
-          <div className="flex items-center gap-2.5">
-            <Layers className="w-5 h-5 macos-accent-text" />
-            <div>
-              <h2 className="text-base font-semibold tracking-tight macos-text-primary">
+        <div className="flex items-start justify-between gap-2 pb-4 border-b macos-border-subtle">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Layers className="w-5 h-5 macos-accent-text shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold tracking-tight macos-text-primary truncate">
                 {t.tabs.panelTitle}
               </h2>
-              <p className="text-[11px] macos-text-muted">
-                {activeWorkspace.name} {!isRealExtension ? `· ${t.tabs.demoBadge}` : ''}
+              <p
+                data-testid="tabs-header-summary"
+                className="text-[11px] macos-text-muted tabular-nums flex flex-wrap items-center gap-x-1.5"
+              >
+                <span>
+                  {formatText(t.tabs.openCountSummary, {
+                    count: openTabs.length,
+                  })}
+                </span>
+                {duplicateIds.length > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      data-testid="tabs-duplicates-count"
+                      style={{ color: 'var(--accent-text)' }}
+                      className="font-semibold"
+                    >
+                      {formatText(t.tabs.duplicatesCountSummary, {
+                        count: duplicateIds.length,
+                      })}
+                    </span>
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{activeWorkspace.name}</span>
+                {!isRealExtension && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{t.tabs.demoBadge}</span>
+                  </>
+                )}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть панель вкладок"
-            className="p-2 rounded-xl macos-row-hover transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-testid="remove-duplicate-tabs-btn"
+              onClick={handleRemoveDuplicates}
+              style={
+                duplicateIds.length > 0
+                  ? {
+                      backgroundColor: 'var(--accent-soft)',
+                      borderColor: 'var(--accent)',
+                      color: 'var(--accent-text)',
+                    }
+                  : undefined
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                duplicateIds.length > 0
+                  ? 'hover:opacity-90'
+                  : 'macos-input-surface macos-border-subtle opacity-55 hover:opacity-80'
+              }`}
+            >
+              <CopyX className="w-3.5 h-3.5 shrink-0" />
+              <span>{t.tabs.removeDuplicates}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Закрыть панель вкладок"
+              className="p-2 rounded-xl macos-row-hover transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
+
+        {dedupNotice && (
+          <div
+            role="status"
+            data-testid="tabs-dedup-notice"
+            className="mt-3 px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2 border macos-card-surface"
+            style={{
+              borderColor: 'var(--accent)',
+              backgroundColor: 'var(--accent-soft)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <Check
+              className="w-3.5 h-3.5 shrink-0"
+              style={{ color: 'var(--accent-text)' }}
+            />
+            <span>{dedupNotice}</span>
+          </div>
+        )}
 
         {/* Search Input */}
         <div className="my-3.5 relative">
@@ -218,7 +317,7 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
                           type="button"
                           onClick={() => handleCloseTab(tab.id)}
                           aria-label={`${t.tabs.closeTab}: ${tab.title}`}
-                          className="p-1.5 rounded-xl opacity-70 hover:opacity-100 hover:bg-rose-500/20 hover:text-rose-400 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-xl opacity-70 hover:opacity-100 hover:bg-rose-500/20 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

@@ -166,7 +166,7 @@ export const NotesWidget: React.FC = () => {
             >
               {copied ? (
                 <>
-                  <Check className="w-3 h-3 text-emerald-400" />
+                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                   <span>{t.widgets.notes.copied}</span>
                 </>
               ) : (
@@ -181,7 +181,7 @@ export const NotesWidget: React.FC = () => {
               type="button"
               onClick={() => handleDeleteNote(activeNote.id)}
               aria-label={t.widgets.notes.delete}
-              className="p-1 rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+              className="p-1 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
