@@ -5,11 +5,16 @@ import {
   sanitizeHttpUrl,
 } from '../state/domain';
 import { isSafeRasterDataUrl } from '../platform/imageUtils';
-import { isChromeExtensionEnv } from '../platform/storage';
+import { isChromeExtensionEnv, safeJsonParse } from '../platform/storage';
 import { IconBackdropMode } from '../state/types';
 
 const FAVICON_CACHE_STORAGE_KEY = 'nexus_favicon_cache_v1';
 const MAX_CACHED_FAVICONS = 300;
+const FORBIDDEN_HOST_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
 
 const memoryFaviconCache = new Map<string, string>();
 const sessionLoadedImageUrls = new Set<string>();
@@ -137,7 +142,7 @@ function hydrateFaviconCacheIfNeeded(): void {
   try {
     const raw = window.localStorage.getItem(FAVICON_CACHE_STORAGE_KEY);
     if (!raw) return;
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = safeJsonParse(raw);
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       return;
     }
@@ -145,6 +150,7 @@ function hydrateFaviconCacheIfNeeded(): void {
       if (
         typeof host === 'string' &&
         host.length > 0 &&
+        !FORBIDDEN_HOST_KEYS.has(host) &&
         typeof url === 'string' &&
         (url.startsWith('https://') ||
           url.startsWith('http://') ||
@@ -166,7 +172,9 @@ function persistFaviconCache(): void {
     );
     const obj: Record<string, string> = {};
     for (const [host, url] of entries) {
-      obj[host] = url;
+      if (!FORBIDDEN_HOST_KEYS.has(host)) {
+        obj[host] = url;
+      }
     }
     window.localStorage.setItem(FAVICON_CACHE_STORAGE_KEY, JSON.stringify(obj));
   } catch {
@@ -179,8 +187,10 @@ function persistFaviconCache(): void {
  */
 export function getCachedFaviconUrl(hostname: string): string | null {
   if (!hostname) return null;
+  const cleanHost = hostname.toLowerCase();
+  if (FORBIDDEN_HOST_KEYS.has(cleanHost)) return null;
   hydrateFaviconCacheIfNeeded();
-  return memoryFaviconCache.get(hostname.toLowerCase()) ?? null;
+  return memoryFaviconCache.get(cleanHost) ?? null;
 }
 
 /**
@@ -189,7 +199,7 @@ export function getCachedFaviconUrl(hostname: string): string | null {
  */
 export function setCachedFaviconUrl(hostname: string, workingUrl: string): void {
   const cleanHost = hostname.trim().toLowerCase();
-  if (!cleanHost || !workingUrl) return;
+  if (!cleanHost || FORBIDDEN_HOST_KEYS.has(cleanHost) || !workingUrl) return;
   if (
     !workingUrl.startsWith('https://') &&
     !workingUrl.startsWith('http://') &&
@@ -350,11 +360,13 @@ export function buildFaviconCascade(params: {
   url: string;
   customIcon?: string;
   isExtensionRuntime?: boolean;
+  offlineMode?: boolean;
 }): FaviconCascadeSource[] {
   const {
     url,
     customIcon,
     isExtensionRuntime = isChromeExtensionEnv(),
+    offlineMode = false,
   } = params;
 
   const sources: FaviconCascadeSource[] = [];
@@ -369,9 +381,14 @@ export function buildFaviconCascade(params: {
     sources.push({ url: candidateUrl, kind });
   };
 
-  // 1. User-uploaded custom icon
+  // 1. User-uploaded custom icon (safe local raster data URL only)
   if (customIcon && isSafeRasterDataUrl(customIcon)) {
     pushSource(customIcon, 'custom');
+  }
+
+  // Strict Offline Mode: block ALL external/cached remote image requests
+  if (offlineMode) {
+    return sources;
   }
 
   const normalizedUrl = normalizeBookmarkUrlInput(url);

@@ -70,7 +70,7 @@ const ICON_DROP_SHADOW_STYLE: React.CSSProperties = {
 export const WeatherWidget: React.FC = () => {
   const { state, t, updateWeatherConfig, toggleWidget } = useApp();
   const { weather } = state.widgets;
-  const { animationsEnabled, language } = state.settings;
+  const { animationsEnabled, language, strictOfflineMode } = state.settings;
 
   const displayMode = weather.displayMode || 'full';
   const isMini = displayMode === 'mini';
@@ -119,6 +119,19 @@ export const WeatherWidget: React.FC = () => {
     ) => {
       // Cancel any previous in-flight request to prevent race condition on rapid city switch
       weatherAbortRef.current?.abort();
+
+      if (strictOfflineMode) {
+        setLoading(false);
+        setIsOffline(true);
+        setData((prev) => ({
+          ...prev,
+          city: cityName,
+          country: countryName,
+          countryCode,
+        }));
+        return;
+      }
+
       const controller = new AbortController();
       weatherAbortRef.current = controller;
 
@@ -133,6 +146,7 @@ export const WeatherWidget: React.FC = () => {
           countryCode,
           language,
           signal: controller.signal,
+          offlineMode: strictOfflineMode,
         });
         if (controller.signal.aborted) return;
         setData(nextData);
@@ -152,7 +166,7 @@ export const WeatherWidget: React.FC = () => {
         }
       }
     },
-    [language]
+    [language, strictOfflineMode]
   );
 
   // Close popover when clicking outside
@@ -181,7 +195,7 @@ export const WeatherWidget: React.FC = () => {
   // 300ms Debounced Open-Meteo Geocoding Search with AbortController
   useEffect(() => {
     const q = searchQuery.trim();
-    if (q.length < 2) {
+    if (strictOfflineMode || q.length < 2) {
       setSearchResults([]);
       setIsSearchingGeo(false);
       return;
@@ -217,7 +231,7 @@ export const WeatherWidget: React.FC = () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [searchQuery, language]);
+  }, [searchQuery, language, strictOfflineMode]);
 
   // Auto-refresh weather data every 20 minutes via multi-provider cascade
   useEffect(() => {
@@ -350,31 +364,33 @@ export const WeatherWidget: React.FC = () => {
         let resolvedCountry = formatCoordinatesShort(lat, lon);
         let resolvedCode: string | undefined = undefined;
 
-        try {
-          const revRes = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=${language}`
-          );
-          if (revRes.ok) {
-            const revJson = (await revRes.json()) as {
-              address?: {
-                city?: string;
-                town?: string;
-                village?: string;
-                state?: string;
-                country?: string;
-                country_code?: string;
+        if (!strictOfflineMode) {
+          try {
+            const revRes = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=${language}`
+            );
+            if (revRes.ok) {
+              const revJson = (await revRes.json()) as {
+                address?: {
+                  city?: string;
+                  town?: string;
+                  village?: string;
+                  state?: string;
+                  country?: string;
+                  country_code?: string;
+                };
               };
-            };
-            const addr = revJson.address;
-            if (addr) {
-              resolvedCity =
-                addr.city || addr.town || addr.village || addr.state || resolvedCity;
-              resolvedCountry = addr.country || resolvedCountry;
-              resolvedCode = addr.country_code?.toUpperCase();
+              const addr = revJson.address;
+              if (addr) {
+                resolvedCity =
+                  addr.city || addr.town || addr.village || addr.state || resolvedCity;
+                resolvedCountry = addr.country || resolvedCountry;
+                resolvedCode = addr.country_code?.toUpperCase();
+              }
             }
+          } catch {
+            // Keep coordinate label fallback
           }
-        } catch {
-          // Keep coordinate label fallback
         }
 
         selectLocation({

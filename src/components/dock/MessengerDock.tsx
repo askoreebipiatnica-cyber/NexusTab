@@ -209,6 +209,7 @@ export const MessengerDock: React.FC<MessengerDockProps> = ({
                 <MessengerTileIcon
                   item={item}
                   size={messengerDock.dockSize}
+                  offlineMode={settings.strictOfflineMode}
                   testId={`dock-messenger-icon-${item.id}`}
                 />
               </a>

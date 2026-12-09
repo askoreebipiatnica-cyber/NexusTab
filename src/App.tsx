@@ -31,6 +31,7 @@ import { isSafeRasterDataUrl } from './platform/imageUtils';
 import { resolveCustomWallpaperLayers } from './utils/wallpaper';
 import { MessengerDock } from './components/dock/MessengerDock';
 import { MessengerEditorModal } from './components/dock/MessengerEditorModal';
+import { DpiToggleButton } from './components/layout/DpiToggleButton';
 
 const NexusTabDesktop: React.FC = () => {
   const {
@@ -303,6 +304,9 @@ const NexusTabDesktop: React.FC = () => {
           })
         }
       />
+
+      {/* Pinned Bottom-Right Local DPI Proxy Switch (127.0.0.1) */}
+      <DpiToggleButton />
 
       {/* Storage Quota Exceeded Notification Toast */}
       {storageQuotaWarning && (

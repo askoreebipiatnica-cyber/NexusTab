@@ -9,6 +9,7 @@ export const SiteIcon: React.FC<SiteIconProps> = (props) => {
   return (
     <SiteFavicon
       backdropMode={props.backdropMode ?? state.settings.iconBackdropMode}
+      offlineMode={props.offlineMode ?? state.settings.strictOfflineMode}
       {...props}
     />
   );

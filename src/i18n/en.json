@@ -164,7 +164,13 @@
       "autoFocusSearch": "Autofocus Search on New Tab",
       "showTabManagerButton": "Show Open Tabs Manager Button",
       "refreshInterval": "Data Auto-Refresh Interval (Weather / Rates)",
-      "minutes": "{min} min"
+      "minutes": "{min} min",
+      "dpiTitle": "Local DPI / Proxy",
+      "showDpiButton": "Show DPI button in the bottom-right corner",
+      "dpiProtocol": "Local proxy protocol",
+      "dpiPort": "Local port",
+      "dpiHostLabel": "Local host",
+      "dpiHint": "Routes traffic strictly through local address 127.0.0.1 (e.g. Zapret, GoodbyeDPI, ByeDPI, or local SOCKS5) to bypass DPI. Requires the browser extension proxy permission."
     },
     "widgets": {
       "subtitle": "All widgets are disabled by default to keep your first screen pure. Toggle desired cards below.",
@@ -173,6 +179,8 @@
     },
     "data": {
       "language": "Interface Language (Язык)",
+      "strictOfflineMode": "Strict Offline Mode (block all network requests)",
+      "strictOfflineHint": "Disables remote favicon fetching and weather/currency auto-updates — uses only local cache and built-in icons.",
       "exportJson": "Export Full Backup (.json)",
       "importJson": "Restore from File (.json / .html)",
       "migrationCenterTitle": "Bookmark Migration & Backup",
@@ -333,5 +341,12 @@
     "restrictedPage": "Browser system pages cannot be added as bookmarks",
     "restrictedHint": "Open any regular website (http or https) to save it to your start page.",
     "openHomeButton": "Open Start Page"
+  },
+  "dpi": {
+    "labelOff": "DPI",
+    "labelOn": "DPI · ON",
+    "tooltipActive": "Local proxy 127.0.0.1:{port} ({protocol}) active",
+    "tooltipInactive": "Enable local DPI proxy (127.0.0.1:{port})",
+    "ariaToggle": "Toggle local DPI proxy"
   }
 }

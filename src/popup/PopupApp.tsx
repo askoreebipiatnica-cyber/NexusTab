@@ -237,6 +237,7 @@ export const PopupApp: React.FC = () => {
               url={tabInfo.url}
               title={titleInput || tabInfo.title}
               backdropMode={appState.settings.iconBackdropMode}
+              offlineMode={appState.settings.strictOfflineMode}
               sizeClass="w-11 h-11"
               iconScaleClass="text-sm"
               testId="popup-site-favicon"

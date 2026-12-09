@@ -15,7 +15,8 @@
     "storage",
     "unlimitedStorage",
     "tabs",
-    "favicon"
+    "favicon",
+    "proxy"
   ],
   "optional_permissions": [
     "bookmarks"
@@ -34,7 +35,7 @@
     "https://icons.duckduckgo.com/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' data: https: http: chrome-extension:;"
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
   },
   "icons": {
     "16": "icons/icon-16.png",

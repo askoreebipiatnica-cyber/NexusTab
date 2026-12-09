@@ -271,6 +271,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
                     title={previewTitle}
                     customIcon={customIcon}
                     backdropMode={state.settings.iconBackdropMode}
+                    offlineMode={state.settings.strictOfflineMode}
                     sizeClass="w-12 h-12"
                     iconScaleClass="text-base"
                   />

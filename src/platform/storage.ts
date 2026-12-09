@@ -3,6 +3,7 @@ import {
   BookmarkTile,
   CurrencyWidgetConfig,
   CustomWallpaperFit,
+  DpiProxyProtocol,
   FolderTile,
   IconBackdropMode,
   MessengerBgMode,
@@ -37,6 +38,7 @@ import { FloatingElementId } from '../state/layoutCollision';
 import { createDefaultAppState } from '../state/defaultState';
 import { sanitizeHttpUrl } from '../state/domain';
 import { isSafeRasterDataUrl } from './imageUtils';
+import { normalizeDpiProtocol, sanitizeDpiPort } from './proxyAdapter';
 
 const STORAGE_KEY = 'nexus_tab_state_v1';
 
@@ -376,6 +378,19 @@ export function sanitizeAppStateObject(
     )
       ? Number(sRaw.refreshIntervalMinutes)
       : defS.refreshIntervalMinutes,
+    strictOfflineMode:
+      typeof sRaw.strictOfflineMode === 'boolean'
+        ? sRaw.strictOfflineMode
+        : defS.strictOfflineMode,
+    showDpiButton:
+      typeof sRaw.showDpiButton === 'boolean'
+        ? sRaw.showDpiButton
+        : defS.showDpiButton,
+    dpiProxyProtocol: normalizeDpiProtocol(
+      sRaw.dpiProxyProtocol as DpiProxyProtocol,
+      defS.dpiProxyProtocol
+    ),
+    dpiProxyPort: sanitizeDpiPort(sRaw.dpiProxyPort, defS.dpiProxyPort),
     language:
       sRaw.language === 'en' || sRaw.language === 'ru'
         ? sRaw.language

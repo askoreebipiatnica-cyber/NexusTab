@@ -23,7 +23,7 @@ const FALLBACK_USD_RATES: Record<string, number> = {
 export const CurrencyWidget: React.FC = () => {
   const { state, t, updateCurrencyConfig } = useApp();
   const { currency } = state.widgets;
-  const { refreshIntervalMinutes, language } = state.settings;
+  const { refreshIntervalMinutes, language, strictOfflineMode } = state.settings;
 
   const [amount, setAmount] = useState<string>(String(currency.defaultAmount || 100));
   const [payload, setPayload] = useState<CachedRatesPayload>(
@@ -40,6 +40,13 @@ export const CurrencyWidget: React.FC = () => {
 
   const fetchRates = useCallback(async () => {
     abortControllerRef.current?.abort();
+
+    if (strictOfflineMode) {
+      setLoading(false);
+      setIsCached(true);
+      return;
+    }
+
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
@@ -103,7 +110,7 @@ export const CurrencyWidget: React.FC = () => {
         setLoading(false);
       }
     }
-  }, [currency.baseCurrency, language]);
+  }, [currency.baseCurrency, language, strictOfflineMode]);
 
   useEffect(() => {
     fetchRates();

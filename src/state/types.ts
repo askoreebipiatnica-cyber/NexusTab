@@ -159,6 +159,8 @@ export interface MessengerDockConfig {
   items: MessengerDockItem[];
 }
 
+export type DpiProxyProtocol = 'SOCKS5' | 'HTTP';
+
 export interface AppSettings {
   theme: ThemeMode;
   accentColor: AccentPresetId;
@@ -189,6 +191,10 @@ export interface AppSettings {
   autoFocusSearch: boolean;
   showTabManagerButton: boolean;
   refreshIntervalMinutes: number; // 5, 15, 30, 60
+  strictOfflineMode: boolean;
+  showDpiButton: boolean;
+  dpiProxyProtocol: DpiProxyProtocol;
+  dpiProxyPort: number;
   language: LanguageCode;
 }
 

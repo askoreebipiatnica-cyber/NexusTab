@@ -24,6 +24,7 @@ export interface SiteFaviconProps {
   embeddedInTile?: boolean;
   sizeClass?: string;
   iconScaleClass?: string;
+  offlineMode?: boolean;
   testId?: string;
   onStatusChange?: (status: {
     mode: 'custom' | 'auto-image' | 'monogram';
@@ -51,6 +52,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
   embeddedInTile = false,
   sizeClass = 'w-14 h-14',
   iconScaleClass = 'text-lg',
+  offlineMode = false,
   testId,
   onStatusChange,
 }) => {
@@ -61,8 +63,9 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
       buildFaviconCascade({
         url,
         customIcon,
+        offlineMode,
       }),
-    [url, customIcon]
+    [url, customIcon, offlineMode]
   );
 
   const cascadeSignature = useMemo(

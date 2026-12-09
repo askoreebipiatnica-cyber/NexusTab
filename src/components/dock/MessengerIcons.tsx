@@ -306,8 +306,9 @@ export function getDockSizeClasses(size: MessengerDockSize | 'preview'): {
 export const MessengerTileIcon: React.FC<{
   item: MessengerDockItem;
   size?: MessengerDockSize | 'preview';
+  offlineMode?: boolean;
   testId?: string;
-}> = ({ item, size = 'normal', testId }) => {
+}> = ({ item, size = 'normal', offlineMode = false, testId }) => {
   const { tileClass, svgClass } = getDockSizeClasses(size);
   const resolvedSymbolColor = resolveMessengerSymbolCssColor(
     item.symbolColorMode,
@@ -331,7 +332,7 @@ export const MessengerTileIcon: React.FC<{
         boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.28), 0 4px 12px -2px rgba(0, 0, 0, 0.28)',
       };
 
-  if (item.iconMode === 'favicon') {
+  if (item.iconMode === 'favicon' && !offlineMode) {
     return (
       <div
         data-testid={testId}
@@ -345,6 +346,7 @@ export const MessengerTileIcon: React.FC<{
           title={item.title}
           brandColor={item.bgMode === 'solid' ? item.bgColor : undefined}
           embeddedInTile
+          offlineMode={offlineMode}
           sizeClass="w-full h-full"
           iconScaleClass="text-sm"
         />

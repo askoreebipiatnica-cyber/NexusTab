@@ -390,7 +390,11 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
                   !item.enabled ? 'opacity-55' : ''
                 }`}
               >
-                <MessengerTileIcon item={item} size="compact" />
+                <MessengerTileIcon
+                  item={item}
+                  size="compact"
+                  offlineMode={state.settings.strictOfflineMode}
+                />
                 <span className="macos-text-primary whitespace-nowrap">
                   {item.title}
                 </span>
@@ -431,6 +435,7 @@ export const MessengerEditorModal: React.FC<MessengerEditorModalProps> = ({
               <MessengerTileIcon
                 item={previewItem}
                 size="preview"
+                offlineMode={state.settings.strictOfflineMode}
                 testId="messenger-editor-live-preview"
               />
               <div>

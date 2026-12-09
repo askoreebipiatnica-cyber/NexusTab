@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Palette,
@@ -26,11 +26,14 @@ import {
   FolderInput,
   ShieldCheck,
   Compass,
+  Shield,
+  WifiOff,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { WALLPAPER_PRESETS, SEARCH_ENGINES } from '../../state/domain';
 import {
   CustomWallpaperFit,
+  DpiProxyProtocol,
   IconBackdropMode,
   MessengerDockSize,
   SearchEngineId,
@@ -44,6 +47,7 @@ import {
 } from '../../themes/themes';
 import { formatText } from '../../i18n';
 import { compressImageFile, isSafeRasterDataUrl } from '../../platform/imageUtils';
+import { LOCAL_PROXY_HOST, sanitizeDpiPort } from '../../platform/proxyAdapter';
 import { MessengerTileIcon } from '../dock/MessengerIcons';
 import {
   ParsedImportBundle,
@@ -99,6 +103,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [wallpaperError, setWallpaperError] = useState<string | null>(null);
   const [browserImportMessage, setBrowserImportMessage] = useState<string | null>(null);
   const [isReadingBrowser, setIsReadingBrowser] = useState<boolean>(false);
+  const [dpiPortDraft, setDpiPortDraft] = useState<string>(() =>
+    String(state.settings.dpiProxyPort ?? 1080)
+  );
+
+  useEffect(() => {
+    setDpiPortDraft(String(state.settings.dpiProxyPort ?? 1080));
+  }, [state.settings.dpiProxyPort]);
 
   if (!isOpen) return null;
 
@@ -1139,7 +1150,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className="macos-input-surface p-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <MessengerTileIcon item={item} size="compact" />
+                          <MessengerTileIcon
+                            item={item}
+                            size="compact"
+                            offlineMode={settings.strictOfflineMode}
+                          />
                           <div className="min-w-0">
                             <div className="text-xs font-semibold macos-text-primary truncate">
                               {item.title}
@@ -1361,6 +1376,108 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     ))}
                   </select>
                 </div>
+
+                {/* Local DPI / Proxy Block */}
+                <div
+                  data-testid="settings-dpi-card"
+                  className="pt-4 border-t macos-border-subtle space-y-3"
+                >
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-4 h-4 macos-accent-text shrink-0" />
+                    <span className="text-xs font-semibold macos-text-primary">
+                      {t.settings.bookmarks.dpiTitle}
+                    </span>
+                  </div>
+
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span className="text-xs font-medium">
+                      {t.settings.bookmarks.showDpiButton}
+                    </span>
+                    <input
+                      type="checkbox"
+                      data-testid="toggle-show-dpi-button"
+                      aria-label={t.settings.bookmarks.showDpiButton}
+                      checked={settings.showDpiButton !== false}
+                      onChange={(e) =>
+                        updateSettings({ showDpiButton: e.target.checked })
+                      }
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer shrink-0"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="macos-input-surface px-3 py-2 rounded-xl flex flex-col justify-between gap-1">
+                      <span className="text-[11px] macos-text-muted">
+                        {t.settings.bookmarks.dpiHostLabel}
+                      </span>
+                      <span
+                        data-testid="dpi-locked-host"
+                        className="text-xs font-mono font-semibold macos-text-primary"
+                      >
+                        {LOCAL_PROXY_HOST}
+                      </span>
+                    </div>
+
+                    <div className="macos-input-surface px-3 py-2 rounded-xl flex flex-col justify-between gap-1.5">
+                      <span className="text-[11px] macos-text-muted">
+                        {t.settings.bookmarks.dpiProtocol}
+                      </span>
+                      <div className="inline-flex gap-1">
+                        {(['SOCKS5', 'HTTP'] as const).map((proto: DpiProxyProtocol) => (
+                          <button
+                            key={proto}
+                            type="button"
+                            data-testid={`dpi-protocol-${proto}`}
+                            onClick={() => updateSettings({ dpiProxyProtocol: proto })}
+                            className={`flex-1 px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                              (settings.dpiProxyProtocol || 'SOCKS5') === proto
+                                ? 'macos-accent-bg'
+                                : 'macos-text-secondary macos-row-hover'
+                            }`}
+                          >
+                            {proto}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <label className="macos-input-surface px-3 py-2 rounded-xl flex flex-col justify-between gap-1">
+                      <span className="text-[11px] macos-text-muted">
+                        {t.settings.bookmarks.dpiPort}
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={65535}
+                        step={1}
+                        data-testid="dpi-port-input"
+                        value={dpiPortDraft}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          setDpiPortDraft(nextVal);
+                          if (nextVal.trim() === '') return;
+                          const parsed = Number(nextVal);
+                          if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
+                            updateSettings({ dpiProxyPort: parsed });
+                          }
+                        }}
+                        onBlur={() => {
+                          const sanitized = sanitizeDpiPort(
+                            dpiPortDraft.trim() === '' ? 1080 : Number(dpiPortDraft),
+                            1080
+                          );
+                          setDpiPortDraft(String(sanitized));
+                          updateSettings({ dpiProxyPort: sanitized });
+                        }}
+                        className="w-full bg-transparent text-xs font-mono font-semibold macos-text-primary outline-none"
+                      />
+                    </label>
+                  </div>
+
+                  <p className="text-[11px] macos-text-muted leading-relaxed">
+                    {t.settings.bookmarks.dpiHint}
+                  </p>
+                </div>
               </div>
             )}
 
@@ -1575,6 +1692,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       English (EN)
                     </button>
                   </div>
+                </div>
+
+                {/* Strict Offline Mode (100% Local Privacy Switch) */}
+                <div
+                  data-testid="settings-strict-offline-card"
+                  className="macos-card-surface p-4 rounded-2xl space-y-1.5"
+                >
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-xl macos-input-surface flex items-center justify-center shrink-0">
+                        <WifiOff className="w-4 h-4 macos-accent-text" />
+                      </div>
+                      <span className="text-xs font-semibold macos-text-primary">
+                        {t.settings.data.strictOfflineMode}
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      data-testid="toggle-strict-offline-mode"
+                      aria-label={t.settings.data.strictOfflineMode}
+                      checked={Boolean(settings.strictOfflineMode)}
+                      onChange={(e) =>
+                        updateSettings({ strictOfflineMode: e.target.checked })
+                      }
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer shrink-0"
+                    />
+                  </label>
+                  <p className="text-[11px] macos-text-muted leading-relaxed pl-10">
+                    {t.settings.data.strictOfflineHint}
+                  </p>
                 </div>
 
                 {/* Universal Bookmark Migration & Backup Block */}

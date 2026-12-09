@@ -390,8 +390,22 @@ export async function fetchWeatherWithFallback(params: {
   countryCode?: string;
   language: 'ru' | 'en';
   signal?: AbortSignal;
+  offlineMode?: boolean;
 }): Promise<WeatherData> {
-  const { lat, lon, city, country, countryCode, language, signal } = params;
+  const {
+    lat,
+    lon,
+    city,
+    country,
+    countryCode,
+    language,
+    signal,
+    offlineMode = false,
+  } = params;
+
+  if (offlineMode) {
+    throw new Error('Strict offline mode is enabled');
+  }
 
   const providers: ReadonlyArray<() => Promise<WeatherData>> = [
     () => fetchFromMetNo(lat, lon, city, country, countryCode, language, signal),
