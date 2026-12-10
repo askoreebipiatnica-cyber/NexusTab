@@ -2637,16 +2637,25 @@ test('syncExtensionToolbarIcon gracefully no-ops in web preview and calls chrome
   }
 });
 
-test('zero-dependency generate-icons.mjs, docs/logo.svg, README references, and PNG dimensions match spec', () => {
+test('zero-dependency generate-icons.mjs, docs/logo.svg, docs/social-preview.svg, README references, and PNG dimensions match spec', () => {
   const logoSvgPath = path.resolve(process.cwd(), 'docs/logo.svg');
   assert.equal(fs.existsSync(logoSvgPath), true);
   const logoSvg = fs.readFileSync(logoSvgPath, 'utf8');
   assert.ok(logoSvg.includes('viewBox="0 0 512 512"'));
   assert.equal(/<script/i.test(logoSvg), false);
 
+  const bannerSvgPath = path.resolve(process.cwd(), 'docs/social-preview.svg');
+  assert.equal(fs.existsSync(bannerSvgPath), true);
+  const bannerSvg = fs.readFileSync(bannerSvgPath, 'utf8');
+  assert.ok(bannerSvg.includes('viewBox="0 0 1280 640"'));
+  assert.equal(/<script/i.test(bannerSvg), false);
+  assert.equal(/https?:\/\//i.test(bannerSvg.replace('http://www.w3.org/2000/svg', '')), false);
+  assert.ok(bannerSvg.includes('#070D1F') && bannerSvg.includes('#112A63'));
+  assert.ok(bannerSvg.includes('#06D6F7') && bannerSvg.includes('#F8FAFC'));
+
   for (const docFile of ['README.md', 'README.en.md']) {
     const content = fs.readFileSync(path.resolve(process.cwd(), docFile), 'utf8');
-    assert.ok(content.includes('./docs/logo.svg'), `${docFile} must reference ./docs/logo.svg`);
+    assert.ok(content.includes('./docs/social-preview.svg'), `${docFile} must reference ./docs/social-preview.svg`);
   }
 
   const genScript = fs.readFileSync(

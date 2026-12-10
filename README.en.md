@@ -1,11 +1,13 @@
+<p align="center">
+  <img src="./docs/social-preview.svg" alt="Nexus Tab" width="100%" />
+</p>
+
 <div align="center">
-  <img src="./docs/logo.svg" alt="Nexus Tab" width="84" />
-  <h1>Nexus Tab</h1>
-  <p>
-    Local new-tab start page extension for Chromium-based browsers featuring visual bookmarks, collision-aware widgets, and a web messenger dock.
-  </p>
   <p>
     <a href="README.md">Русский</a> | <a href="README.en.md">English</a>
+  </p>
+  <p>
+    Local new-tab start page extension for Chromium-based browsers featuring visual bookmarks, collision-aware widgets, and a web messenger dock.
   </p>
   <p>
     <img src="https://img.shields.io/badge/Manifest-V3-2563EB?style=flat-square" alt="Manifest V3" />

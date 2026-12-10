@@ -1,11 +1,13 @@
+<p align="center">
+  <img src="./docs/social-preview.svg" alt="Nexus Tab" width="100%" />
+</p>
+
 <div align="center">
-  <img src="./docs/logo.svg" alt="Nexus Tab" width="84" />
-  <h1>Nexus Tab</h1>
-  <p>
-    Локальная стартовая страница новой вкладки для браузеров на базе Chromium с визуальными закладками, виджетами и нижней панелью мессенджеров.
-  </p>
   <p>
     <a href="README.md">Русский</a> | <a href="README.en.md">English</a>
+  </p>
+  <p>
+    Локальная стартовая страница новой вкладки для браузеров на базе Chromium с визуальными закладками, виджетами и нижней панелью мессенджеров.
   </p>
   <p>
     <img src="https://img.shields.io/badge/Manifest-V3-2563EB?style=flat-square" alt="Manifest V3" />
