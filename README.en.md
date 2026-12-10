@@ -21,10 +21,9 @@
 ---
 
 <div align="center">
-  <img src="./docs/demo.gif" alt="Nexus Tab Demo" width="860" />
-  <p>
-    <sub>Interface preview. Replace this placeholder by recording your desktop and saving the file to <code>./docs/demo.gif</code>.</sub>
-  </p>
+
+![Nexus Tab Preview](./docs/preview.png)
+
 </div>
 
 ---

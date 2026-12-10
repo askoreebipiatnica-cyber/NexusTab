@@ -21,10 +21,9 @@
 ---
 
 <div align="center">
-  <img src="./docs/demo.gif" alt="Nexus Tab Demo" width="860" />
-  <p>
-    <sub>Демонстрация интерфейса. Для замены заглушки запишите экран рабочего стола и сохраните файл по пути <code>./docs/demo.gif</code>.</sub>
-  </p>
+
+![Nexus Tab Preview](./docs/preview.png)
+
 </div>
 
 ---
