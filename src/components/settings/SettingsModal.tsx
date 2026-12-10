@@ -56,6 +56,7 @@ import { compressImageFile, isSafeRasterDataUrl } from '../../platform/imageUtil
 import { LOCAL_PROXY_HOST, sanitizeDpiPort } from '../../platform/proxyAdapter';
 import { openExtensionShortcutsPage } from '../../platform/tabs';
 import { BrandLogo } from '../BrandLogo';
+import { WeatherLocationSettings } from './WeatherLocationSettings';
 import { MessengerTileIcon } from '../dock/MessengerIcons';
 import {
   ParsedImportBundle,
@@ -1639,6 +1640,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <label className="relative inline-flex items-center cursor-pointer shrink-0">
                             <input
                               type="checkbox"
+                              data-testid={`settings-widget-toggle-${w.id}`}
                               checked={isEnabled}
                               onChange={() => toggleWidget(w.id)}
                               aria-label={formatText(
@@ -1708,6 +1710,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 ))}
                               </div>
                             </div>
+
+                            <WeatherLocationSettings />
 
                             <div className="flex items-center justify-end pt-0.5">
                               <button

@@ -164,6 +164,7 @@ test('multi-provider weather mappers (MET.no, wttr.in) and rp5 URL builder work 
 });
 
 import {
+  clampToSafeArea,
   clampToViewport,
   COLLISION_GAP,
   findNearestFreePosition,
@@ -173,6 +174,7 @@ import {
   rectsOverlapWithGap,
   registerLayoutRect,
   resolveAxisSeparatedMove,
+  resolveWidgetCollision,
   unregisterLayoutRect,
 } from './layoutCollision';
 
@@ -2694,7 +2696,214 @@ test('zero-dependency generate-icons.mjs, docs/logo.svg, docs/social-preview.svg
   }
 });
 
+import {
+  buildOpenMeteoGeocodingUrl,
+  formatGeocodingEntryLabel,
+  GEOCODING_DEFAULT_COUNT,
+  GEOCODING_SEARCH_DEBOUNCE_MS,
+  searchWorldwideLocations,
+} from '../services/geocoding';
 
+test('worldwide weather geocoding, offline block, location persistence, and non-overlapping card header', async () => {
+  // 1. Formatting region & country cleanly without duplicate city/region names
+  assert.equal(
+    formatGeocodingEntryLabel('Выборг', 'Ленинградская область', 'Россия'),
+    'Выборг · Ленинградская область, Россия'
+  );
+  assert.equal(
+    formatGeocodingEntryLabel('Санкт-Петербург', 'Санкт-Петербург', 'Россия'),
+    'Санкт-Петербург · Россия'
+  );
+  assert.equal(
+    formatGeocodingEntryLabel('Берлин', 'Берлин', 'Германия'),
+    'Берлин · Германия'
+  );
 
+  // 2. Constants & Open-Meteo Geocoding URL check
+  assert.equal(GEOCODING_DEFAULT_COUNT, 10);
+  assert.equal(GEOCODING_SEARCH_DEBOUNCE_MS, 350);
+  const geoUrl = buildOpenMeteoGeocodingUrl('Выборг', 'ru', 10);
+  assert.equal(
+    geoUrl,
+    'https://geocoding-api.open-meteo.com/v1/search?name=%D0%92%D1%8B%D0%B1%D0%BE%D1%80%D0%B3&count=10&language=ru&format=json'
+  );
 
+  // 3. Offline guard and live response mapping with mocked fetch
+  const prevFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  try {
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      fetchCalls += 1;
+      const urlStr = typeof input === 'string' ? input : input.toString();
+      assert.ok(urlStr.includes('count=10'));
+      assert.ok(urlStr.includes('language=ru'));
+      return {
+        ok: true,
+        json: async () => ({
+          results: [
+            {
+              id: 536199,
+              name: 'Выборг',
+              latitude: 60.71,
+              longitude: 28.75,
+              admin1: 'Ленинградская область',
+              country: 'Россия',
+              country_code: 'RU',
+            },
+          ],
+        }),
+      } as unknown as Response;
+    }) as typeof fetch;
 
+    // Strict Offline Mode must not hit fetch
+    const offlineBlocked = await searchWorldwideLocations({
+      query: 'Выборг',
+      language: 'ru',
+      offlineMode: true,
+    });
+    assert.equal(offlineBlocked.offlineBlocked, true);
+    assert.equal(offlineBlocked.results.length, 0);
+    assert.equal(fetchCalls, 0);
+
+    // Online query calls Open-Meteo Geocoding API once and parses result
+    const liveRes = await searchWorldwideLocations({
+      query: 'Выборг',
+      language: 'ru',
+      offlineMode: false,
+    });
+    assert.equal(liveRes.offlineBlocked, false);
+    assert.equal(liveRes.error, false);
+    assert.equal(liveRes.results.length, 1);
+    assert.equal(liveRes.results[0].name, 'Выборг');
+    assert.equal(fetchCalls, 1);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+
+  // 4. Weather manual & auto location settings survive sanitization/persistence
+  const sanitizedManual = parseAndSanitizeAppState(
+    JSON.stringify({
+      version: 3,
+      workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+      widgets: {
+        enabled: { weather: true },
+        weather: {
+          city: 'Петропавловск-Камчатский',
+          admin1: 'Камчатский край',
+          country: 'Россия',
+          countryCode: 'RU',
+          latitude: 53.0245,
+          longitude: 158.6433,
+          unit: 'C',
+          useGeolocation: false,
+        },
+      },
+    })
+  );
+  assert.ok(sanitizedManual);
+  assert.equal(sanitizedManual.widgets.weather.city, 'Петропавловск-Камчатский');
+  assert.equal(sanitizedManual.widgets.weather.admin1, 'Камчатский край');
+  assert.equal(sanitizedManual.widgets.weather.useGeolocation, false);
+
+  // 5. WeatherWidget header must NOT render °C/°F toggle button, must NOT reserve mr-7 in full header, and must use 2-line wrap + floating glass controls
+  const weatherWidgetSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/widgets/WeatherWidget.tsx'),
+    'utf8'
+  );
+  assert.equal(weatherWidgetSrc.includes('toggleUnitAria'), false);
+  assert.equal(weatherWidgetSrc.includes('mr-7'), false);
+  assert.ok(weatherWidgetSrc.includes('w-[280px]'));
+  assert.ok(weatherWidgetSrc.includes('line-clamp-2'));
+  assert.ok(weatherWidgetSrc.includes('backdrop-blur-md'));
+  assert.ok(weatherWidgetSrc.includes('top-2.5 right-2.5'));
+});
+
+test('Weather expand/collapse collision resolution across all 4 corners, DPI button, Messenger Dock, and multi-widget desktop', () => {
+  const vw = 1440;
+  const vh = 900;
+  const dpiButton = { id: 'static-dpi-button', x: 1304, y: 840, width: 120, height: 44 };
+  const messengerDock = { id: 'static-messenger-dock', x: 540, y: 816, width: 360, height: 68 };
+  const brandLogo = { id: 'static-brand-logo', x: 24, y: 16, width: 190, height: 44 };
+  const topActions = { id: 'static-top-actions', x: 1280, y: 16, width: 136, height: 44 };
+  const baseObstacles = [dpiButton, messengerDock, brandLogo, topActions];
+
+  // 1. Expanding mini -> full in bottom-right corner beside DPI button resolves away cleanly with 14px gap & 16px safe padding
+  const expandedBottomRight = resolveWidgetCollision({
+    targetX: 1160,
+    targetY: 790,
+    width: 280,
+    height: 218,
+    obstacles: baseObstacles,
+    ignoreId: 'weather',
+    viewportWidth: vw,
+    viewportHeight: vh,
+  });
+  assert.ok(expandedBottomRight.x >= 16 && expandedBottomRight.x + 280 <= vw - 16);
+  assert.ok(expandedBottomRight.y >= 16 && expandedBottomRight.y + 218 <= vh - 16);
+  assert.equal(
+    hasAnyCollision({ x: expandedBottomRight.x, y: expandedBottomRight.y, width: 280, height: 218 }, baseObstacles, 'weather', COLLISION_GAP),
+    false
+  );
+
+  // 2. Expanding mini -> full directly above MessengerDock shifts smoothly upward clearing 14px gap
+  const expandedAboveDock = resolveWidgetCollision({
+    targetX: 580,
+    targetY: 740,
+    width: 280,
+    height: 218,
+    obstacles: baseObstacles,
+    ignoreId: 'weather',
+    viewportWidth: vw,
+    viewportHeight: vh,
+  });
+  assert.equal(
+    rectsOverlapWithGap({ x: expandedAboveDock.x, y: expandedAboveDock.y, width: 280, height: 218 }, messengerDock, COLLISION_GAP),
+    false
+  );
+
+  // 3. Multi-widget (Notes + Calculator + Currency open) + expanding Weather (full) + wrapping taller (2-line city: h=238)
+  const multiWidgetObstacles = [
+    ...baseObstacles,
+    { id: 'notes', x: 1080, y: 76, width: 320, height: 260 },
+    { id: 'calculator', x: 24, y: 500, width: 260, height: 340 },
+    { id: 'currency', x: 320, y: 580, width: 280, height: 240 },
+  ];
+  const expandedNextToCalc = resolveWidgetCollision({
+    targetX: 24,
+    targetY: 420,
+    width: 280,
+    height: 238,
+    obstacles: multiWidgetObstacles,
+    ignoreId: 'weather',
+    viewportWidth: vw,
+    viewportHeight: vh,
+  });
+  assert.equal(
+    hasAnyCollision({ x: expandedNextToCalc.x, y: expandedNextToCalc.y, width: 280, height: 238 }, multiWidgetObstacles, 'weather', COLLISION_GAP),
+    false
+  );
+  assert.deepEqual(
+    clampToSafeArea(expandedNextToCalc.x, expandedNextToCalc.y, 280, 238, vw, vh),
+    expandedNextToCalc
+  );
+
+  // 4. All 4 corner safe-area clamping boundaries
+  assert.deepEqual(clampToSafeArea(-50, -20, 280, 218, vw, vh), { x: 16, y: 16 });
+  assert.deepEqual(clampToSafeArea(1400, -10, 280, 218, vw, vh), { x: 1144, y: 16 });
+  assert.deepEqual(clampToSafeArea(-10, 880, 280, 218, vw, vh), { x: 16, y: 666 });
+  assert.deepEqual(clampToSafeArea(1400, 880, 280, 218, vw, vh), { x: 1144, y: 666 });
+
+  // 5. Collapse full -> mini shrinks bounding box so previously blocked neighbor zone becomes free
+  const collapsedMiniPos = resolveWidgetCollision({
+    targetX: 24,
+    targetY: 420,
+    width: 248,
+    height: 60,
+    obstacles: multiWidgetObstacles,
+    ignoreId: 'weather',
+    viewportWidth: vw,
+    viewportHeight: vh,
+  });
+  // Above calculator (y=500): 420 + 60 + 14 = 494 <= 500 -> fits cleanly without jumping!
+  assert.deepEqual(collapsedMiniPos, { x: 24, y: 420 });
+});

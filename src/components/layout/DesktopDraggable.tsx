@@ -1,7 +1,13 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useCallback,
+} from 'react';
 import { useApp } from '../../state/AppContext';
 import {
-  clampToViewport,
+  clampToSafeArea,
   COLLISION_GAP,
   findNearestFreePosition,
   FloatingElementId,
@@ -10,15 +16,18 @@ import {
   hasAnyCollision,
   notifyLayoutListeners,
   Point2D,
+  RectBox,
   registerLayoutRect,
   resolveAxisSeparatedMove,
+  resolveWidgetCollision,
   subscribeToLayoutChanges,
   unregisterLayoutRect,
   VIEWPORT_PADDING,
 } from '../../state/layoutCollision';
 
 /**
- * Hook to register a static protected desktop zone (e.g. top-left Nexus Tab logo, top-right action buttons)
+ * Hook to register a static protected desktop zone (e.g. top-left Nexus Tab logo,
+ * top-right action buttons, bottom MessengerDock, bottom-right DPI switch)
  * so floating widgets and the search bar never overlap it.
  */
 export function useStaticObstacleZone(
@@ -32,21 +41,31 @@ export function useStaticObstacleZone(
       return;
     }
 
+    let prevRect: RectBox | null = null;
+
     const updateZoneRect = () => {
       const el = ref.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
-        registerLayoutRect(
-          {
-            id,
-            x: Math.round(r.left),
-            y: Math.round(r.top),
-            width: Math.round(r.width),
-            height: Math.round(r.height),
-          },
-          true
-        );
+        const nextRect: RectBox = {
+          id,
+          x: Math.round(r.left),
+          y: Math.round(r.top),
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+        };
+        const changed =
+          !prevRect ||
+          prevRect.x !== nextRect.x ||
+          prevRect.y !== nextRect.y ||
+          prevRect.width !== nextRect.width ||
+          prevRect.height !== nextRect.height;
+
+        if (changed) {
+          prevRect = nextRect;
+          registerLayoutRect(nextRect, false);
+        }
       }
     };
 
@@ -63,9 +82,13 @@ export function useStaticObstacleZone(
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', updateZoneRect);
-      unregisterLayoutRect(id, true);
+      unregisterLayoutRect(id, false);
     };
   }, [id, ref, enabled]);
+}
+
+export interface DesktopDraggableRenderControls {
+  triggerClose: () => void;
 }
 
 interface DesktopDraggableProps {
@@ -82,8 +105,11 @@ interface DesktopDraggableProps {
     viewport: { width: number; height: number }
   ) => void;
   onClose?: () => void;
+  hideCloseButton?: boolean;
   closeButtonPositionClass?: string;
-  children: React.ReactNode;
+  children:
+    | React.ReactNode
+    | ((controls: DesktopDraggableRenderControls) => React.ReactNode);
 }
 
 /**
@@ -92,11 +118,9 @@ interface DesktopDraggableProps {
  *
  * Uses Pointer Events + ResizeObserver + centralized AABB collision resolution (`layoutCollision.ts`):
  * - Enforces 16px viewport edge clamping on all 4 sides.
- * - Prevents overlapping any other floating element or protected top-corner zone (GAP = 14px).
- * - Slides smoothly along neighboring widget boundaries during `onPointerMove`.
- * - Auto-separates conflicting elements on enable, resize, or mode toggle.
- * - Renders a hover-revealed macOS mini-close button (`×`, 22×22 px) when `onClose` is provided,
- *   with immediate collision registry cleanup and a 150ms scale(0.95) + opacity:0 exit transition.
+ * - Prevents overlapping any other floating element or protected static zone (GAP = 14px).
+ * - Slides smoothly along neighboring widget boundaries during `onPointerMove` (with CSS transition disabled while dragging).
+ * - Auto-separates conflicting elements with smooth 180ms ease-out motion on enable, resize, expand/collapse, or multi-line city wrap and persists resolved coordinates.
  */
 export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
   id,
@@ -109,12 +133,15 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
   dataAttributes,
   onPositionResolved,
   onClose,
+  hideCloseButton = false,
   closeButtonPositionClass = 'top-3.5 right-3.5',
   children,
 }) => {
   const { state, t, updateElementPosition } = useApp();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const persistTimerRef = useRef<number | null>(null);
+  const lastAutoPersistKeyRef = useRef<string>('');
 
   const [viewport, setViewport] = useState<{ width: number; height: number }>(
     () => ({
@@ -130,6 +157,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     width: estimatedWidth,
     height: estimatedHeight,
   });
+  const [hasMeasured, setHasMeasured] = useState<boolean>(false);
 
   const [dragPos, setDragPos] = useState<Point2D | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -153,29 +181,41 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
   // Listen to layout changes from other elements
   useEffect(() => {
     const unsubscribe = subscribeToLayoutChanges(() => {
-      setLayoutTick((t) => t + 1);
+      setLayoutTick((tick) => tick + 1);
     });
     return () => {
       unsubscribe();
-      unregisterLayoutRect(id, true);
+      unregisterLayoutRect(id, false);
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
+      }
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
       }
     };
   }, [id]);
 
-  // Track exact live element dimensions with ResizeObserver
-  useEffect(() => {
+  // Track exact live unscaled element dimensions with ResizeObserver + layout measurement
+  useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const measure = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        const nextW = Math.round(rect.width);
-        const nextH = Math.round(rect.height);
+      const offsetW = el.offsetWidth;
+      const offsetH = el.offsetHeight;
+      let nextW = offsetW;
+      let nextH = offsetH;
+
+      if (nextW <= 0 || nextH <= 0) {
+        const rect = el.getBoundingClientRect();
+        nextW = Math.round(rect.width);
+        nextH = Math.round(rect.height);
+      }
+
+      if (nextW > 0 && nextH > 0) {
+        setHasMeasured(true);
         setMeasuredSize((prev) =>
-          Math.abs(prev.width - nextW) > 1 || Math.abs(prev.height - nextH) > 1
+          prev.width !== nextW || prev.height !== nextH
             ? { width: nextW, height: nextH }
             : prev
         );
@@ -212,7 +252,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     if (hasManualPosition && storedPos) {
       const rawX = (storedPos.xPct / 100) * viewport.width;
       const rawY = (storedPos.yPct / 100) * viewport.height;
-      return clampToViewport(
+      return clampToSafeArea(
         rawX,
         rawY,
         w,
@@ -248,7 +288,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     const h = measuredSize.height || estimatedHeight;
 
     if (dragPos) {
-      return clampToViewport(
+      return clampToSafeArea(
         dragPos.x,
         dragPos.y,
         w,
@@ -281,7 +321,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
           base.y,
           ...staticHeaderObstacles.map((o) => o.y + o.height + 10)
         );
-        return clampToViewport(
+        return clampToSafeArea(
           base.x,
           safeY,
           w,
@@ -302,7 +342,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
         COLLISION_GAP
       )
     ) {
-      return findNearestFreePosition({
+      return resolveWidgetCollision({
         targetX: base.x,
         targetY: base.y,
         width: w,
@@ -382,6 +422,105 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     viewport,
   ]);
 
+  // Persist corrected coordinates into storage when auto-shifted (e.g. expand/collapse/viewport clamp/wrap)
+  useEffect(() => {
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+
+    if (
+      isDragging ||
+      isClosing ||
+      dragPos !== null ||
+      !hasMeasured ||
+      viewport.width <= 0 ||
+      viewport.height <= 0
+    ) {
+      return;
+    }
+
+    if (id === 'search' && !hasManualPosition) {
+      return;
+    }
+
+    const w = measuredSize.width || estimatedWidth;
+    const h = measuredSize.height || estimatedHeight;
+
+    let expectedX: number;
+    let expectedY: number;
+
+    if (hasManualPosition && storedPos) {
+      expectedX = (storedPos.xPct / 100) * viewport.width;
+      expectedY = (storedPos.yPct / 100) * viewport.height;
+    } else {
+      const def = getDefaultElementPosition(
+        id,
+        w,
+        h,
+        viewport.width,
+        viewport.height
+      );
+      expectedX = def.x;
+      expectedY = def.y;
+    }
+
+    const shifted =
+      Math.abs(currentPos.x - expectedX) > 2 ||
+      Math.abs(currentPos.y - expectedY) > 2;
+
+    if (!shifted) {
+      lastAutoPersistKeyRef.current = '';
+      return;
+    }
+
+    const nextXPct = Number(
+      ((currentPos.x / Math.max(1, viewport.width)) * 100).toFixed(3)
+    );
+    const nextYPct = Number(
+      ((currentPos.y / Math.max(1, viewport.height)) * 100).toFixed(3)
+    );
+    const key = `${id}:${nextXPct}:${nextYPct}`;
+
+    if (lastAutoPersistKeyRef.current === key) {
+      return;
+    }
+
+    persistTimerRef.current = window.setTimeout(() => {
+      persistTimerRef.current = null;
+      lastAutoPersistKeyRef.current = key;
+      updateElementPosition(id, {
+        xPct: nextXPct,
+        yPct: nextYPct,
+        isManualPosition: true,
+      });
+    }, 140);
+
+    return () => {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+    };
+  }, [
+    currentPos.x,
+    currentPos.y,
+    dragPos,
+    estimatedHeight,
+    estimatedWidth,
+    hasManualPosition,
+    hasMeasured,
+    id,
+    isClosing,
+    isDragging,
+    measuredSize.height,
+    measuredSize.width,
+    storedPos,
+    updateElementPosition,
+    viewport.height,
+    viewport.width,
+  ]);
+
   const dragSessionRef = useRef<{
     pointerId: number;
     startClientX: number;
@@ -411,11 +550,20 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
       return;
     }
 
-    const rect = containerRef.current?.getBoundingClientRect();
+    const el = containerRef.current;
+    const rect = el?.getBoundingClientRect();
     const w =
-      rect && rect.width > 0 ? Math.round(rect.width) : measuredSize.width;
+      el && el.offsetWidth > 0
+        ? el.offsetWidth
+        : rect && rect.width > 0
+          ? Math.round(rect.width)
+          : measuredSize.width;
     const h =
-      rect && rect.height > 0 ? Math.round(rect.height) : measuredSize.height;
+      el && el.offsetHeight > 0
+        ? el.offsetHeight
+        : rect && rect.height > 0
+          ? Math.round(rect.height)
+          : measuredSize.height;
 
     dragSessionRef.current = {
       pointerId: e.pointerId,
@@ -533,6 +681,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
         ((finalFree.y / Math.max(1, window.innerHeight)) * 100).toFixed(3)
       );
 
+      lastAutoPersistKeyRef.current = `${id}:${xPct}:${yPct}`;
       setDragPos(null);
       updateElementPosition(id, { xPct, yPct, isManualPosition: true });
       notifyLayoutListeners();
@@ -544,12 +693,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     setIsDragging(false);
   };
 
-  const handleClosePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-  };
-
-  const handleCloseClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
+  const triggerClose = useCallback(() => {
     if (!onClose || isClosing) return;
 
     // 1. Immediately remove this widget's obstacle rectangle from layoutCollision.ts
@@ -560,6 +704,15 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     closeTimerRef.current = window.setTimeout(() => {
       onClose();
     }, 150);
+  }, [id, isClosing, onClose]);
+
+  const handleClosePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+  };
+
+  const handleCloseClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    triggerClose();
   };
 
   const scaleFactor = isClosing ? 0.95 : isDragging ? 1.015 : 1;
@@ -570,6 +723,8 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
       data-testid={testId || `floating-element-${id}`}
       data-floating-id={id}
       data-manual-position={String(hasManualPosition)}
+      data-measured-width={measuredSize.width}
+      data-measured-height={measuredSize.height}
       {...(dataAttributes || {})}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -585,7 +740,9 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
         opacity: isClosing ? 0 : 1,
         transition: isClosing
           ? 'opacity 150ms ease, transform 150ms ease'
-          : 'transform 75ms ease, opacity 150ms ease',
+          : isDragging
+            ? 'none'
+            : 'transform 180ms ease-out, opacity 150ms ease',
         touchAction: 'none',
         ...style,
       }}
@@ -599,10 +756,10 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
               : 'cursor-grab z-30'
       } ${className}`}
     >
-      {children}
+      {typeof children === 'function' ? children({ triggerClose }) : children}
 
       {/* macOS Hover-Revealed Circular Mini-Close Button (22x22 px) */}
-      {onClose && (
+      {onClose && !hideCloseButton && (
         <button
           type="button"
           data-no-drag="true"
@@ -638,3 +795,4 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     </div>
   );
 };
+

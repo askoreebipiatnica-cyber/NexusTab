@@ -46,6 +46,29 @@ export function clampToViewport(
 }
 
 /**
+ * Semantic alias for clamping a widget rect inside the 16px viewport safe area.
+ */
+export function clampToSafeArea(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  padding: number = VIEWPORT_PADDING
+): Point2D {
+  return clampToViewport(
+    x,
+    y,
+    width,
+    height,
+    viewportWidth,
+    viewportHeight,
+    padding
+  );
+}
+
+/**
  * Check whether two axis-aligned rectangles overlap when expanded by `gap` (default 14px).
  */
 export function rectsOverlapWithGap(
@@ -315,8 +338,12 @@ export function findNearestFreePosition(params: {
   }
 
   const candidates: Point2D[] = [];
+  const safeMinX = padding;
+  const safeMaxX = Math.max(padding, viewportWidth - padding - Math.max(1, width));
+  const safeMinY = padding;
+  const safeMaxY = Math.max(padding, viewportHeight - padding - Math.max(1, height));
 
-  // 1. Exact boundary-touching snap candidates around each obstacle
+  // 1. Exact boundary-touching snap candidates around each obstacle and viewport safe edges
   for (const obs of activeObstacles) {
     const snapXs = [
       obs.x - gap - width,
@@ -324,6 +351,8 @@ export function findNearestFreePosition(params: {
       obs.x,
       obs.x + obs.width - width,
       clamped.x,
+      safeMinX,
+      safeMaxX,
     ];
     const snapYs = [
       obs.y - gap - height,
@@ -331,6 +360,8 @@ export function findNearestFreePosition(params: {
       obs.y,
       obs.y + obs.height - height,
       clamped.y,
+      safeMinY,
+      safeMaxY,
     ];
     for (const sx of snapXs) {
       for (const sy of snapYs) {
@@ -423,6 +454,25 @@ export function findNearestFreePosition(params: {
   }
 
   return bestPoint || clamped;
+}
+
+/**
+ * Clamp a widget to viewport safe area (`16px`) and resolve collisions (`14px` gap)
+ * against active obstacles (used when widgets expand, collapse, resize, or wrap text).
+ */
+export function resolveWidgetCollision(params: {
+  targetX: number;
+  targetY: number;
+  width: number;
+  height: number;
+  obstacles: ReadonlyArray<RectBox>;
+  ignoreId?: string;
+  viewportWidth: number;
+  viewportHeight: number;
+  padding?: number;
+  gap?: number;
+}): Point2D {
+  return findNearestFreePosition(params);
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   X,
   Minimize2,
   Maximize2,
+  WifiOff,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import {
@@ -30,19 +31,17 @@ import {
   isLocalNightTime,
   WeatherData,
 } from '../services/weatherProviders';
+import {
+  detectCurrentBrowserLocation,
+  formatGeocodingEntryLabel,
+  GEOCODING_DEFAULT_COUNT,
+  GEOCODING_SEARCH_DEBOUNCE_MS,
+  GeocodingApiResultItem,
+  searchWorldwideLocations,
+} from '../services/geocoding';
 import { DesktopDraggable } from '../components/layout/DesktopDraggable';
 import { openExternalUrl } from '../utils/navigation';
 import { getIntlLocaleForLanguage } from '../i18n';
-
-interface GeocodingApiResultItem {
-  id: number;
-  name: string;
-  latitude: number;
-  longitude: number;
-  country?: string;
-  country_code?: string;
-  admin1?: string;
-}
 
 const AUTO_REFRESH_INTERVAL_MS = 20 * 60 * 1000; // 20 minutes
 
@@ -92,7 +91,7 @@ export const WeatherWidget: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [isOffline, setIsOffline] = useState<boolean>(false);
 
-  // macOS Location Popover state
+  // Location Popover state
   const [isPopoverOpen, setIsPopoverOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchResults, setSearchResults] = useState<GeocodingApiResultItem[]>([]);
@@ -109,6 +108,7 @@ export const WeatherWidget: React.FC = () => {
   const contentRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const weatherAbortRef = useRef<AbortController | null>(null);
+  const lastAutoDetectRef = useRef<boolean>(false);
 
   const loadWeatherFromCascade = useCallback(
     async (
@@ -170,6 +170,48 @@ export const WeatherWidget: React.FC = () => {
     [language, strictOfflineMode]
   );
 
+  // Resolve browser geolocation automatically when `useGeolocation` is active
+  useEffect(() => {
+    if (!weather.useGeolocation) {
+      lastAutoDetectRef.current = false;
+      return;
+    }
+    if (strictOfflineMode || lastAutoDetectRef.current) {
+      return;
+    }
+
+    lastAutoDetectRef.current = true;
+    let cancelled = false;
+    void detectCurrentBrowserLocation({
+      language,
+      fallbackCityLabel: t.widgets.weather.currentLocationFallback,
+      offlineMode: strictOfflineMode,
+    }).then((detected) => {
+      if (cancelled || !detected.ok || detected.latitude === undefined || detected.longitude === undefined) {
+        return;
+      }
+      updateWeatherConfig({
+        city: detected.city || t.widgets.weather.currentLocationFallback,
+        admin1: detected.admin1,
+        country: detected.country || '',
+        countryCode: detected.countryCode,
+        latitude: detected.latitude,
+        longitude: detected.longitude,
+        useGeolocation: true,
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    weather.useGeolocation,
+    strictOfflineMode,
+    language,
+    t.widgets.weather.currentLocationFallback,
+    updateWeatherConfig,
+  ]);
+
   // Close popover when clicking outside
   useEffect(() => {
     if (!isPopoverOpen) return;
@@ -193,7 +235,7 @@ export const WeatherWidget: React.FC = () => {
     };
   }, [isPopoverOpen]);
 
-  // 300ms Debounced Open-Meteo Geocoding Search with AbortController
+  // 350ms Debounced Open-Meteo Geocoding Search (count=10, zero API key)
   useEffect(() => {
     const q = searchQuery.trim();
     if (strictOfflineMode || q.length < 2) {
@@ -206,16 +248,15 @@ export const WeatherWidget: React.FC = () => {
     setIsSearchingGeo(true);
     const timer = window.setTimeout(async () => {
       try {
-        const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-          q
-        )}&count=8&language=${language}&format=json`;
-        const res = await fetch(geoUrl, { signal: controller.signal });
-        if (!res.ok) throw new Error('Geocoding error');
-        const json = (await res.json()) as {
-          results?: GeocodingApiResultItem[];
-        };
+        const res = await searchWorldwideLocations({
+          query: q,
+          language,
+          count: GEOCODING_DEFAULT_COUNT,
+          signal: controller.signal,
+          offlineMode: strictOfflineMode,
+        });
         if (!controller.signal.aborted) {
-          setSearchResults(json.results || []);
+          setSearchResults(res.results);
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -226,7 +267,7 @@ export const WeatherWidget: React.FC = () => {
           setIsSearchingGeo(false);
         }
       }
-    }, 300);
+    }, GEOCODING_SEARCH_DEBOUNCE_MS);
 
     return () => {
       window.clearTimeout(timer);
@@ -273,6 +314,7 @@ export const WeatherWidget: React.FC = () => {
     latitude: number;
     longitude: number;
     saveToFavorites?: boolean;
+    useGeolocation?: boolean;
   }) => {
     const currentSaved = Array.isArray(weather.savedLocations)
       ? weather.savedLocations
@@ -306,7 +348,7 @@ export const WeatherWidget: React.FC = () => {
       countryCode: loc.countryCode,
       latitude: Number(loc.latitude.toFixed(4)),
       longitude: Number(loc.longitude.toFixed(4)),
-      useGeolocation: false,
+      useGeolocation: Boolean(loc.useGeolocation),
       savedLocations: updatedSaved,
     });
 
@@ -353,60 +395,32 @@ export const WeatherWidget: React.FC = () => {
     });
   };
 
-  const handleLocateMe = () => {
-    if (!navigator.geolocation) return;
+  const handleLocateMe = async () => {
+    if (strictOfflineMode || isLocating) return;
     setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(4));
-        const lon = Number(pos.coords.longitude.toFixed(4));
-        let resolvedCity = t.widgets.weather.currentLocationFallback;
-        let resolvedCountry = formatCoordinatesShort(lat, lon);
-        let resolvedCode: string | undefined = undefined;
+    const detected = await detectCurrentBrowserLocation({
+      language,
+      fallbackCityLabel: t.widgets.weather.currentLocationFallback,
+      offlineMode: strictOfflineMode,
+    });
+    setIsLocating(false);
 
-        if (!strictOfflineMode) {
-          try {
-            const revRes = await fetch(
-              `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=${language}`
-            );
-            if (revRes.ok) {
-              const revJson = (await revRes.json()) as {
-                address?: {
-                  city?: string;
-                  town?: string;
-                  village?: string;
-                  state?: string;
-                  country?: string;
-                  country_code?: string;
-                };
-              };
-              const addr = revJson.address;
-              if (addr) {
-                resolvedCity =
-                  addr.city || addr.town || addr.village || addr.state || resolvedCity;
-                resolvedCountry = addr.country || resolvedCountry;
-                resolvedCode = addr.country_code?.toUpperCase();
-              }
-            }
-          } catch {
-            // Keep coordinate label fallback
-          }
-        }
-
-        selectLocation({
-          city: resolvedCity,
-          country: resolvedCountry,
-          countryCode: resolvedCode,
-          latitude: lat,
-          longitude: lon,
-          saveToFavorites: true,
-        });
-        setIsLocating(false);
-      },
-      () => {
-        setIsLocating(false);
-      }
-    );
+    if (
+      detected.ok &&
+      detected.latitude !== undefined &&
+      detected.longitude !== undefined
+    ) {
+      selectLocation({
+        city: detected.city || t.widgets.weather.currentLocationFallback,
+        admin1: detected.admin1,
+        country: detected.country || '',
+        countryCode: detected.countryCode,
+        latitude: detected.latitude,
+        longitude: detected.longitude,
+        saveToFavorites: true,
+        useGeolocation: true,
+      });
+    }
   };
 
   const visualCategory = data.category;
@@ -431,12 +445,13 @@ export const WeatherWidget: React.FC = () => {
       id="weather"
       testId="widget-card-weather"
       dataAttributes={{ 'data-display-mode': displayMode }}
-      estimatedWidth={isMini ? 248 : 262}
-      estimatedHeight={isMini ? 60 : 186}
+      estimatedWidth={isMini ? 248 : 280}
+      estimatedHeight={isMini ? 60 : 194}
       elevated={isPopoverOpen}
       onClose={() => toggleWidget('weather', false)}
+      hideCloseButton={!isMini}
       closeButtonPositionClass={
-        isMini ? 'top-1/2 -translate-y-1/2 right-2.5' : 'top-3.5 right-3'
+        isMini ? 'top-1/2 -translate-y-1/2 right-2.5' : 'top-2.5 right-2.5'
       }
       onPositionResolved={(pos, vp) => {
         const nextUp = pos.y > vp.height * 0.45;
@@ -455,252 +470,278 @@ export const WeatherWidget: React.FC = () => {
       className={`macos-desktop-text ${
         isMini
           ? 'px-3 py-2 w-auto min-w-[244px] max-w-[340px]'
-          : 'p-3.5 w-auto min-w-[260px] max-w-[276px]'
+          : 'p-3.5 w-[280px]'
       }`}
     >
-      <div ref={contentRef} className="relative">
-        {isMini ? (
-          /* =========================================================
-           * MINI MODE: 100% Transparent Horizontal Apple Weather Strip
-           * (44x44 live SVG scene + large temperature + full city name)
-           * ========================================================= */
-          <div className="relative z-10 flex items-center gap-3">
-            {/* Live Apple Weather SVG Icon (44x44 px) */}
-            <WeatherSceneIcon
-              category={visualCategory}
-              size={44}
-              animationsEnabled={animationsEnabled}
-            />
-
-            {/* Crisp Tabular Temperature */}
+      {({ triggerClose }) => (
+        <>
+          {/* Full Mode Hover-Only Floating Frosted-Glass Control Capsule (top-2.5 right-2.5) */}
+          {!isMini && (
             <div
-              style={TEXT_SHADOW_STYLE}
-              className="text-2xl font-semibold tracking-tight [font-variant-numeric:tabular-nums] shrink-0"
+              data-testid="weather-header-controls"
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--surface-modal) 84%, transparent)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-primary)',
+                boxShadow: 'var(--tile-shadow)',
+                WebkitBackdropFilter: 'blur(12px) saturate(160%)',
+                textShadow: 'none',
+              }}
+              className="absolute top-2.5 right-2.5 z-30 flex items-center gap-0.5 rounded-xl border p-1 backdrop-blur-md opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-150"
             >
-              {convertCelsius(data.tempC, weather.unit)}°{weather.unit}
-            </div>
-
-            {/* Clickable City Name (No premature ellipsis truncation) & Short Status */}
-            <div className="min-w-0 flex-1">
               <button
                 type="button"
-                onClick={() => setIsPopoverOpen((prev) => !prev)}
-                aria-label={t.widgets.weather.changeLocation}
-                aria-expanded={isPopoverOpen}
-                style={TEXT_SHADOW_STYLE}
-                className="flex items-center gap-1 text-left cursor-pointer focus:outline-none"
+                data-no-drag="true"
+                data-testid="weather-refresh-btn"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void loadWeatherFromCascade(
+                    weather.latitude,
+                    weather.longitude,
+                    weather.city,
+                    weather.country || '',
+                    weather.countryCode
+                  );
+                }}
+                aria-label={t.widgets.weather.refresh}
+                className="p-1.5 rounded-lg macos-row-hover cursor-pointer transition-colors"
               >
-                <MapPin
-                  style={ICON_DROP_SHADOW_STYLE}
-                  className="w-3 h-3 macos-accent-text shrink-0"
-                />
-                <span className="text-xs font-semibold tracking-tight whitespace-nowrap">
-                  {weather.city}
-                </span>
-                <ChevronDown
-                  style={ICON_DROP_SHADOW_STYLE}
-                  className="w-3 h-3 opacity-0 group-hover:opacity-80 transition-opacity shrink-0"
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
                 />
               </button>
-              <div
-                style={TEXT_SHADOW_STYLE}
-                className="text-[11px] font-medium macos-desktop-text-muted whitespace-nowrap pl-4"
+              <button
+                type="button"
+                data-no-drag="true"
+                data-testid="weather-collapse-btn"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  updateWeatherConfig({ displayMode: 'mini' });
+                }}
+                aria-label={t.widgets.weather.switchToMini}
+                className="p-1.5 rounded-lg macos-row-hover cursor-pointer transition-colors"
               >
-                {t.widgets.weather.conditions[visualCategory]}
-              </div>
+                <Minimize2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                data-no-drag="true"
+                data-testid="close-widget-weather"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerClose();
+                }}
+                aria-label={t.app.closeWidgetAria}
+                className="p-1.5 rounded-lg hover:bg-[rgba(255,69,58,0.85)] hover:text-white cursor-pointer transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
+          )}
 
-            {/* Hover-Revealed Mini Controls (°C/°F + Expand to Full Mode; pr-7 leaves inline slot for × close button) */}
-            <div className="flex items-center gap-1 pr-7 shrink-0 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-200">
-              <button
-                type="button"
-                onClick={() =>
-                  updateWeatherConfig({ unit: weather.unit === 'C' ? 'F' : 'C' })
-                }
-                aria-label={t.widgets.weather.toggleUnitAria}
-                style={TEXT_SHADOW_STYLE}
-                className="px-1.5 py-1 rounded-lg macos-desktop-control text-[11px] font-semibold [font-variant-numeric:tabular-nums] cursor-pointer transition-colors"
-              >
-                °{weather.unit}
-              </button>
-              <button
-                type="button"
-                onClick={() => updateWeatherConfig({ displayMode: 'full' })}
-                aria-label={t.widgets.weather.switchToFull}
-                className="p-1.5 rounded-lg macos-desktop-control cursor-pointer transition-colors"
-              >
-                <Maximize2 style={ICON_DROP_SHADOW_STYLE} className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-        ) : (
-          /* =========================================================
-           * FULL MODE: 100% Transparent Detailed Apple Weather Widget
-           * ========================================================= */
-          <div className="relative z-10 space-y-2.5">
-            {/* Header Row: City/Country Selector + Floating Hover-Revealed Controls */}
-            <div className="relative flex items-start justify-between gap-2">
-              <div className="min-w-0 pr-2">
-                <button
-                  type="button"
-                  onClick={() => setIsPopoverOpen((prev) => !prev)}
-                  aria-label={t.widgets.weather.changeLocation}
-                  aria-expanded={isPopoverOpen}
+          <div ref={contentRef} className="relative">
+            {isMini ? (
+              /* =========================================================
+               * MINI MODE: 100% Transparent Horizontal Weather Strip
+               * (44x44 live SVG scene + large temperature + city name)
+               * ========================================================= */
+              <div className="relative z-10 flex items-center gap-3">
+                <WeatherSceneIcon
+                  category={visualCategory}
+                  size={44}
+                  animationsEnabled={animationsEnabled}
+                />
+
+                <div
                   style={TEXT_SHADOW_STYLE}
-                  className="group/city flex flex-col items-start text-left cursor-pointer focus:outline-none max-w-full"
+                  className="text-2xl font-semibold tracking-tight [font-variant-numeric:tabular-nums] shrink-0"
                 >
-                  <div className="flex items-center gap-1.5 max-w-full">
+                  {convertCelsius(data.tempC, weather.unit)}°{weather.unit}
+                </div>
+
+                <div className="min-w-0 flex-1 pr-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsPopoverOpen((prev) => !prev)}
+                    aria-label={t.widgets.weather.changeLocation}
+                    aria-expanded={isPopoverOpen}
+                    style={TEXT_SHADOW_STYLE}
+                    className="flex items-center gap-1 max-w-full text-left cursor-pointer focus:outline-none"
+                  >
                     <MapPin
                       style={ICON_DROP_SHADOW_STYLE}
-                      className="w-3.5 h-3.5 macos-accent-text shrink-0"
+                      className="w-3 h-3 macos-accent-text shrink-0"
                     />
-                    <span className="text-base font-semibold tracking-tight truncate">
+                    <span className="text-xs font-semibold tracking-tight truncate min-w-0">
                       {weather.city}
                     </span>
                     <ChevronDown
                       style={ICON_DROP_SHADOW_STYLE}
-                      className="w-3.5 h-3.5 opacity-0 group-hover:opacity-80 transition-opacity shrink-0"
+                      className="w-3 h-3 opacity-0 group-hover:opacity-80 transition-opacity shrink-0"
                     />
+                  </button>
+                  <div
+                    style={TEXT_SHADOW_STYLE}
+                    className="text-[11px] font-medium macos-desktop-text-muted truncate pl-4"
+                  >
+                    {t.widgets.weather.conditions[visualCategory]}
                   </div>
-                  {weather.country && (
-                    <div className="text-[11px] font-medium macos-desktop-text-muted truncate max-w-full pl-5">
-                      {countryCodeToFlag(weather.countryCode)} {weather.country}
-                    </div>
-                  )}
-                </button>
+                </div>
 
+                {/* Hover-Revealed Expand Control (pr-7 leaves clean inline slot for × close button) */}
+                <div className="flex items-center gap-1 pr-7 shrink-0 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-200">
+                  <button
+                    type="button"
+                    data-testid="weather-expand-btn"
+                    onClick={() => updateWeatherConfig({ displayMode: 'full' })}
+                    aria-label={t.widgets.weather.switchToFull}
+                    className="p-1.5 rounded-lg macos-desktop-control cursor-pointer transition-colors"
+                  >
+                    <Maximize2
+                      style={ICON_DROP_SHADOW_STYLE}
+                      className="w-3 h-3"
+                    />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* =========================================================
+               * FULL MODE: 100% Transparent Detailed Weather Widget
+               * Full-width city/country title (up to 2 lines, zero right reserve)
+               * ========================================================= */
+              <div className="relative z-10 space-y-2.5">
+                {/* Header Row: Full width available to city name */}
+                <div className="w-full min-w-0">
+                  <button
+                    type="button"
+                    data-testid="weather-city-trigger"
+                    onClick={() => setIsPopoverOpen((prev) => !prev)}
+                    aria-label={t.widgets.weather.changeLocation}
+                    aria-expanded={isPopoverOpen}
+                    style={TEXT_SHADOW_STYLE}
+                    className="group/city flex flex-col items-start text-left cursor-pointer focus:outline-none w-full min-w-0"
+                  >
+                    <div className="flex items-start gap-1.5 w-full min-w-0">
+                      <MapPin
+                        style={ICON_DROP_SHADOW_STYLE}
+                        className="w-3.5 h-3.5 macos-accent-text shrink-0 mt-[3px]"
+                      />
+                      <span
+                        data-testid="weather-city-title"
+                        className="text-[16px] font-semibold leading-snug tracking-tight line-clamp-2 break-words min-w-0 flex-1"
+                      >
+                        {weather.city}
+                      </span>
+                    </div>
+                    {weather.country && (
+                      <div className="flex items-center gap-1 text-[11px] font-medium macos-desktop-text-muted w-full pl-5 mt-0.5 min-w-0">
+                        <span className="line-clamp-2 break-words min-w-0">
+                          {countryCodeToFlag(weather.countryCode)}{' '}
+                          {weather.country}
+                        </span>
+                        <ChevronDown
+                          style={ICON_DROP_SHADOW_STYLE}
+                          className="w-3 h-3 opacity-0 group-hover/city:opacity-80 transition-opacity shrink-0"
+                        />
+                      </div>
+                    )}
+                  </button>
+
+                  <div
+                    style={TEXT_SHADOW_STYLE}
+                    className="text-[11px] font-medium macos-desktop-text-muted capitalize mt-0.5 pl-5 truncate"
+                  >
+                    {formattedDate} · {t.widgets.weather.conditions[visualCategory]}
+                  </div>
+                </div>
+
+                {/* Center Row: Live Weather SVG Scene Icon + Main Temperature & Feels Like */}
+                <div className="flex items-center justify-between gap-3 pt-0.5 pl-1">
+                  <div className="flex items-center gap-3">
+                    <WeatherSceneIcon
+                      category={visualCategory}
+                      size={80}
+                      animationsEnabled={animationsEnabled}
+                    />
+                    <div style={TEXT_SHADOW_STYLE}>
+                      <div className="text-4xl font-semibold tracking-tight [font-variant-numeric:tabular-nums] leading-none">
+                        {convertCelsius(data.tempC, weather.unit)}°{weather.unit}
+                      </div>
+                      <div className="text-xs font-medium macos-desktop-text-muted [font-variant-numeric:tabular-nums] mt-1.5 whitespace-nowrap">
+                        {t.widgets.weather.feelsLike}:{' '}
+                        {convertCelsius(data.feelsLikeC, weather.unit)}°
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Metrics Row: Wind & Precipitation */}
                 <div
                   style={TEXT_SHADOW_STYLE}
-                  className="text-[11px] font-medium macos-desktop-text-muted capitalize mt-0.5 pl-5 truncate"
+                  className="grid grid-cols-2 gap-3 pt-1 text-xs pl-1"
                 >
-                  {formattedDate} · {t.widgets.weather.conditions[visualCategory]}
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <Wind
+                      style={ICON_DROP_SHADOW_STYLE}
+                      className="w-3.5 h-3.5 macos-accent-text shrink-0"
+                    />
+                    <span className="macos-desktop-text-muted">
+                      {t.widgets.weather.wind}:
+                    </span>
+                    <span className="font-semibold [font-variant-numeric:tabular-nums]">
+                      {data.windSpeedMs} {t.widgets.weather.windUnit}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <Droplets
+                      style={ICON_DROP_SHADOW_STYLE}
+                      className="w-3.5 h-3.5 macos-accent-text shrink-0"
+                    />
+                    <span className="macos-desktop-text-muted">
+                      {t.widgets.weather.precipitation}:
+                    </span>
+                    <span className="font-semibold [font-variant-numeric:tabular-nums]">
+                      {data.precipitationMm} {t.widgets.weather.precipUnit}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              {/* Hover-Revealed Auxiliary Controls (°C/°F + Refresh + Mini Mode Toggle) */}
-              <div className="absolute top-0 right-7 z-20 flex items-center gap-1 shrink-0 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-200">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateWeatherConfig({ unit: weather.unit === 'C' ? 'F' : 'C' })
-                  }
-                  aria-label={t.widgets.weather.toggleUnitAria}
+                {/* Subtle Provider Attribution & rp5.ru Forecast Link */}
+                <div
                   style={TEXT_SHADOW_STYLE}
-                  className="px-2 py-1 rounded-lg macos-desktop-control text-[11px] font-semibold [font-variant-numeric:tabular-nums] cursor-pointer transition-colors"
+                  className="flex items-center justify-between pt-1 pl-1 text-[11px] macos-desktop-text-muted"
                 >
-                  °{weather.unit}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    loadWeatherFromCascade(
-                      weather.latitude,
-                      weather.longitude,
-                      weather.city,
-                      weather.country || '',
-                      weather.countryCode
-                    )
-                  }
-                  aria-label={t.widgets.weather.refresh}
-                  className="p-1.5 rounded-lg macos-desktop-control cursor-pointer transition-colors"
-                >
-                  <RefreshCw
-                    style={ICON_DROP_SHADOW_STYLE}
-                    className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
-                  />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateWeatherConfig({ displayMode: 'mini' })}
-                  aria-label={t.widgets.weather.switchToMini}
-                  className="p-1.5 rounded-lg macos-desktop-control cursor-pointer transition-colors"
-                >
-                  <Minimize2 style={ICON_DROP_SHADOW_STYLE} className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+                  <span
+                    data-testid="weather-provider-status"
+                    className="[font-variant-numeric:tabular-nums] truncate"
+                  >
+                    {data.provider}
+                    {isOffline ? ` ${t.widgets.weather.cacheTag}` : ''} ·{' '}
+                    {data.updatedAt}
+                  </span>
 
-            {/* Center Row: Apple Weather SVG Scene Icon + Main Temperature & Feels Like */}
-            <div className="flex items-center justify-between gap-3 pt-0.5 pl-1">
-              <div className="flex items-center gap-3">
-                <WeatherSceneIcon
-                  category={visualCategory}
-                  size={80}
-                  animationsEnabled={animationsEnabled}
-                />
-                <div style={TEXT_SHADOW_STYLE}>
-                  <div className="text-4xl font-semibold tracking-tight [font-variant-numeric:tabular-nums] leading-none">
-                    {convertCelsius(data.tempC, weather.unit)}°{weather.unit}
-                  </div>
-                  <div className="text-xs font-medium macos-desktop-text-muted [font-variant-numeric:tabular-nums] mt-1.5 whitespace-nowrap">
-                    {t.widgets.weather.feelsLike}:{' '}
-                    {convertCelsius(data.feelsLikeC, weather.unit)}°
-                  </div>
+                  <a
+                    href={rp5Url}
+                    target={state.settings.openInNewTab ? '_blank' : '_self'}
+                    rel="noopener noreferrer"
+                    data-testid="weather-rp5-link"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openExternalUrl(rp5Url, state.settings.openInNewTab);
+                    }}
+                    className="macos-desktop-text-muted hover:macos-desktop-text underline-offset-2 hover:underline font-medium transition-colors cursor-pointer shrink-0 ml-2"
+                  >
+                    rp5.ru ↗
+                  </a>
                 </div>
               </div>
-            </div>
+            )}
 
-            {/* Metrics Row: Wind & Precipitation */}
-            <div
-              style={TEXT_SHADOW_STYLE}
-              className="grid grid-cols-2 gap-3 pt-1 text-xs pl-1"
-            >
-              <div className="flex items-center gap-1.5 whitespace-nowrap">
-                <Wind
-                  style={ICON_DROP_SHADOW_STYLE}
-                  className="w-3.5 h-3.5 macos-accent-text shrink-0"
-                />
-                <span className="macos-desktop-text-muted">{t.widgets.weather.wind}:</span>
-                <span className="font-semibold [font-variant-numeric:tabular-nums]">
-                  {data.windSpeedMs} {t.widgets.weather.windUnit}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 whitespace-nowrap">
-                <Droplets
-                  style={ICON_DROP_SHADOW_STYLE}
-                  className="w-3.5 h-3.5 macos-accent-text shrink-0"
-                />
-                <span className="macos-desktop-text-muted">
-                  {t.widgets.weather.precipitation}:
-                </span>
-                <span className="font-semibold [font-variant-numeric:tabular-nums]">
-                  {data.precipitationMm} {t.widgets.weather.precipUnit}
-                </span>
-              </div>
-            </div>
-
-            {/* Subtle Provider Attribution & rp5.ru Forecast Link */}
-            <div
-              style={TEXT_SHADOW_STYLE}
-              className="flex items-center justify-between pt-1 pl-1 text-[11px] macos-desktop-text-muted"
-            >
-              <span
-                data-testid="weather-provider-status"
-                className="[font-variant-numeric:tabular-nums] truncate"
-              >
-                {data.provider}
-                {isOffline ? ` ${t.widgets.weather.cacheTag}` : ''}{' '}
-                · {data.updatedAt}
-              </span>
-
-              <a
-                href={rp5Url}
-                target={state.settings.openInNewTab ? '_blank' : '_self'}
-                rel="noopener noreferrer"
-                data-testid="weather-rp5-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  openExternalUrl(rp5Url, state.settings.openInNewTab);
-                }}
-                className="macos-desktop-text-muted hover:macos-desktop-text underline-offset-2 hover:underline font-medium transition-colors cursor-pointer shrink-0 ml-2"
-              >
-                rp5.ru ↗
-              </a>
-            </div>
-          </div>
-        )}
-
-        {/* macOS Popover for City & Country Search + Geolocation + Saved Cities */}
+        {/* Popover for Worldwide City Search + Geolocation + Saved Cities */}
         {isPopoverOpen && (
           <div
             ref={popoverRef}
@@ -729,11 +770,12 @@ export const WeatherWidget: React.FC = () => {
               </button>
             </div>
 
-            {/* Search Input (Open-Meteo Geocoding with 300ms debounce) */}
+            {/* Search Input (Open-Meteo Geocoding with 350ms debounce) */}
             <div className="relative">
               <Search className="w-3.5 h-3.5 macos-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                data-testid="weather-popover-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.widgets.weather.cityPlaceholder}
@@ -743,12 +785,23 @@ export const WeatherWidget: React.FC = () => {
               />
             </div>
 
+            {/* Offline Warning Notice */}
+            {strictOfflineMode && (
+              <div
+                data-testid="weather-popover-offline-notice"
+                className="flex items-start gap-2 rounded-xl macos-input-surface px-3 py-2 text-[11px] text-amber-600 dark:text-amber-400 leading-snug"
+              >
+                <WifiOff className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{t.widgets.weather.offlineSearchDisabled}</span>
+              </div>
+            )}
+
             {/* Use My Location Button */}
             <button
               type="button"
-              onClick={handleLocateMe}
-              disabled={isLocating}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl macos-accent-soft-bg hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] text-xs font-semibold transition-colors cursor-pointer"
+              onClick={() => void handleLocateMe()}
+              disabled={isLocating || strictOfflineMode}
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl macos-accent-soft-bg hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Navigation className="w-3.5 h-3.5" />
               <span>
@@ -759,7 +812,7 @@ export const WeatherWidget: React.FC = () => {
             </button>
 
             {/* Search Results from Open-Meteo Geocoding API */}
-            {searchQuery.trim().length >= 2 && (
+            {!strictOfflineMode && searchQuery.trim().length >= 2 && (
               <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1 border-t macos-border-subtle pt-2">
                 <div className="text-[11px] font-semibold macos-text-muted px-1">
                   {t.widgets.weather.searchResultsTitle}
@@ -775,11 +828,6 @@ export const WeatherWidget: React.FC = () => {
                   </div>
                 ) : (
                   searchResults.map((item) => {
-                    const regionCountry = formatGeocodingRegionCountry(
-                      item.name,
-                      item.admin1,
-                      item.country
-                    );
                     const isFav = savedLocations.some(
                       (s) =>
                         Math.abs(s.latitude - item.latitude) < 0.05 &&
@@ -802,6 +850,7 @@ export const WeatherWidget: React.FC = () => {
                               latitude: item.latitude,
                               longitude: item.longitude,
                               saveToFavorites: true,
+                              useGeolocation: false,
                             })
                           }
                           className="flex-1 min-w-0 text-left cursor-pointer"
@@ -809,8 +858,11 @@ export const WeatherWidget: React.FC = () => {
                           <div className="text-xs font-semibold truncate flex items-center gap-1.5 macos-text-primary">
                             <span>{countryCodeToFlag(item.country_code)}</span>
                             <span className="truncate">
-                              {item.name}
-                              {regionCountry ? ` — ${regionCountry}` : ''}
+                              {formatGeocodingEntryLabel(
+                                item.name,
+                                item.admin1,
+                                item.country
+                              )}
                             </span>
                           </div>
                           <div className="text-[11px] macos-text-muted [font-variant-numeric:tabular-nums]">
@@ -890,6 +942,7 @@ export const WeatherWidget: React.FC = () => {
                             latitude: saved.latitude,
                             longitude: saved.longitude,
                             saveToFavorites: false,
+                            useGeolocation: false,
                           })
                         }
                         className="flex-1 min-w-0 text-left cursor-pointer"
@@ -898,7 +951,7 @@ export const WeatherWidget: React.FC = () => {
                           <span>{countryCodeToFlag(saved.countryCode)}</span>
                           <span className="truncate">
                             {saved.city}
-                            {regionCountry ? ` — ${regionCountry}` : ''}
+                            {regionCountry ? ` · ${regionCountry}` : ''}
                           </span>
                         </div>
                         <div className="text-[11px] macos-text-muted [font-variant-numeric:tabular-nums]">
@@ -926,7 +979,9 @@ export const WeatherWidget: React.FC = () => {
             )}
           </div>
         )}
-      </div>
+          </div>
+        </>
+      )}
     </DesktopDraggable>
   );
 };
