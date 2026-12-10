@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/icons/logo.svg" alt="Nexus Tab" width="84" />
+  <img src="./docs/logo.svg" alt="Nexus Tab" width="84" />
   <h1>Nexus Tab</h1>
   <p>
     Local new-tab start page extension for Chromium-based browsers featuring visual bookmarks, collision-aware widgets, and a web messenger dock.

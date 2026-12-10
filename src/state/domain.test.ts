@@ -2469,6 +2469,223 @@ test('global tab switcher MRU tracker: activation, window focus, close, Alt+Q to
   assert.equal(/\binnerHTML\b|\binsertAdjacentHTML\b|\bouterHTML\b/.test(switcherSrc), false);
 });
 
+import { parseColorRgb, resolveBrandLogoPalette } from '../themes/brandPalette';
+import {
+  syncExtensionToolbarIcon,
+  syncExtensionToolbarIconFromSettings,
+} from '../platform/toolbarIcon';
+
+test('resolveBrandLogoPalette adapts dynamically to Evergreen, Warm Paper, Sonoma Dusk, Graphite Mono, and custom accents', () => {
+  const hexPattern = /^#[0-9a-f]{6}$/i;
+
+  const evergreen = resolveBrandLogoPalette(THEMES['evergreen'], 'theme', '#007aff');
+  const warmPaper = resolveBrandLogoPalette(THEMES['warm-paper'], 'theme', '#007aff');
+  const sonomaDusk = resolveBrandLogoPalette(THEMES['sonoma-dusk'], 'theme', '#007aff');
+  const graphiteMono = resolveBrandLogoPalette(THEMES['graphite-mono'], 'theme', '#007aff');
+  const customPink = resolveBrandLogoPalette(THEMES['macos-dark'], 'custom', '#ec4899');
+
+  for (const palette of [evergreen, warmPaper, sonomaDusk, graphiteMono, customPink]) {
+    assert.match(palette.bgStart, hexPattern);
+    assert.match(palette.bgEnd, hexPattern);
+    assert.match(palette.inactiveTab, hexPattern);
+    assert.match(palette.windowSurface, hexPattern);
+    assert.match(palette.dot, hexPattern);
+    assert.equal(palette.tiles.length, 4);
+    for (const tile of palette.tiles) {
+      assert.match(tile, hexPattern);
+    }
+    // 4 tiles should not collapse to a single flat color
+    assert.equal(new Set(palette.tiles).size >= 3, true);
+  }
+
+  // Dark vs light window & outline tokens
+  assert.equal(evergreen.contrast, 'dark');
+  assert.equal(evergreen.windowSurface, '#f8fafc');
+  assert.equal(evergreen.windowBorder, null);
+
+  assert.equal(warmPaper.contrast, 'light');
+  assert.equal(warmPaper.windowSurface, '#ffffff');
+  assert.ok(warmPaper.windowBorder && hexPattern.test(warmPaper.windowBorder));
+  assert.ok(warmPaper.squircleBorder && hexPattern.test(warmPaper.squircleBorder));
+
+  // No hardcoded blue leakage on Evergreen, Warm Paper, Sonoma Dusk, or Custom Pink
+  for (const p of [evergreen, warmPaper, sonomaDusk, customPink]) {
+    assert.notEqual(p.bgStart, '#091026');
+    assert.notEqual(p.bgEnd, '#163578');
+    assert.notEqual(p.dot, '#06d6f7');
+  }
+
+  // Evergreen stays emerald-green dominant (G > R and G > B on tiles)
+  const [egR, egG, egB] = parseColorRgb(evergreen.tiles[0]);
+  assert.ok(egG > egR && egG > egB, `Expected evergreen tile to be green-dominant, got ${evergreen.tiles[0]}`);
+
+  // Sonoma Dusk stays warm orange/amber (R > G > B)
+  const [sdR, sdG, sdB] = parseColorRgb(sonomaDusk.tiles[0]);
+  assert.ok(sdR > sdG && sdG > sdB, `Expected sonoma-dusk tile to be warm-dominant, got ${sonomaDusk.tiles[0]}`);
+
+  // Warm Paper stays warm terracotta/amber (R > B)
+  const [wpR, , wpB] = parseColorRgb(warmPaper.tiles[0]);
+  assert.ok(wpR > wpB, `Expected warm-paper tile to be warm terracotta, got ${warmPaper.tiles[0]}`);
+
+  // Graphite Mono stays strictly monochrome grayscale and keeps readable contrast against #f8fafc
+  for (const hex of [graphiteMono.dot, ...graphiteMono.tiles]) {
+    const [r, g, b] = parseColorRgb(hex);
+    const chromaSpread = Math.max(r, g, b) - Math.min(r, g, b);
+    assert.ok(chromaSpread <= 6, `Expected graphite-mono swatch ${hex} to be monochrome, spread=${chromaSpread}`);
+    const maxChannel = Math.max(r, g, b);
+    assert.ok(maxChannel < 185, `Expected graphite-mono swatch ${hex} to keep crisp contrast on light window`);
+  }
+});
+
+test('syncExtensionToolbarIcon gracefully no-ops in web preview and calls chrome.action.setIcon when available', async () => {
+  const g = globalThis as unknown as {
+    chrome?: {
+      action?: {
+        setIcon?: (
+          details: { imageData: Record<number, ImageData> },
+          cb?: () => void
+        ) => void;
+      };
+      runtime?: { lastError?: { message?: string } };
+    };
+    OffscreenCanvas?: unknown;
+  };
+  const prevChrome = g.chrome;
+  const prevOffscreenCanvas = g.OffscreenCanvas;
+
+  try {
+    // Web preview (no chrome.action.setIcon)
+    g.chrome = undefined;
+    const palette = resolveBrandLogoPalette(THEMES['evergreen'], 'theme', '#007aff');
+    assert.equal(await syncExtensionToolbarIcon(palette), false);
+
+    // Extension SW / Browser environment with mocked OffscreenCanvas + chrome.action.setIcon
+    const recordedCalls: Array<{ sizes: number[]; filledPixels: number }> = [];
+
+    class FakeOffscreenCanvas {
+      width: number;
+      height: number;
+      constructor(width: number, height: number) {
+        this.width = width;
+        this.height = height;
+      }
+      getContext() {
+        const size = this.width;
+        const gradMock = { addColorStop: () => undefined };
+        return {
+          clearRect: () => undefined,
+          save: () => undefined,
+          restore: () => undefined,
+          scale: () => undefined,
+          createLinearGradient: () => gradMock,
+          beginPath: () => undefined,
+          moveTo: () => undefined,
+          lineTo: () => undefined,
+          arcTo: () => undefined,
+          arc: () => undefined,
+          closePath: () => undefined,
+          fill: () => undefined,
+          stroke: () => undefined,
+          fillStyle: '',
+          strokeStyle: '',
+          lineWidth: 1,
+          getImageData: (_x: number, _y: number, w: number, h: number) =>
+            ({
+              width: w,
+              height: h,
+              data: new Uint8ClampedArray(w * h * 4).fill(255),
+            }) as unknown as ImageData,
+        };
+      }
+    }
+
+    g.OffscreenCanvas = FakeOffscreenCanvas;
+    g.chrome = {
+      runtime: {},
+      action: {
+        setIcon: (details, cb) => {
+          const sizes = Object.keys(details.imageData)
+            .map(Number)
+            .sort((a, b) => a - b);
+          const img32 = details.imageData[32] as unknown as {
+            width: number;
+            height: number;
+            data: Uint8ClampedArray;
+          };
+          assert.equal(img32.width, 32);
+          assert.equal(img32.height, 32);
+          recordedCalls.push({ sizes, filledPixels: img32.data.length / 4 });
+          cb?.();
+        },
+      },
+    };
+
+    const syncedDirect = await syncExtensionToolbarIcon(palette);
+    assert.equal(syncedDirect, true);
+
+    const syncedSettings = await syncExtensionToolbarIconFromSettings(
+      { theme: 'warm-paper', accentColor: 'amber', customAccentColor: '#f59e0b' },
+      true
+    );
+    assert.equal(syncedSettings, true);
+    assert.equal(recordedCalls.length, 2);
+    assert.deepEqual(recordedCalls[0].sizes, [16, 32]);
+    assert.deepEqual(recordedCalls[1].sizes, [16, 32]);
+  } finally {
+    g.chrome = prevChrome;
+    g.OffscreenCanvas = prevOffscreenCanvas;
+  }
+});
+
+test('zero-dependency generate-icons.mjs, docs/logo.svg, README references, and PNG dimensions match spec', () => {
+  const logoSvgPath = path.resolve(process.cwd(), 'docs/logo.svg');
+  assert.equal(fs.existsSync(logoSvgPath), true);
+  const logoSvg = fs.readFileSync(logoSvgPath, 'utf8');
+  assert.ok(logoSvg.includes('viewBox="0 0 512 512"'));
+  assert.equal(/<script/i.test(logoSvg), false);
+
+  for (const docFile of ['README.md', 'README.en.md']) {
+    const content = fs.readFileSync(path.resolve(process.cwd(), docFile), 'utf8');
+    assert.ok(content.includes('./docs/logo.svg'), `${docFile} must reference ./docs/logo.svg`);
+  }
+
+  const genScript = fs.readFileSync(
+    path.resolve(process.cwd(), 'scripts/generate-icons.mjs'),
+    'utf8'
+  );
+  for (const forbiddenPkg of ['sharp', 'canvas', '@resvg/resvg-js']) {
+    assert.equal(
+      genScript.includes(forbiddenPkg),
+      false,
+      `generate-icons.mjs must not depend on ${forbiddenPkg}`
+    );
+  }
+  assert.ok(genScript.includes("node:fs") && genScript.includes("node:zlib"));
+
+  const pkgJson = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
+  ) as { scripts?: { build?: string } };
+  assert.equal(
+    pkgJson.scripts?.build,
+    'node scripts/generate-icons.mjs && vite build'
+  );
+
+  // Verify public/icons/icon-{16,32,48,128}.png have valid PNG signatures & exact IHDR dimensions
+  for (const size of [16, 32, 48, 128]) {
+    const pngPath = path.resolve(process.cwd(), `public/icons/icon-${size}.png`);
+    assert.equal(fs.existsSync(pngPath), true, `Missing ${pngPath}`);
+    const buf = fs.readFileSync(pngPath);
+    assert.deepEqual(
+      Array.from(buf.subarray(0, 8)),
+      [137, 80, 78, 71, 13, 10, 26, 10]
+    );
+    assert.equal(buf.toString('ascii', 12, 16), 'IHDR');
+    assert.equal(buf.readUInt32BE(16), size);
+    assert.equal(buf.readUInt32BE(20), size);
+  }
+});
+
+
 
 
 

@@ -40,6 +40,25 @@
   --calc-btn-fn-bg: rgba(62, 70, 92, 0.90);
   --calc-btn-op-bg: #0a84ff;
   --scrollbar-thumb: rgba(148, 163, 184, 0.35);
+  --brand-logo-bg-start: color-mix(in srgb, var(--accent) 16%, var(--surface-card));
+  --brand-logo-bg-end: color-mix(in srgb, var(--accent) 30%, var(--surface-modal));
+  --brand-logo-squircle-border: var(--border-subtle);
+  --brand-logo-inactive-tab: color-mix(in srgb, var(--accent) 24%, var(--surface-modal));
+  --brand-logo-window: #ffffff;
+  --brand-logo-window-border: var(--border-subtle);
+  --brand-logo-dot: oklch(from var(--accent) clamp(0.54, calc(l + 0.04), 0.72) c calc(h + 12));
+  --brand-logo-tile-1: oklch(from var(--accent) clamp(0.50, l, 0.66) c calc(h - 14));
+  --brand-logo-tile-2: oklch(from var(--accent) clamp(0.45, calc(l - 0.06), 0.62) c calc(h + 18));
+  --brand-logo-tile-3: oklch(from var(--accent) clamp(0.39, calc(l - 0.14), 0.54) calc(c * 0.92) calc(h - 6));
+  --brand-logo-tile-4: oklch(from var(--accent) clamp(0.55, calc(l + 0.04), 0.70) calc(c * 0.88) calc(h + 28));
+}
+
+html.dark {
+  --brand-logo-bg-start: color-mix(in srgb, var(--accent) 26%, #090d16);
+  --brand-logo-bg-end: color-mix(in srgb, var(--accent) 52%, #111827);
+  --brand-logo-squircle-border: color-mix(in srgb, var(--accent) 28%, transparent);
+  --brand-logo-window: #f8fafc;
+  --brand-logo-window-border: transparent;
 }
 
 body {

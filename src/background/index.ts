@@ -12,6 +12,7 @@ import {
   resolveConcreteTheme,
   ThemeId,
 } from '../themes/themes';
+import { syncExtensionToolbarIconFromSettings } from '../platform/toolbarIcon';
 import {
   isValidTabId,
   pickToggleTargetTab,
@@ -103,6 +104,14 @@ interface ChromeRuntimePortApi {
   storage?: {
     session?: ChromeSessionArea;
     local?: ChromeSessionArea;
+    onChanged?: {
+      addListener: (
+        listener: (
+          changes: Record<string, { newValue?: unknown }>,
+          areaName: string
+        ) => void
+      ) => void;
+    };
   };
 }
 
@@ -363,37 +372,98 @@ function buildPalette(
   };
 }
 
+interface StoredSettingsSnapshot {
+  theme?: unknown;
+  accentColor?: unknown;
+  customAccentColor?: unknown;
+  language?: unknown;
+}
+
+function parseRawStoredState(raw: unknown): { settings?: StoredSettingsSnapshot } | undefined {
+  if (!raw) return undefined;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === 'object') {
+        return parsed as { settings?: StoredSettingsSnapshot };
+      }
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  if (typeof raw === 'object') {
+    return raw as { settings?: StoredSettingsSnapshot };
+  }
+  return undefined;
+}
+
+async function readStoredSettingsFromLocal(): Promise<{
+  themeMode: ThemeId;
+  accentColor: AccentPresetId;
+  customAccentColor: string;
+  language: ReturnType<typeof normalizeLanguageCode>;
+}> {
+  const chromeApi = getChrome();
+  const res = await readStorageArea(chromeApi?.storage?.local, [APP_STORAGE_KEY]);
+  const rawState = parseRawStoredState(res[APP_STORAGE_KEY]);
+  const settings = rawState?.settings;
+
+  return {
+    themeMode: normalizeThemeId(settings?.theme, 'macos-dark'),
+    accentColor:
+      typeof settings?.accentColor === 'string'
+        ? (settings.accentColor as AccentPresetId)
+        : 'theme',
+    customAccentColor:
+      typeof settings?.customAccentColor === 'string'
+        ? settings.customAccentColor
+        : '#007aff',
+    language: normalizeLanguageCode(settings?.language, 'en'),
+  };
+}
+
+async function syncToolbarIconFromRawState(rawStateValue?: unknown): Promise<void> {
+  if (rawStateValue !== undefined) {
+    const parsed = parseRawStoredState(rawStateValue);
+    const settings = parsed?.settings;
+    await syncExtensionToolbarIconFromSettings(
+      {
+        theme: normalizeThemeId(settings?.theme, 'macos-dark'),
+        accentColor:
+          typeof settings?.accentColor === 'string'
+            ? (settings.accentColor as AccentPresetId)
+            : 'theme',
+        customAccentColor:
+          typeof settings?.customAccentColor === 'string'
+            ? settings.customAccentColor
+            : '#007aff',
+      },
+      true
+    );
+    return;
+  }
+
+  const stored = await readStoredSettingsFromLocal();
+  await syncExtensionToolbarIconFromSettings(
+    {
+      theme: stored.themeMode,
+      accentColor: stored.accentColor,
+      customAccentColor: stored.customAccentColor,
+    },
+    true
+  );
+}
+
 async function loadSwitcherAppearance(): Promise<{
   themeMode: ThemeId;
   darkPalette: SwitcherThemePalette;
   lightPalette: SwitcherThemePalette;
   labels: SwitcherPayload['labels'];
 }> {
-  const chromeApi = getChrome();
-  const res = await readStorageArea(chromeApi?.storage?.local, [APP_STORAGE_KEY]);
-  const rawState = res[APP_STORAGE_KEY] as
-    | {
-        settings?: {
-          theme?: unknown;
-          accentColor?: unknown;
-          customAccentColor?: unknown;
-          language?: unknown;
-        };
-      }
-    | undefined;
-
-  const settings = rawState?.settings;
-  const themeMode = normalizeThemeId(settings?.theme, 'macos-dark');
-  const accentColor =
-    typeof settings?.accentColor === 'string'
-      ? (settings.accentColor as AccentPresetId)
-      : 'theme';
-  const customAccentColor =
-    typeof settings?.customAccentColor === 'string'
-      ? settings.customAccentColor
-      : '#007aff';
-  const lang = normalizeLanguageCode(settings?.language, 'en');
-  const dict = getDictionary(lang);
+  const { themeMode, accentColor, customAccentColor, language } =
+    await readStoredSettingsFromLocal();
+  const dict = getDictionary(language);
 
   return {
     themeMode,
@@ -501,12 +571,21 @@ function registerBackgroundListeners(): void {
   const chromeApi = getChrome();
   if (!chromeApi) return;
 
+  void syncToolbarIconFromRawState();
+
   chromeApi.runtime?.onInstalled?.addListener(() => {
     void syncMruFromOpenTabs();
+    void syncToolbarIconFromRawState();
   });
 
   chromeApi.runtime?.onStartup?.addListener(() => {
     void syncMruFromOpenTabs();
+    void syncToolbarIconFromRawState();
+  });
+
+  chromeApi.storage?.onChanged?.addListener((changes, areaName) => {
+    if (areaName !== 'local' || !(APP_STORAGE_KEY in changes)) return;
+    void syncToolbarIconFromRawState(changes[APP_STORAGE_KEY]?.newValue);
   });
 
   chromeApi.tabs?.onActivated?.addListener((activeInfo) => {

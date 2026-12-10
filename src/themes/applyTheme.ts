@@ -5,6 +5,8 @@ import {
   resolveDesktopTextTokens,
   ThemeDefinition,
 } from './themes';
+import { resolveBrandLogoPalette } from './brandPalette';
+import { syncExtensionToolbarIcon } from '../platform/toolbarIcon';
 
 /**
  * Apply all active theme CSS custom properties and `.dark` class to `document.documentElement`.
@@ -102,4 +104,11 @@ export function applyThemeCssVariablesToDocument(
   root.style.setProperty('--calc-btn-fn-bg', tokens.calcBtnFnBg);
   root.style.setProperty('--calc-btn-op-bg', accentTokens.accent);
   root.style.setProperty('--scrollbar-thumb', tokens.scrollbarThumb);
+
+  const toolbarPalette = resolveBrandLogoPalette(
+    activeTheme,
+    settings.accentColor,
+    settings.customAccentColor
+  );
+  void syncExtensionToolbarIcon(toolbarPalette);
 }
