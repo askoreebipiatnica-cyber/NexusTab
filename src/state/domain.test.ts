@@ -18,6 +18,20 @@ import {
   reorderSpeedDialItems,
 } from './domain';
 import { SpeedDialItem } from './types';
+import {
+  extractDisplayDomain,
+  pickToggleTargetTab,
+  prioritizeWindowActiveTab,
+  reconcileMruOrder,
+  recordActivatedTab,
+  removeClosedTabFromMru,
+  sanitizeTabFavicon,
+  sortTabsByMruOrder,
+} from '../background/mru';
+import {
+  filterOverlayTabs,
+  sanitizeOverlayFavicon,
+} from '../content/tabSwitcher';
 
 test('normalizeUrl and extractDomain handle raw domains and full URLs', () => {
   assert.equal(normalizeUrl('github.com'), 'https://github.com');
@@ -2355,6 +2369,106 @@ test('local 127.0.0.1 DPI proxy adapter, settings sanitization, and static botto
   );
   unregisterLayoutRect('static-dpi-button', true);
 });
+
+test('global tab switcher MRU tracker: activation, window focus, close, Alt+Q toggle, filter, XSS & manifest guards', () => {
+  // 1. Chronological activation order (latest always index 0, deduplicated)
+  let mru = recordActivatedTab([], 10);
+  mru = recordActivatedTab(mru, 20);
+  mru = recordActivatedTab(mru, 30);
+  mru = recordActivatedTab(mru, 10);
+  assert.deepEqual(mru, [10, 30, 20]);
+
+  // 2. Removing closed tab preserves remaining order
+  mru = removeClosedTabFromMru(mru, 30);
+  assert.deepEqual(mru, [10, 20]);
+
+  // 3. Reconcile with open tabs drops stale IDs & appends newly discovered tabs by lastAccessed
+  const openTabs = [
+    {
+      id: 10,
+      windowId: 1,
+      title: 'GitHub',
+      url: 'https://github.com/pulls',
+      favIconUrl: 'https://github.com/favicon.ico',
+      active: true,
+      lastAccessed: 1000,
+    },
+    {
+      id: 20,
+      windowId: 1,
+      title: 'MDN CSS',
+      url: 'https://www.developer.mozilla.org/en-US/docs/Web/CSS',
+      favIconUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', // unsafe SVG data URL blocked
+      active: false,
+      lastAccessed: 900,
+    },
+    {
+      id: 40,
+      windowId: 2,
+      title: 'Telegram Web',
+      url: 'https://web.telegram.org/k/',
+      active: true,
+      lastAccessed: 950,
+    },
+  ];
+
+  const reconciled = reconcileMruOrder([999, 20, 10], openTabs);
+  assert.deepEqual(reconciled, [20, 10, 40]);
+
+  // 4. Switching OS window focus promotes that window's active tab to index 0
+  const afterWindowFocus = prioritizeWindowActiveTab(reconciled, openTabs, 2);
+  assert.deepEqual(afterWindowFocus, [40, 20, 10]);
+
+  // 5. Alt+Q toggle selects previous MRU tab (index 1 if index 0 is current active)
+  const toggleTarget = pickToggleTargetTab(afterWindowFocus, openTabs, 40);
+  assert.equal(toggleTarget?.id, 20);
+
+  // Toggling back from 20 when 20 became top -> selects 40
+  const mruAfterToggle = recordActivatedTab(afterWindowFocus, 20);
+  const toggleBack = pickToggleTargetTab(mruAfterToggle, openTabs, 20);
+  assert.equal(toggleBack?.id, 40);
+
+  // 6. Sorted switcher entries sanitize favicons & compute window/domain metadata
+  const sortedEntries = sortTabsByMruOrder(mruAfterToggle, openTabs, 1, 20);
+  assert.deepEqual(
+    sortedEntries.map((t) => t.id),
+    [20, 40, 10]
+  );
+  assert.equal(sortedEntries[0].active, true);
+  assert.equal(sortedEntries[0].isCurrentWindow, true);
+  assert.equal(sortedEntries[0].favIconUrl, undefined); // SVG data URI stripped
+  assert.equal(sortedEntries[0].domain, 'developer.mozilla.org');
+  assert.equal(sortedEntries[1].isCurrentWindow, false);
+  assert.equal(sortedEntries[2].favIconUrl, 'https://github.com/favicon.ico');
+
+  // 7. Helper guards
+  assert.equal(extractDisplayDomain('chrome://extensions/shortcuts'), 'chrome://extensions');
+  assert.equal(sanitizeTabFavicon('javascript:alert(1)'), undefined);
+  assert.equal(sanitizeOverlayFavicon('data:text/html,<script>1</script>'), undefined);
+  assert.equal(filterOverlayTabs(sortedEntries, 'tele').length, 1);
+  assert.equal(filterOverlayTabs(sortedEntries, 'github.com')[0]?.id, 10);
+
+  // 8. Manifest MV3 background + scripting + Alt+Q / Alt+W commands check
+  const manifestPath = path.resolve(process.cwd(), 'manifest.json');
+  const manifestJson = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+    background?: { service_worker?: string; type?: string };
+    permissions?: string[];
+    commands?: Record<string, { suggested_key?: { default?: string } }>;
+  };
+  assert.equal(manifestJson.background?.service_worker, 'background.js');
+  assert.equal(manifestJson.background?.type, 'module');
+  assert.equal(manifestJson.permissions?.includes('scripting'), true);
+  assert.equal(manifestJson.commands?.['toggle-last-tab']?.suggested_key?.default, 'Alt+Q');
+  assert.equal(manifestJson.commands?.['open-tab-switcher']?.suggested_key?.default, 'Alt+W');
+
+  // 9. Strict XSS static check on Shadow DOM overlay source (zero innerHTML / insertAdjacentHTML)
+  const switcherSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/content/tabSwitcher.ts'),
+    'utf8'
+  );
+  assert.equal(/\binnerHTML\b|\binsertAdjacentHTML\b|\bouterHTML\b/.test(switcherSrc), false);
+});
+
 
 
 

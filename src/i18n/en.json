@@ -188,7 +188,15 @@
       "dpiProtocol": "Local proxy protocol",
       "dpiPort": "Local port",
       "dpiHostLabel": "Local host",
-      "dpiHint": "Enter the protocol and port configured in your local PC utility (usually SOCKS5 on port 1080). All traffic stays strictly on your device."
+      "dpiHint": "Enter the protocol and port configured in your local PC utility (usually SOCKS5 on port 1080). All traffic stays strictly on your device.",
+      "quickSwitcherTitle": "Quick Tab Switcher (MRU)",
+      "quickSwitcherDesc": "Switch between recently used tabs across all browser windows from any webpage.",
+      "quickSwitcherToggleLabel": "Instant toggle to previous tab",
+      "quickSwitcherToggleDesc": "Switches back and forth between the two most recently used tabs (works even on system pages).",
+      "quickSwitcherOverlayLabel": "Floating tab switcher overlay",
+      "quickSwitcherOverlayDesc": "Opens a themed list of open tabs sorted by recent use with live search and quick close.",
+      "quickSwitcherCustomizeBtn": "Customize Shortcuts",
+      "quickSwitcherWebPreviewHint": "Shortcut customization opens the browser extensions shortcuts page once Nexus Tab is installed as an extension."
     },
     "widgets": {
       "subtitle": "All widgets are disabled by default to keep your first screen pure. Toggle desired cards below.",
@@ -450,5 +458,14 @@
     "tooltipActive": "Local proxy 127.0.0.1:{port} ({protocol}) active",
     "tooltipInactive": "Enable local DPI proxy (127.0.0.1:{port})",
     "ariaToggle": "Toggle local DPI proxy"
+  },
+  "tabSwitcher": {
+    "searchPlaceholder": "Filter open tabs by title or site...",
+    "footerHint": "↑↓ / Tab select · Enter switch · Del close · Esc cancel",
+    "emptySearch": "No matching open tabs",
+    "currentBadge": "Current",
+    "otherWindowBadge": "Other window",
+    "closeTabAria": "Close tab",
+    "tabsCount": "{count} tabs"
   }
 }

@@ -1,3 +1,4 @@
+import * as esbuild from 'esbuild';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
@@ -25,6 +26,85 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([lenBuf, typeBuf, data, crcBuf]);
 }
 
+function inRoundedRect(
+  u: number,
+  v: number,
+  rx0: number,
+  ry0: number,
+  w: number,
+  h: number,
+  r: number
+): boolean {
+  if (u < rx0 || u > rx0 + w || v < ry0 || v > ry0 + h) return false;
+  const cx0 = rx0 + r;
+  const cx1 = rx0 + w - r;
+  const cy0 = ry0 + r;
+  const cy1 = ry0 + h - r;
+  const dx = u < cx0 ? cx0 - u : u > cx1 ? u - cx1 : 0;
+  const dy = v < cy0 ? cy0 - v : v > cy1 ? v - cy1 : 0;
+  return dx * dx + dy * dy <= r * r;
+}
+
+function sampleNexusLogo512(
+  u: number,
+  v: number
+): readonly [number, number, number] | null {
+  // 1. Base rounded squircle with vertical gradient (#091026 -> #163578)
+  if (!inRoundedRect(u, v, 0, 0, 512, 512, 112)) {
+    return null;
+  }
+  const t = Math.max(0, Math.min(1, v / 512));
+  let r = 9 + t * (22 - 9);
+  let g = 16 + t * (53 - 16);
+  let b = 38 + t * (120 - 38);
+
+  // 2. Inactive right tab (#1E2D50)
+  if (inRoundedRect(u, v, 252, 96, 144, 76, 24)) {
+    r = 30;
+    g = 45;
+    b = 80;
+  }
+
+  // 3. Active left tab (#F3F6FA)
+  if (v <= 160 && inRoundedRect(u, v, 116, 96, 140, 88, 24)) {
+    r = 243;
+    g = 246;
+    b = 250;
+  }
+
+  // 4. Cyan dot on active tab (#06D6F7)
+  const ddx = u - 152;
+  const ddy = v - 130;
+  if (ddx * ddx + ddy * ddy <= 14 * 14) {
+    r = 6;
+    g = 214;
+    b = 247;
+  }
+
+  // 5. Main window container (#F3F6FA)
+  if (inRoundedRect(u, v, 92, 160, 328, 256, 34)) {
+    r = 243;
+    g = 246;
+    b = 250;
+  }
+
+  // 6. 2x2 rounded bookmark tiles
+  if (inRoundedRect(u, v, 152, 187, 92, 92, 20)) {
+    return [8, 178, 212];
+  }
+  if (inRoundedRect(u, v, 268, 187, 92, 92, 20)) {
+    return [37, 99, 235];
+  }
+  if (inRoundedRect(u, v, 152, 299, 92, 92, 20)) {
+    return [15, 139, 125];
+  }
+  if (inRoundedRect(u, v, 268, 299, 92, 92, 20)) {
+    return [91, 97, 230];
+  }
+
+  return [r, g, b];
+}
+
 function createNexusSquirclePng(size: number): Buffer {
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   const ihdr = Buffer.alloc(13);
@@ -37,44 +117,43 @@ function createNexusSquirclePng(size: number): Buffer {
   ihdr[12] = 0;
 
   const raw = Buffer.alloc(size * (1 + size * 4));
-  const half = size / 2;
-  const radius = size * 0.24;
-  const margin = Math.max(1, size * 0.04);
-  const boxHalf = half - margin;
+  const sub = 4;
+  const subTotal = sub * sub;
 
   for (let y = 0; y < size; y += 1) {
     const rowStart = y * (1 + size * 4);
     raw[rowStart] = 0; // filter type 0
     for (let x = 0; x < size; x += 1) {
       const px = rowStart + 1 + x * 4;
-      const dx = Math.abs(x + 0.5 - half);
-      const dy = Math.abs(y + 0.5 - half);
-      const qx = Math.max(dx - (boxHalf - radius), 0);
-      const qy = Math.max(dy - (boxHalf - radius), 0);
-      const dist = Math.hypot(qx, qy) - radius;
+      let sumR = 0;
+      let sumG = 0;
+      let sumB = 0;
+      let hit = 0;
 
-      if (dist > 0.7) {
+      for (let sy = 0; sy < sub; sy += 1) {
+        const v = ((y + (sy + 0.5) / sub) / size) * 512;
+        for (let sx = 0; sx < sub; sx += 1) {
+          const u = ((x + (sx + 0.5) / sub) / size) * 512;
+          const color = sampleNexusLogo512(u, v);
+          if (color) {
+            sumR += color[0];
+            sumG += color[1];
+            sumB += color[2];
+            hit += 1;
+          }
+        }
+      }
+
+      if (hit === 0) {
         raw[px] = 0;
         raw[px + 1] = 0;
         raw[px + 2] = 0;
         raw[px + 3] = 0;
-        continue;
-      }
-
-      const alpha = dist <= 0 ? 255 : Math.max(0, Math.round((0.7 - dist) / 0.7 * 255));
-      const t = (x + y) / (2 * size);
-      // 4-point Nexus diamond highlight in center
-      const starDist = (Math.abs(x + 0.5 - half) + Math.abs(y + 0.5 - half)) / size;
-      if (starDist < 0.24) {
-        raw[px] = 255;
-        raw[px + 1] = 255;
-        raw[px + 2] = 255;
-        raw[px + 3] = alpha;
       } else {
-        raw[px] = Math.round(14 + t * 52);
-        raw[px + 1] = Math.round(115 + t * 40);
-        raw[px + 2] = Math.round(235 + (1 - t) * 20);
-        raw[px + 3] = alpha;
+        raw[px] = Math.round(sumR / hit);
+        raw[px + 1] = Math.round(sumG / hit);
+        raw[px + 2] = Math.round(sumB / hit);
+        raw[px + 3] = Math.round((hit / subTotal) * 255);
       }
     }
   }
@@ -100,7 +179,7 @@ export default defineConfig(() => {
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
-        closeBundle(error?: Error): void {
+        closeBundle: async (error?: Error): Promise<void> => {
           if (error) {
             return;
           }
@@ -123,6 +202,25 @@ export default defineConfig(() => {
               const target = path.resolve(distIcons, `icon-${size}.png`);
               fs.writeFileSync(target, createNexusSquirclePng(size));
             }
+            // Build MV3 Service Worker & standalone Shadow DOM overlay without shared chunks
+            await esbuild.build({
+              entryPoints: [path.resolve(__dirname, 'src/background/index.ts')],
+              outfile: path.resolve(distDir, 'background.js'),
+              bundle: true,
+              format: 'esm',
+              platform: 'browser',
+              target: 'es2022',
+              minify: true,
+            });
+            await esbuild.build({
+              entryPoints: [path.resolve(__dirname, 'src/content/tabSwitcher.ts')],
+              outfile: path.resolve(distDir, 'tab-switcher.js'),
+              bundle: true,
+              format: 'iife',
+              platform: 'browser',
+              target: 'es2022',
+              minify: true,
+            });
           }
         },
       },

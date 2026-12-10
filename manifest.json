@@ -11,12 +11,31 @@
     "default_popup": "popup.html",
     "default_title": "Nexus Tab"
   },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "commands": {
+    "toggle-last-tab": {
+      "suggested_key": {
+        "default": "Alt+Q"
+      },
+      "description": "Quick toggle between the two most recently used tabs"
+    },
+    "open-tab-switcher": {
+      "suggested_key": {
+        "default": "Alt+W"
+      },
+      "description": "Open floating tab switcher overlay"
+    }
+  },
   "permissions": [
     "storage",
     "unlimitedStorage",
     "tabs",
     "favicon",
-    "proxy"
+    "proxy",
+    "scripting"
   ],
   "optional_permissions": [
     "bookmarks"

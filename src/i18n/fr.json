@@ -188,7 +188,15 @@
       "dpiProtocol": "Protocole proxy local",
       "dpiPort": "Port local",
       "dpiHostLabel": "Adresse locale",
-      "dpiHint": "Indiquez le protocole et le port de votre utilitaire local (souvent SOCKS5 et port 1080). Rien n'est envoyé à l'extérieur."
+      "dpiHint": "Indiquez le protocole et le port de votre utilitaire local (souvent SOCKS5 et port 1080). Rien n'est envoyé à l'extérieur.",
+      "quickSwitcherTitle": "Bascule rapide d'onglets (MRU)",
+      "quickSwitcherDesc": "Passez instantanément d'un onglet récent à l'autre dans toutes vos fenêtres depuis n'importe quelle page.",
+      "quickSwitcherToggleLabel": "Revenir aussitôt à l'onglet précédent",
+      "quickSwitcherToggleDesc": "Bascule entre les deux derniers onglets utilisés (fonctionne aussi sur les pages système).",
+      "quickSwitcherOverlayLabel": "Ouvrir le sélecteur flottant d'onglets",
+      "quickSwitcherOverlayDesc": "Affiche vos onglets classés par utilisation récente avec recherche en direct et fermeture par Suppr.",
+      "quickSwitcherCustomizeBtn": "Personnaliser les raccourcis",
+      "quickSwitcherWebPreviewHint": "La gestion des raccourcis s'ouvre sur la page des extensions une fois Nexus Tab installé comme extension."
     },
     "widgets": {
       "subtitle": "Tous les widgets sont désactivés par défaut pour garder l'écran épuré. Activez ceux voulus ci-dessous.",
@@ -450,5 +458,14 @@
     "tooltipActive": "Proxy local 127.0.0.1:{port} ({protocol}) actif",
     "tooltipInactive": "Activer le proxy DPI local (127.0.0.1:{port})",
     "ariaToggle": "Activer ou désactiver le proxy DPI local"
+  },
+  "tabSwitcher": {
+    "searchPlaceholder": "Filtrer les onglets ouverts par titre ou site...",
+    "footerHint": "↑↓ / Tab choisir · Enter ouvrir · Del fermer · Esc annuler",
+    "emptySearch": "Aucun onglet ouvert correspondant",
+    "currentBadge": "Actuel",
+    "otherWindowBadge": "Autre fenêtre",
+    "closeTabAria": "Fermer l'onglet",
+    "tabsCount": "{count} onglets"
   }
 }

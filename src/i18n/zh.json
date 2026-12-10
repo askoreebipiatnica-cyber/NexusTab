@@ -188,7 +188,15 @@
       "dpiProtocol": "本地代理协议",
       "dpiPort": "本地端口",
       "dpiHostLabel": "本地地址",
-      "dpiHint": "填写电脑上本地程序设置中的协议和端口（通常为 SOCKS5，端口 1080）。所有流量仅在本机流转，绝不上传。"
+      "dpiHint": "填写电脑上本地程序设置中的协议和端口（通常为 SOCKS5，端口 1080）。所有流量仅在本机流转，绝不上传。",
+      "quickSwitcherTitle": "全局标签页快速切换",
+      "quickSwitcherDesc": "在任意网页上使用全局快捷键，快速在所有浏览器窗口的最近使用标签页之间切换。",
+      "quickSwitcherToggleLabel": "立即切换回上一个标签页",
+      "quickSwitcherToggleDesc": "在最近使用的两个标签页之间快速来回切换（系统页面同样可用）。",
+      "quickSwitcherOverlayLabel": "打开悬浮标签页切换列表",
+      "quickSwitcherOverlayDesc": "按最近访问顺序列出打开的标签页，支持实时搜索与快捷键关闭。",
+      "quickSwitcherCustomizeBtn": "自定义快捷键",
+      "quickSwitcherWebPreviewHint": "将 Nexus Tab 安装为浏览器扩展后，即可直接打开扩展快捷键设置页面。"
     },
     "widgets": {
       "subtitle": "为保持初始画面简洁，所有小组件默认关闭。可在下方按需开启。",
@@ -450,5 +458,14 @@
     "tooltipActive": "本地代理 127.0.0.1:{port} ({protocol}) 已启用",
     "tooltipInactive": "启用本地 DPI 代理 (127.0.0.1:{port})",
     "ariaToggle": "切换本地 DPI 代理"
+  },
+  "tabSwitcher": {
+    "searchPlaceholder": "按标题或网站筛选打开的标签页...",
+    "footerHint": "↑↓ / Tab 选择 · Enter 切换 · Del 关闭 · Esc 取消",
+    "emptySearch": "未找到匹配的打开标签页",
+    "currentBadge": "当前",
+    "otherWindowBadge": "其他窗口",
+    "closeTabAria": "关闭标签页",
+    "tabsCount": "{count} 个标签页"
   }
 }

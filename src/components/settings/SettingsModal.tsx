@@ -29,6 +29,7 @@ import {
   Shield,
   WifiOff,
   Globe,
+  Keyboard,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { WALLPAPER_PRESETS, SEARCH_ENGINES } from '../../state/domain';
@@ -53,6 +54,8 @@ import {
 } from '../../i18n';
 import { compressImageFile, isSafeRasterDataUrl } from '../../platform/imageUtils';
 import { LOCAL_PROXY_HOST, sanitizeDpiPort } from '../../platform/proxyAdapter';
+import { openExtensionShortcutsPage } from '../../platform/tabs';
+import { BrandLogo } from '../BrandLogo';
 import { MessengerTileIcon } from '../dock/MessengerIcons';
 import {
   ParsedImportBundle,
@@ -111,6 +114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [dpiPortDraft, setDpiPortDraft] = useState<string>(() =>
     String(state.settings.dpiProxyPort ?? 1080)
   );
+  const [shortcutsPreviewNotice, setShortcutsPreviewNotice] = useState(false);
 
   useEffect(() => {
     setDpiPortDraft(String(state.settings.dpiProxyPort ?? 1080));
@@ -361,8 +365,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </nav>
           </div>
 
-          <div className="hidden md:block px-2 pt-3 border-t macos-border-subtle text-[11px] macos-text-muted">
-            Nexus Tab · Manifest V3
+          <div className="hidden md:flex items-center gap-2 px-2 pt-3 border-t macos-border-subtle text-[11px] macos-text-muted">
+            <BrandLogo size={20} />
+            <span>Nexus Tab · Manifest V3</span>
           </div>
         </aside>
 
@@ -1420,6 +1425,76 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </select>
                 </div>
 
+                {/* Global Quick Tab Switcher (Alt+Q / Alt+W) */}
+                <div
+                  data-testid="settings-quick-switcher-card"
+                  className="pt-4 border-t macos-border-subtle space-y-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Keyboard className="w-4 h-4 macos-accent-text shrink-0" />
+                      <span className="text-xs font-semibold macos-text-primary">
+                        {t.settings.bookmarks.quickSwitcherTitle}
+                      </span>
+                    </div>
+                    <p className="text-[11px] macos-text-muted leading-relaxed">
+                      {t.settings.bookmarks.quickSwitcherDesc}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="macos-input-surface px-3 py-2.5 rounded-xl flex items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-xs font-medium macos-text-primary">
+                          {t.settings.bookmarks.quickSwitcherToggleLabel}
+                        </div>
+                        <div className="text-[11px] macos-text-muted leading-snug">
+                          {t.settings.bookmarks.quickSwitcherToggleDesc}
+                        </div>
+                      </div>
+                      <kbd className="macos-card px-2 py-1 rounded-lg border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary shrink-0">
+                        Alt + Q
+                      </kbd>
+                    </div>
+
+                    <div className="macos-input-surface px-3 py-2.5 rounded-xl flex items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-xs font-medium macos-text-primary">
+                          {t.settings.bookmarks.quickSwitcherOverlayLabel}
+                        </div>
+                        <div className="text-[11px] macos-text-muted leading-snug">
+                          {t.settings.bookmarks.quickSwitcherOverlayDesc}
+                        </div>
+                      </div>
+                      <kbd className="macos-card px-2 py-1 rounded-lg border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary shrink-0">
+                        Alt + W
+                      </kbd>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <button
+                      type="button"
+                      data-testid="customize-shortcuts-btn"
+                      onClick={() => {
+                        const opened = openExtensionShortcutsPage();
+                        if (!opened) {
+                          setShortcutsPreviewNotice(true);
+                        }
+                      }}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold macos-input-surface macos-row-hover border macos-border-subtle cursor-pointer"
+                    >
+                      <Keyboard className="w-3.5 h-3.5 macos-accent-text" />
+                      <span>{t.settings.bookmarks.quickSwitcherCustomizeBtn}</span>
+                    </button>
+                    {shortcutsPreviewNotice && (
+                      <p className="text-[11px] macos-text-muted leading-relaxed">
+                        {t.settings.bookmarks.quickSwitcherWebPreviewHint}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
                 {/* Local DPI / Proxy Block */}
                 <div
                   data-testid="settings-dpi-card"
@@ -2076,7 +2151,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {/* Chrome Extension Unpacked Build & Load Instructions */}
                 <div className="macos-card-surface p-4 rounded-2xl space-y-2.5">
                   <div className="flex items-center gap-2 text-xs font-semibold">
-                    <Terminal className="w-4 h-4 macos-accent-text" />
+                    <BrandLogo size={18} />
                     <span>{t.settings.data.extensionGuideTitle}</span>
                   </div>
                   <div className="space-y-1.5 text-xs macos-text-secondary leading-relaxed">

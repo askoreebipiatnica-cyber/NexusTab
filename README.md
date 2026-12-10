@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/icons/icon-128.png" alt="Nexus Tab" width="84" />
+  <img src="public/icons/logo.svg" alt="Nexus Tab" width="84" />
   <h1>Nexus Tab</h1>
   <p>
     Локальная стартовая страница новой вкладки для браузеров на базе Chromium с визуальными закладками, виджетами и нижней панелью мессенджеров.

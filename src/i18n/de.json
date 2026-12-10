@@ -188,7 +188,15 @@
       "dpiProtocol": "Lokales Proxy-Protokoll",
       "dpiPort": "Lokaler Port",
       "dpiHostLabel": "Lokale Adresse",
-      "dpiHint": "Geben Sie Protokoll und Port aus den Einstellungen Ihres PC-Programms ein (meist SOCKS5 und Port 1080). Es werden keine Daten nach außen gesendet."
+      "dpiHint": "Geben Sie Protokoll und Port aus den Einstellungen Ihres PC-Programms ein (meist SOCKS5 und Port 1080). Es werden keine Daten nach außen gesendet.",
+      "quickSwitcherTitle": "Schneller Tab-Umschalter (MRU)",
+      "quickSwitcherDesc": "Wechseln Sie auf jeder Webseite blitzschnell zwischen zuletzt genutzten Tabs aller Fenster.",
+      "quickSwitcherToggleLabel": "Sofort zum vorherigen Tab wechseln",
+      "quickSwitcherToggleDesc": "Wechselt direkt zwischen den beiden zuletzt aktiven Tabs hin und her (auch auf Systemseiten).",
+      "quickSwitcherOverlayLabel": "Schwebenden Tab-Umschalter öffnen",
+      "quickSwitcherOverlayDesc": "Zeigt eine nach letzter Nutzung sortierte Tab-Liste mit Live-Suche und schnellem Schließen per Entf.",
+      "quickSwitcherCustomizeBtn": "Tastenkürzel anpassen",
+      "quickSwitcherWebPreviewHint": "Nach der Installation als Browser-Erweiterung öffnet diese Schaltfläche die Tastenkürzel-Verwaltung."
     },
     "widgets": {
       "subtitle": "Für einen klaren Startbildschirm sind alle Widgets standardmäßig deaktiviert. Unten aktivieren.",
@@ -450,5 +458,14 @@
     "tooltipActive": "Lokaler Proxy 127.0.0.1:{port} ({protocol}) aktiv",
     "tooltipInactive": "Lokalen DPI-Proxy aktivieren (127.0.0.1:{port})",
     "ariaToggle": "Lokalen DPI-Proxy umschalten"
+  },
+  "tabSwitcher": {
+    "searchPlaceholder": "Offene Tabs nach Titel oder Website filtern...",
+    "footerHint": "↑↓ / Tab wählen · Enter wechseln · Del schließen · Esc abbrechen",
+    "emptySearch": "Keine passenden offenen Tabs gefunden",
+    "currentBadge": "Aktuell",
+    "otherWindowBadge": "Anderes Fenster",
+    "closeTabAria": "Tab schließen",
+    "tabsCount": "{count} Tabs"
   }
 }

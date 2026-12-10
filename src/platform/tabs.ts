@@ -229,3 +229,17 @@ export async function closeDuplicateBrowserTabs(
   return removed.length;
 }
 
+export function openExtensionShortcutsPage(): boolean {
+  const api = getChromeTabsApi();
+  if (api && typeof api.create === 'function') {
+    try {
+      api.create({ url: 'chrome://extensions/shortcuts' });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+

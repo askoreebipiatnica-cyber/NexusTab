@@ -188,7 +188,15 @@
       "dpiProtocol": "ローカルプロキシプロトコル",
       "dpiPort": "ローカルポート",
       "dpiHostLabel": "ローカルホスト",
-      "dpiHint": "PC 上のツール設定と同じプロトコルとポート（通常は SOCKS5 / 1080）を指定してください。通信は端末内のみで処理されます。"
+      "dpiHint": "PC 上のツール設定と同じプロトコルとポート（通常は SOCKS5 / 1080）を指定してください。通信は端末内のみで処理されます。",
+      "quickSwitcherTitle": "クイックタブ切り替え（MRU）",
+      "quickSwitcherDesc": "すべてのウィンドウで開いているタブを、どのWebページからでもショートカットで瞬時に切り替えられます。",
+      "quickSwitcherToggleLabel": "直前のタブへ瞬時に切り替え",
+      "quickSwitcherToggleDesc": "最近使用した2つのタブを交互に切り替えます（システムページ上でも動作します）。",
+      "quickSwitcherOverlayLabel": "フローティングタブ切り替えを開く",
+      "quickSwitcherOverlayDesc": "最近使った順のタブ一覧を表示し、リアルタイム検索や Del キーでのタブ終了に対応します。",
+      "quickSwitcherCustomizeBtn": "ショートカットを変更",
+      "quickSwitcherWebPreviewHint": "Nexus Tab をブラウザ拡張機能としてインストールすると、拡張機能のショートカット設定画面を開けます。"
     },
     "widgets": {
       "subtitle": "スタート画面をシンプルに保つため、初期状態ではすべてのウィジェットが無効です。必要なものをオンにしてください。",
@@ -450,5 +458,14 @@
     "tooltipActive": "ローカルプロキシ 127.0.0.1:{port} ({protocol}) 有効",
     "tooltipInactive": "ローカル DPI プロキシを有効にする (127.0.0.1:{port})",
     "ariaToggle": "ローカル DPI プロキシを切り替え"
+  },
+  "tabSwitcher": {
+    "searchPlaceholder": "開いているタブをタイトルやサイトで検索...",
+    "footerHint": "↑↓ / Tab 選択 · Enter 切替 · Del 閉じる · Esc 閉じる",
+    "emptySearch": "一致する開いているタブがありません",
+    "currentBadge": "現在",
+    "otherWindowBadge": "別ウィンドウ",
+    "closeTabAria": "タブを閉じる",
+    "tabsCount": "{count} 件のタブ"
   }
 }

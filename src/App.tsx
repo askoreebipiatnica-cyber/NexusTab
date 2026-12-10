@@ -28,6 +28,7 @@ import { ActiveWidgetsLayer } from './widgets/WidgetRegistry';
 import { NexusLogo } from './components/brand/NexusLogo';
 import { useStaticObstacleZone } from './components/layout/DesktopDraggable';
 import { isSafeRasterDataUrl } from './platform/imageUtils';
+import './content/tabSwitcher';
 import { resolveCustomWallpaperLayers } from './utils/wallpaper';
 import { MessengerDock } from './components/dock/MessengerDock';
 import { MessengerEditorModal } from './components/dock/MessengerEditorModal';

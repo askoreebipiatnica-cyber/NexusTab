@@ -188,7 +188,15 @@
       "dpiProtocol": "Protocolo proxy local",
       "dpiPort": "Puerto local",
       "dpiHostLabel": "Host local",
-      "dpiHint": "Indique el protocolo y puerto configurados en su PC (normalmente SOCKS5 en puerto 1080). El tráfico permanece siempre en su equipo."
+      "dpiHint": "Indique el protocolo y puerto configurados en su PC (normalmente SOCKS5 en puerto 1080). El tráfico permanece siempre en su equipo.",
+      "quickSwitcherTitle": "Cambio rápido de pestañas (MRU)",
+      "quickSwitcherDesc": "Salte al instante entre pestañas recientes de todas las ventanas desde cualquier página web.",
+      "quickSwitcherToggleLabel": "Alternar al instante a la pestaña anterior",
+      "quickSwitcherToggleDesc": "Alterna entre las dos pestañas usadas más recientemente (funciona incluso en páginas del sistema).",
+      "quickSwitcherOverlayLabel": "Abrir selector flotante de pestañas",
+      "quickSwitcherOverlayDesc": "Muestra una lista ordenada por uso reciente con búsqueda instantánea y cierre rápido con Supr.",
+      "quickSwitcherCustomizeBtn": "Personalizar atajos",
+      "quickSwitcherWebPreviewHint": "La configuración de atajos se abre en la página de extensiones cuando Nexus Tab está instalado como extensión."
     },
     "widgets": {
       "subtitle": "Todos los widgets están desactivados por defecto para mantener limpia la pantalla inicial. Actívelos abajo.",
@@ -450,5 +458,14 @@
     "tooltipActive": "Proxy local 127.0.0.1:{port} ({protocol}) activo",
     "tooltipInactive": "Activar proxy DPI local (127.0.0.1:{port})",
     "ariaToggle": "Alternar proxy DPI local"
+  },
+  "tabSwitcher": {
+    "searchPlaceholder": "Filtrar pestañas abiertas por título o sitio...",
+    "footerHint": "↑↓ / Tab elegir · Enter cambiar · Del cerrar · Esc cancelar",
+    "emptySearch": "No hay pestañas abiertas que coincidan",
+    "currentBadge": "Actual",
+    "otherWindowBadge": "Otra ventana",
+    "closeTabAria": "Cerrar pestaña",
+    "tabsCount": "{count} pestañas"
   }
 }
