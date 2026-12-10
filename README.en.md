@@ -68,21 +68,6 @@
 
 ## Support the Project
 
-If you find Nexus Tab useful, you can support ongoing development (replace the placeholder links below with your own):
+If **Nexus Tab** is useful in your daily workflow, you can support further development:
 
-<p>
-  <a href="https://boosty.to/YOUR_USERNAME">
-    <img src="https://img.shields.io/badge/Boosty-Support-F15F2C?style=for-the-badge" alt="Boosty" />
-  </a>
-  <a href="https://pay.cloudtips.ru/p/YOUR_ID">
-    <img src="https://img.shields.io/badge/CloudTips_%2F_YooMoney-Support-10B981?style=for-the-badge" alt="CloudTips / YooMoney" />
-  </a>
-</p>
-
-<details>
-  <summary>Crypto (TON / USDT)</summary>
-
-- **TON:** `UQxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
-- **USDT (TRC20 / TON):** `Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
-
-</details>
+[![CloudTips](https://img.shields.io/badge/CloudTips-Support_Project_(RU)-10B981?style=for-the-badge)](https://pay.cloudtips.ru/p/c4c96973)

@@ -68,21 +68,6 @@
 
 ## Поддержать проект
 
-Если расширение оказалось полезным, вы можете поддержать разработку (замените плейсхолдеры ниже на свои ссылки):
+Если расширение **Nexus Tab** оказалось полезным, вы можете поддержать дальнейшую разработку:
 
-<p>
-  <a href="https://boosty.to/YOUR_USERNAME">
-    <img src="https://img.shields.io/badge/Boosty-Support-F15F2C?style=for-the-badge" alt="Boosty" />
-  </a>
-  <a href="https://pay.cloudtips.ru/p/YOUR_ID">
-    <img src="https://img.shields.io/badge/CloudTips_%2F_%D0%AEMoney-Support-10B981?style=for-the-badge" alt="CloudTips / ЮMoney" />
-  </a>
-</p>
-
-<details>
-  <summary>Crypto (TON / USDT)</summary>
-
-- **TON:** `UQxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
-- **USDT (TRC20 / TON):** `Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
-
-</details>
+[![CloudTips](https://img.shields.io/badge/CloudTips-Поддержать_проект_(РФ)-10B981?style=for-the-badge)](https://pay.cloudtips.ru/p/c4c96973)
