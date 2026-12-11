@@ -2907,3 +2907,34 @@ test('Weather expand/collapse collision resolution across all 4 corners, DPI but
   // Above calculator (y=500): 420 + 60 + 14 = 494 <= 500 -> fits cleanly without jumping!
   assert.deepEqual(collapsedMiniPos, { x: 24, y: 420 });
 });
+
+import { buildPreviewSvgFallback } from '../../scripts/capture-preview.mjs';
+
+test('docs/preview.png (1440x900) and SVG fallback exist, README links resolve without 404, and contain zero forbidden brand copy', () => {
+  const previewPngPath = path.resolve(process.cwd(), 'docs/preview.png');
+  assert.equal(fs.existsSync(previewPngPath), true, 'docs/preview.png must exist');
+  const buf = fs.readFileSync(previewPngPath);
+  assert.deepEqual(Array.from(buf.subarray(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(buf.readUInt32BE(16), 1440);
+  assert.equal(buf.readUInt32BE(20), 900);
+
+  const svgFallback = buildPreviewSvgFallback();
+  assert.ok(svgFallback.includes('viewBox="0 0 1440 900"'));
+  assert.equal(/<script/i.test(svgFallback), false);
+
+  const forbiddenBrands = /\b(macos|macbook|apple|vivaldi|speed dial 2)\b/i;
+  for (const readmeFile of ['README.md', 'README.en.md']) {
+    const content = fs.readFileSync(path.resolve(process.cwd(), readmeFile), 'utf8');
+    assert.ok(content.includes('./docs/preview.png'), `${readmeFile} must link to ./docs/preview.png`);
+    assert.equal(forbiddenBrands.test(content), false, `${readmeFile} must not mention forbidden third-party brands`);
+    const localRefs = Array.from(content.matchAll(/\.\/docs\/([a-zA-Z0-9._-]+)/g)).map((m) => m[1]);
+    for (const fileRef of localRefs) {
+      assert.equal(
+        fs.existsSync(path.resolve(process.cwd(), 'docs', fileRef)),
+        true,
+        `${readmeFile} references missing docs/${fileRef}`
+      );
+    }
+  }
+});
+
