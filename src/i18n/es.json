@@ -69,7 +69,10 @@
     "duplicatesCountSummary": "Duplicadas: {count}",
     "removeDuplicates": "Eliminar duplicados",
     "removedDuplicatesNotice": "Duplicados cerrados: {count}",
-    "noDuplicatesNotice": "No se encontraron pestañas duplicadas"
+    "noDuplicatesNotice": "No se encontraron pestañas duplicadas",
+    "exportAllToDesktop": "Guardar pestañas abiertas en el escritorio",
+    "exportAllResultNotice": "Se guardaron {count} pestañas en el escritorio",
+    "exportAllAlreadySavedNotice": "Todas las pestañas abiertas ya están en este escritorio"
   },
   "contextMenu": {
     "open": "Abrir sitio web",
@@ -91,6 +94,14 @@
       "widgets": "Widgets",
       "data": "Datos y copia",
       "about": "Acerca de"
+    },
+    "shortcuts": {
+      "title": "Atajos de teclado",
+      "quickSwitcher": "Cambio rápido de pestañas",
+      "searchEverywhere": "Buscar en todo",
+      "newTab": "Nueva pestaña",
+      "closeOrCancel": "Cerrar ventana / cancelar arrastre",
+      "customizeInBrowserBtn": "Cambiar atajos en el navegador"
     },
     "messengers": {
       "showDock": "Mostrar barra inferior de mensajería",
@@ -377,7 +388,9 @@
     "applyBtn": "Importar ahora",
     "successTitle": "Importación completada",
     "successHint": "Todos los sitios importados se añadieron a tu Speed Dial con iconos automáticos.",
-    "doneBtn": "Listo"
+    "doneBtn": "Listo",
+    "directBrowserSuccessToast": "Añadido al escritorio: {bookmarks} enlaces, {folders} carpetas",
+    "directBrowserNoNewToast": "No hay marcadores nuevos — todos los enlaces ya están en este escritorio"
   },
   "widgets": {
     "weather": {

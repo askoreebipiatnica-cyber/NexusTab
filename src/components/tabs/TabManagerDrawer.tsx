@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Layers,
   CopyX,
+  FolderInput,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { BrowserTabItem, ClosedTabItem } from '../../state/types';
@@ -34,7 +35,7 @@ interface TabManagerDrawerProps {
 }
 
 export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onClose }) => {
-  const { t, addBookmark, activeWorkspace } = useApp();
+  const { t, addBookmark, activeWorkspace, exportOpenTabsToDesktop } = useApp();
   const [openTabs, setOpenTabs] = useState<BrowserTabItem[]>([]);
   const [closedTabs, setClosedTabs] = useState<ClosedTabItem[]>([]);
   const [filterQuery, setFilterQuery] = useState('');
@@ -62,6 +63,17 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
       timersRef.current = [];
     };
   }, [isOpen, refreshTabs]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -108,6 +120,32 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
     const tid = window.setTimeout(() => {
       setDedupNotice(null);
     }, 3200);
+    timersRef.current.push(tid);
+  };
+
+  const handleExportAllTabsToDesktop = async () => {
+    const latestTabs = await queryOpenTabs();
+    setOpenTabs(latestTabs);
+    const res = exportOpenTabsToDesktop(latestTabs);
+    if (res.addedCount > 0) {
+      const addedMap: Record<number, boolean> = {};
+      for (const tab of latestTabs) {
+        addedMap[tab.id] = true;
+      }
+      setAddedTabIds((prev) => ({ ...prev, ...addedMap }));
+      setDedupNotice(
+        formatText(t.tabs.exportAllResultNotice, { count: res.addedCount })
+      );
+      const resetBadgesTid = window.setTimeout(() => {
+        setAddedTabIds({});
+      }, 2200);
+      timersRef.current.push(resetBadgesTid);
+    } else {
+      setDedupNotice(t.tabs.exportAllAlreadySavedNotice);
+    }
+    const tid = window.setTimeout(() => {
+      setDedupNotice(null);
+    }, 3400);
     timersRef.current.push(tid);
   };
 
@@ -220,8 +258,22 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
           </div>
         )}
 
+        {/* Quick Export All Open Tabs to Active Workspace */}
+        <div className="mt-3">
+          <button
+            type="button"
+            data-testid="export-open-tabs-btn"
+            disabled={openTabs.length === 0}
+            onClick={() => void handleExportAllTabsToDesktop()}
+            className="macos-accent-bg w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold shadow-sm cursor-pointer disabled:opacity-50"
+          >
+            <FolderInput className="w-4 h-4 shrink-0" />
+            <span>{t.tabs.exportAllToDesktop}</span>
+          </button>
+        </div>
+
         {/* Search Input */}
-        <div className="my-3.5 relative">
+        <div className="my-3 relative">
           <Search className="w-4 h-4 macos-text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"

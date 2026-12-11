@@ -69,7 +69,10 @@
     "duplicatesCountSummary": "Doublons : {count}",
     "removeDuplicates": "Supprimer doublons",
     "removedDuplicatesNotice": "Doublons fermés : {count}",
-    "noDuplicatesNotice": "Aucun onglet en double trouvé"
+    "noDuplicatesNotice": "Aucun onglet en double trouvé",
+    "exportAllToDesktop": "Enregistrer les onglets sur le bureau",
+    "exportAllResultNotice": "{count} onglets enregistrés sur le bureau",
+    "exportAllAlreadySavedNotice": "Tous les onglets ouverts sont déjà sur ce bureau"
   },
   "contextMenu": {
     "open": "Ouvrir le site",
@@ -91,6 +94,14 @@
       "widgets": "Widgets",
       "data": "Données & transfert",
       "about": "À propos"
+    },
+    "shortcuts": {
+      "title": "Raccourcis clavier",
+      "quickSwitcher": "Bascule rapide d'onglets",
+      "searchEverywhere": "Rechercher partout",
+      "newTab": "Nouvel onglet",
+      "closeOrCancel": "Fermer la fenêtre / annuler le glisser",
+      "customizeInBrowserBtn": "Modifier les raccourcis dans le navigateur"
     },
     "messengers": {
       "showDock": "Afficher la barre inférieure de messagerie",
@@ -377,7 +388,9 @@
     "applyBtn": "Importer",
     "successTitle": "Importation terminée",
     "successHint": "Tous les sites importés ont été ajoutés à votre Speed Dial avec icônes automatiques.",
-    "doneBtn": "Terminé"
+    "doneBtn": "Terminé",
+    "directBrowserSuccessToast": "Ajouté au bureau : {bookmarks} liens, {folders} dossiers",
+    "directBrowserNoNewToast": "Aucun nouveau favori — tous les liens sont déjà sur ce bureau"
   },
   "widgets": {
     "weather": {

@@ -69,7 +69,10 @@
     "duplicatesCountSummary": "Duplicates: {count}",
     "removeDuplicates": "Remove duplicates",
     "removedDuplicatesNotice": "Closed duplicates: {count}",
-    "noDuplicatesNotice": "No duplicate tabs found"
+    "noDuplicatesNotice": "No duplicate tabs found",
+    "exportAllToDesktop": "Save open tabs to desktop",
+    "exportAllResultNotice": "Saved {count} open tabs to desktop",
+    "exportAllAlreadySavedNotice": "All open tabs are already saved on this desktop"
   },
   "contextMenu": {
     "open": "Open Website",
@@ -91,6 +94,14 @@
       "widgets": "Widgets",
       "data": "Data & Transfer",
       "about": "About"
+    },
+    "shortcuts": {
+      "title": "Keyboard Shortcuts",
+      "quickSwitcher": "Quick Tab Switcher",
+      "searchEverywhere": "Search everywhere",
+      "newTab": "New tab",
+      "closeOrCancel": "Close window / cancel drag",
+      "customizeInBrowserBtn": "Customize shortcuts in browser"
     },
     "messengers": {
       "showDock": "Show Bottom Messenger Dock",
@@ -377,7 +388,9 @@
     "applyBtn": "Import Now",
     "successTitle": "Import completed successfully",
     "successHint": "All imported sites have been added to your Speed Dial with automatic site icons.",
-    "doneBtn": "Done"
+    "doneBtn": "Done",
+    "directBrowserSuccessToast": "Added to desktop: {bookmarks} links, {folders} folders",
+    "directBrowserNoNewToast": "No new bookmarks — all links are already on this desktop"
   },
   "widgets": {
     "weather": {

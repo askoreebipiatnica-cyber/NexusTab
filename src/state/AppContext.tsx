@@ -71,6 +71,12 @@ import {
   loadUpdateCache,
   UpdateCheckResult,
 } from '../services/updateChecker';
+import {
+  importOpenTabsToActiveWorkspace,
+  importParsedBookmarksDirectToActiveWorkspace,
+  requestAndReadBrowserBookmarks,
+} from '../import/importers';
+import { formatText } from '../i18n';
 import { generateUniqueId } from '../utils/id';
 
 export const computeUpdatedSettings = applyAtomicThemeSettings;
@@ -150,6 +156,22 @@ interface AppContextValue {
   isCheckingUpdates: boolean;
   checkUpdatesNow: () => Promise<UpdateCheckResult>;
   dismissAvailableUpdate: (version: string) => Promise<void>;
+  directImportNotice: { message: string; id: number } | null;
+  dismissDirectImportNotice: () => void;
+  exportOpenTabsToDesktop: (
+    tabs: ReadonlyArray<{ title: string; url: string }>
+  ) => {
+    addedCount: number;
+    skippedDuplicatesCount: number;
+    skippedSystemCount: number;
+  };
+  importBrowserBookmarksToDesktop: () => Promise<{
+    status: 'ok' | 'permission_denied' | 'unsupported_env' | 'error';
+    bookmarksAdded: number;
+    foldersAdded: number;
+    duplicatesSkipped: number;
+    message?: string;
+  }>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -175,11 +197,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     id: number;
   } | null>(null);
   const workspaceMoveTimerRef = useRef<number | null>(null);
+  const [directImportNotice, setDirectImportNotice] = useState<{
+    message: string;
+    id: number;
+  } | null>(null);
+  const directImportTimerRef = useRef<number | null>(null);
+  const stateRef = useRef<NexusAppState>(state);
+  stateRef.current = state;
 
   useEffect(() => {
     return () => {
       if (workspaceMoveTimerRef.current !== null) {
         window.clearTimeout(workspaceMoveTimerRef.current);
+      }
+      if (directImportTimerRef.current !== null) {
+        window.clearTimeout(directImportTimerRef.current);
       }
     };
   }, []);
@@ -1010,6 +1042,92 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   }, []);
 
+  const dismissDirectImportNotice = useCallback(() => {
+    if (directImportTimerRef.current !== null) {
+      window.clearTimeout(directImportTimerRef.current);
+      directImportTimerRef.current = null;
+    }
+    setDirectImportNotice(null);
+  }, []);
+
+  const showDirectImportNotice = useCallback((message: string) => {
+    if (directImportTimerRef.current !== null) {
+      window.clearTimeout(directImportTimerRef.current);
+    }
+    setDirectImportNotice({ message, id: Date.now() });
+    directImportTimerRef.current = window.setTimeout(() => {
+      setDirectImportNotice(null);
+      directImportTimerRef.current = null;
+    }, 3400);
+  }, []);
+
+  const exportOpenTabsToDesktop = useCallback(
+    (tabs: ReadonlyArray<{ title: string; url: string }>) => {
+      const current = stateRef.current;
+      const extOrigin =
+        typeof window !== 'undefined' &&
+        (window.location.protocol === 'chrome-extension:' ||
+          window.location.protocol === 'moz-extension:')
+          ? window.location.origin
+          : undefined;
+      const result = importOpenTabsToActiveWorkspace(tabs, current, extOrigin);
+      if (result.addedCount > 0) {
+        stateRef.current = result.nextState;
+        setState(result.nextState);
+      }
+      const dict = getDictionary(current.settings.language);
+      showDirectImportNotice(
+        result.addedCount > 0
+          ? formatText(dict.tabs.exportAllResultNotice, { count: result.addedCount })
+          : dict.tabs.exportAllAlreadySavedNotice
+      );
+      return {
+        addedCount: result.addedCount,
+        skippedDuplicatesCount: result.skippedDuplicatesCount,
+        skippedSystemCount: result.skippedSystemCount,
+      };
+    },
+    [showDirectImportNotice]
+  );
+
+  const importBrowserBookmarksToDesktop = useCallback(async () => {
+    const readResult = await requestAndReadBrowserBookmarks();
+    if (readResult.status !== 'ok') {
+      return {
+        status: readResult.status,
+        bookmarksAdded: 0,
+        foldersAdded: 0,
+        duplicatesSkipped: 0,
+        message: readResult.status === 'error' ? readResult.message : undefined,
+      };
+    }
+
+    const current = stateRef.current;
+    const applied = importParsedBookmarksDirectToActiveWorkspace(
+      readResult.bundle,
+      current
+    );
+    if (applied.bookmarksAdded > 0 || applied.foldersAdded > 0) {
+      stateRef.current = applied.nextState;
+      setState(applied.nextState);
+    }
+    const dict = getDictionary(current.settings.language);
+    showDirectImportNotice(
+      applied.bookmarksAdded > 0 || applied.foldersAdded > 0
+        ? formatText(dict.migration.directBrowserSuccessToast, {
+            bookmarks: applied.bookmarksAdded,
+            folders: applied.foldersAdded,
+          })
+        : dict.migration.directBrowserNoNewToast
+    );
+    return {
+      status: 'ok' as const,
+      bookmarksAdded: applied.bookmarksAdded,
+      foldersAdded: applied.foldersAdded,
+      duplicatesSkipped: applied.duplicatesSkipped,
+    };
+  }, [showDirectImportNotice]);
+
   const t = getDictionary(state.settings.language);
 
   return (
@@ -1074,6 +1192,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isCheckingUpdates,
         checkUpdatesNow,
         dismissAvailableUpdate,
+        directImportNotice,
+        dismissDirectImportNotice,
+        exportOpenTabsToDesktop,
+        importBrowserBookmarksToDesktop,
       }}
     >
       {children}

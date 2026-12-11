@@ -69,7 +69,10 @@
     "duplicatesCountSummary": "Duplikate: {count}",
     "removeDuplicates": "Duplikate entfernen",
     "removedDuplicatesNotice": "Geschlossene Duplikate: {count}",
-    "noDuplicatesNotice": "Keine doppelten Tabs gefunden"
+    "noDuplicatesNotice": "Keine doppelten Tabs gefunden",
+    "exportAllToDesktop": "Offene Tabs auf Desktop speichern",
+    "exportAllResultNotice": "{count} offene Tabs auf den Desktop gespeichert",
+    "exportAllAlreadySavedNotice": "Alle offenen Tabs sind bereits auf diesem Desktop gespeichert"
   },
   "contextMenu": {
     "open": "Website öffnen",
@@ -91,6 +94,14 @@
       "widgets": "Widgets",
       "data": "Daten & Transfer",
       "about": "Über"
+    },
+    "shortcuts": {
+      "title": "Tastenkürzel",
+      "quickSwitcher": "Schneller Tab-Umschalter",
+      "searchEverywhere": "Überall suchen",
+      "newTab": "Neuer Tab",
+      "closeOrCancel": "Fenster schließen / Ziehen abbrechen",
+      "customizeInBrowserBtn": "Tastenkürzel im Browser ändern"
     },
     "messengers": {
       "showDock": "Untere Messenger-Leiste anzeigen",
@@ -377,7 +388,9 @@
     "applyBtn": "Jetzt importieren",
     "successTitle": "Import erfolgreich abgeschlossen",
     "successHint": "Alle importierten Websites wurden zu Ihrem Speed Dial hinzugefügt und erhielten automatische Symbole.",
-    "doneBtn": "Fertig"
+    "doneBtn": "Fertig",
+    "directBrowserSuccessToast": "Auf Desktop gespeichert: {bookmarks} Links, {folders} Ordner",
+    "directBrowserNoNewToast": "Keine neuen Lesezeichen — alle Links sind bereits auf dem Desktop"
   },
   "widgets": {
     "weather": {

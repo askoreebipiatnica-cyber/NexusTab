@@ -25,7 +25,6 @@ import {
   ImportPlacementMode,
   ParsedImportBundle,
   parseImportFileContent,
-  requestAndReadBrowserBookmarks,
 } from '../../import/importers';
 
 export interface MigrationModalProps {
@@ -56,7 +55,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
   initialBundle = null,
   onClose,
 }) => {
-  const { state, t, applyImportedState } = useApp();
+  const { state, t, applyImportedState, importBrowserBookmarksToDesktop } = useApp();
 
   const [step, setStep] = useState<WizardStep>('source');
   const [bundle, setBundle] = useState<ParsedImportBundle | null>(null);
@@ -136,19 +135,24 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
     setFileError(null);
     setIsReadingBrowser(true);
     try {
-      const result = await requestAndReadBrowserBookmarks();
+      const result = await importBrowserBookmarksToDesktop();
       if (result.status === 'ok') {
-        if (result.bundle.folders.length === 0) {
-          setBrowserMessage(t.migration.parseError);
+        if (result.bookmarksAdded === 0 && result.foldersAdded === 0) {
+          setBrowserMessage(t.migration.directBrowserNoNewToast);
           return;
         }
-        loadBundleIntoConfigure(result.bundle);
+        setAppliedCounts({
+          workspacesCount: 1,
+          foldersCount: result.foldersAdded,
+          bookmarksCount: result.bookmarksAdded,
+        });
+        setStep('done');
       } else if (result.status === 'permission_denied') {
         setBrowserMessage(t.migration.sourceBrowserDenied);
       } else if (result.status === 'unsupported_env') {
         setBrowserMessage(t.migration.sourceBrowserWebPreview);
       } else {
-        setBrowserMessage(result.message);
+        setBrowserMessage(result.message || t.migration.parseError);
       }
     } finally {
       setIsReadingBrowser(false);

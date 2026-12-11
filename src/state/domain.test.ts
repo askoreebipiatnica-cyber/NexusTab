@@ -3536,5 +3536,151 @@ test('browser startup, install auto-open, and openOnStartup state persistence', 
   assert.equal(updatedTabs.length, 0);
 });
 
+import {
+  importChromeBookmarksDirectToActiveWorkspace,
+  importOpenTabsToActiveWorkspace,
+  isSystemOrExtensionTabUrl,
+} from '../import/importers';
+
+test('direct open tabs and browser bookmarks export to active workspace with system-URL filtering and deduplication', () => {
+  // 1. System / extension URL filtering
+  assert.equal(isSystemOrExtensionTabUrl('chrome://settings'), true);
+  assert.equal(isSystemOrExtensionTabUrl('edge://newtab'), true);
+  assert.equal(isSystemOrExtensionTabUrl('about:blank'), true);
+  assert.equal(isSystemOrExtensionTabUrl('devtools://devtools/bundled/inspector.html'), true);
+  assert.equal(isSystemOrExtensionTabUrl('view-source:https://example.com'), true);
+  assert.equal(isSystemOrExtensionTabUrl('chrome-search://local-ntp/local-ntp.html'), true);
+  assert.equal(
+    isSystemOrExtensionTabUrl('chrome-extension://abcdefghijklmnop/index.html'),
+    true
+  );
+  assert.equal(
+    isSystemOrExtensionTabUrl(
+      'https://nexus-self.example/page',
+      'https://nexus-self.example'
+    ),
+    true
+  );
+  assert.equal(isSystemOrExtensionTabUrl('https://developer.mozilla.org/en-US/'), false);
+
+  // 2. Export open tabs directly onto active workspace
+  const base = createDefaultAppState();
+  const secondWsId = base.workspaces[1]?.id || base.workspaces[0].id;
+  const customState = {
+    ...base,
+    activeWorkspaceId: secondWsId,
+    workspaces: base.workspaces.map((ws) =>
+      ws.id === secondWsId
+        ? {
+            ...ws,
+            items: [
+              {
+                id: 'existing-1',
+                type: 'bookmark' as const,
+                title: 'Already Here',
+                url: 'https://react.dev/',
+                iconMode: 'auto' as const,
+              },
+            ],
+          }
+        : ws
+    ),
+  };
+
+  const tabsResult = importOpenTabsToActiveWorkspace(
+    [
+      { title: 'New Tab', url: 'chrome://newtab/' },
+      { title: 'Edge Settings', url: 'edge://settings' },
+      { title: 'About Blank', url: 'about:blank' },
+      { title: 'Own Extension', url: 'chrome-extension://xyz123/index.html' },
+      { title: 'React Duplicate', url: 'https://REACT.DEV' },
+      { title: 'MDN Web Docs', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS' },
+      { title: 'MDN Dup in batch', url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/' },
+      { title: 'Open-Meteo', url: 'https://open-meteo.com' },
+    ],
+    customState,
+    'chrome-extension://xyz123'
+  );
+
+  assert.equal(tabsResult.addedCount, 2);
+  assert.equal(tabsResult.skippedSystemCount, 4);
+  assert.equal(tabsResult.skippedDuplicatesCount, 2);
+
+  const updatedActiveWs = tabsResult.nextState.workspaces.find(
+    (w) => w.id === secondWsId
+  );
+  assert.equal(updatedActiveWs?.items.length, 3);
+  assert.equal(updatedActiveWs?.items[1].title, 'MDN Web Docs');
+  assert.equal(updatedActiveWs?.items[2].title, 'Open-Meteo');
+  // Other workspaces remain untouched
+  assert.equal(
+    tabsResult.nextState.workspaces[0].items.length,
+    customState.workspaces[0].items.length
+  );
+
+  // 3. Direct browser bookmarks tree import onto active workspace
+  const bmResult = importChromeBookmarksDirectToActiveWorkspace(
+    [
+      {
+        id: '0',
+        title: '',
+        children: [
+          {
+            id: '1',
+            title: 'Bookmarks bar',
+            children: [
+              { id: '10', title: 'Duplicate Open-Meteo', url: 'https://open-meteo.com/' },
+              { id: '11', title: 'Vite Guide', url: 'https://vite.dev/guide/' },
+              {
+                id: '12',
+                title: 'Dev Tools',
+                children: [
+                  { id: '13', title: 'TypeScript', url: 'https://www.typescriptlang.org' },
+                  { id: '14', title: 'Bad JS', url: 'javascript:alert(1)' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    tabsResult.nextState
+  );
+
+  assert.equal(bmResult.bookmarksAdded, 2); // Vite Guide + TypeScript
+  assert.equal(bmResult.foldersAdded, 1); // Dev Tools folder
+  assert.equal(bmResult.duplicatesSkipped, 1);
+  assert.equal(bmResult.unsafeUrlsSkipped, 1);
+
+  const afterBmWs = bmResult.nextState.workspaces.find((w) => w.id === secondWsId);
+  assert.equal(afterBmWs?.items.length, 5); // existing-1 + 2 tabs + 1 direct bm + 1 folder
+  const viteTile = afterBmWs?.items[3];
+  const devFolder = afterBmWs?.items[4];
+  assert.equal(viteTile?.type, 'bookmark');
+  assert.equal(devFolder?.type, 'folder');
+  if (devFolder?.type === 'folder') {
+    assert.equal(devFolder.title, 'Dev Tools');
+    assert.equal(devFolder.children.length, 1);
+    assert.equal(devFolder.children[0].url, 'https://www.typescriptlang.org');
+  }
+
+  // 4. All 7 i18n dictionaries contain the new shortcuts and direct-export keys
+  for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
+    const dict = getDictionary(lang);
+    assert.ok(dict.tabs.exportAllToDesktop.length > 0);
+    assert.ok(dict.tabs.exportAllResultNotice.includes('{count}'));
+    assert.ok(dict.tabs.exportAllAlreadySavedNotice.length > 0);
+    assert.ok(dict.migration.directBrowserSuccessToast.includes('{bookmarks}'));
+    assert.ok(dict.migration.directBrowserNoNewToast.length > 0);
+    assert.ok(dict.settings.shortcuts.title.length > 0);
+    assert.ok(dict.settings.shortcuts.quickSwitcher.length > 0);
+    assert.ok(dict.settings.shortcuts.searchEverywhere.length > 0);
+    assert.ok(dict.settings.shortcuts.newTab.length > 0);
+    assert.ok(dict.settings.shortcuts.closeOrCancel.length > 0);
+    assert.ok(dict.settings.shortcuts.customizeInBrowserBtn.length > 0);
+  }
+});
+
+
 
 

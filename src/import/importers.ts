@@ -1312,3 +1312,237 @@ export function computeImportPreviewStats(
 ): ImportPreviewStats {
   return applyImportBundleToState(bundle, currentState, options).stats;
 }
+
+const SYSTEM_TAB_URL_PREFIXES = [
+  'chrome://',
+  'edge://',
+  'about:',
+  'devtools://',
+  'view-source:',
+  'chrome-search://',
+  'chrome-extension://',
+  'moz-extension://',
+  'safari-extension://',
+  'opera://',
+  'vivaldi://',
+  'brave://',
+];
+
+/**
+ * Returns true if the URL belongs to browser internal/system UI, extension pages,
+ * or Nexus Tab's own extension origin and therefore should be excluded when exporting tabs.
+ */
+export function isSystemOrExtensionTabUrl(
+  rawUrl: string,
+  extensionOrigin?: string
+): boolean {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  if (SYSTEM_TAB_URL_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
+    return true;
+  }
+  const safe = sanitizeHttpUrl(trimmed);
+  if (!safe) return true;
+  if (extensionOrigin) {
+    try {
+      const normalizedExtOrigin = extensionOrigin.trim().toLowerCase();
+      if (
+        normalizedExtOrigin &&
+        new URL(safe).origin.toLowerCase() === normalizedExtOrigin
+      ) {
+        return true;
+      }
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Collect normalized deduplication keys for every bookmark & folder child inside a single workspace.
+ */
+export function collectWorkspaceNormalizedUrlSet(workspace: Workspace): Set<string> {
+  const urls = new Set<string>();
+  for (const item of workspace.items) {
+    if (item.type === 'bookmark') {
+      const key = normalizeUrlForDedup(item.url);
+      if (key) urls.add(key);
+    } else {
+      for (const child of item.children) {
+        const key = normalizeUrlForDedup(child.url);
+        if (key) urls.add(key);
+      }
+    }
+  }
+  return urls;
+}
+
+export interface DirectOpenTabsImportResult {
+  nextState: NexusAppState;
+  addedCount: number;
+  skippedDuplicatesCount: number;
+  skippedSystemCount: number;
+}
+
+/**
+ * Export open browser tabs directly onto the currently active workspace grid as visual bookmark tiles.
+ * Skips system/extension pages and URLs already present in the active workspace.
+ */
+export function importOpenTabsToActiveWorkspace(
+  tabs: ReadonlyArray<{ title: string; url: string }>,
+  currentState: NexusAppState,
+  extensionOrigin?: string
+): DirectOpenTabsImportResult {
+  const activeWs =
+    currentState.workspaces.find((ws) => ws.id === currentState.activeWorkspaceId) ||
+    currentState.workspaces[0];
+
+  if (!activeWs) {
+    return {
+      nextState: currentState,
+      addedCount: 0,
+      skippedDuplicatesCount: 0,
+      skippedSystemCount: 0,
+    };
+  }
+
+  const seenUrls = collectWorkspaceNormalizedUrlSet(activeWs);
+  const nextId = createIdFactory('tab-bm');
+  const addedTiles: BookmarkTile[] = [];
+  let skippedDuplicatesCount = 0;
+  let skippedSystemCount = 0;
+
+  for (const tab of tabs) {
+    if (isSystemOrExtensionTabUrl(tab.url, extensionOrigin)) {
+      skippedSystemCount += 1;
+      continue;
+    }
+    const safeUrl = sanitizeHttpUrl(tab.url);
+    if (!safeUrl) {
+      skippedSystemCount += 1;
+      continue;
+    }
+    const dedupKey = normalizeUrlForDedup(safeUrl);
+    if (seenUrls.has(dedupKey)) {
+      skippedDuplicatesCount += 1;
+      continue;
+    }
+    seenUrls.add(dedupKey);
+    addedTiles.push({
+      id: nextId(),
+      type: 'bookmark',
+      title: (tab.title || '').trim().slice(0, 120) || titleFromUrlFallback(safeUrl),
+      url: safeUrl,
+      iconMode: 'auto',
+    });
+  }
+
+  if (addedTiles.length === 0) {
+    return {
+      nextState: currentState,
+      addedCount: 0,
+      skippedDuplicatesCount,
+      skippedSystemCount,
+    };
+  }
+
+  const nextState: NexusAppState = {
+    ...currentState,
+    updatedAt: Date.now(),
+    workspaces: currentState.workspaces.map((ws) =>
+      ws.id === activeWs.id ? { ...ws, items: [...ws.items, ...addedTiles] } : ws
+    ),
+  };
+
+  return {
+    nextState,
+    addedCount: addedTiles.length,
+    skippedDuplicatesCount,
+    skippedSystemCount,
+  };
+}
+
+export interface DirectBrowserBookmarksImportResult {
+  nextState: NexusAppState;
+  bookmarksAdded: number;
+  foldersAdded: number;
+  duplicatesSkipped: number;
+  unsafeUrlsSkipped: number;
+}
+
+/**
+ * Flatten a parsed browser bookmark bundle directly onto the active workspace:
+ * - Single root bookmarks become BookmarkTile items directly on the active grid.
+ * - Subfolders become FolderTile cards directly on the active grid.
+ * - Existing URLs in the active workspace are skipped.
+ */
+export function importParsedBookmarksDirectToActiveWorkspace(
+  bundle: ParsedImportBundle,
+  currentState: NexusAppState
+): DirectBrowserBookmarksImportResult {
+  const activeWs =
+    currentState.workspaces.find((ws) => ws.id === currentState.activeWorkspaceId) ||
+    currentState.workspaces[0];
+
+  if (!activeWs) {
+    return {
+      nextState: currentState,
+      bookmarksAdded: 0,
+      foldersAdded: 0,
+      duplicatesSkipped: 0,
+      unsafeUrlsSkipped: bundle.skippedUnsafeUrls,
+    };
+  }
+
+  const seenUrls = collectWorkspaceNormalizedUrlSet(activeWs);
+  const nextId = createIdFactory('bm-imp');
+  const addedItems: SpeedDialItem[] = [];
+  let bookmarksAdded = 0;
+  let foldersAdded = 0;
+  let duplicatesSkipped = 0;
+
+  for (const rootSection of bundle.folders) {
+    const built = buildWorkspaceItemsFromFolder(rootSection, seenUrls, true, nextId);
+    addedItems.push(...built.items);
+    bookmarksAdded += built.bookmarksAdded;
+    foldersAdded += built.foldersAdded;
+    duplicatesSkipped += built.duplicatesSkipped;
+  }
+
+  if (addedItems.length === 0) {
+    return {
+      nextState: currentState,
+      bookmarksAdded: 0,
+      foldersAdded: 0,
+      duplicatesSkipped,
+      unsafeUrlsSkipped: bundle.skippedUnsafeUrls,
+    };
+  }
+
+  const nextState: NexusAppState = {
+    ...currentState,
+    updatedAt: Date.now(),
+    workspaces: currentState.workspaces.map((ws) =>
+      ws.id === activeWs.id ? { ...ws, items: [...ws.items, ...addedItems] } : ws
+    ),
+  };
+
+  return {
+    nextState,
+    bookmarksAdded,
+    foldersAdded,
+    duplicatesSkipped,
+    unsafeUrlsSkipped: bundle.skippedUnsafeUrls,
+  };
+}
+
+export function importChromeBookmarksDirectToActiveWorkspace(
+  nodes: ReadonlyArray<ChromeBookmarkTreeNode>,
+  currentState: NexusAppState
+): DirectBrowserBookmarksImportResult {
+  const bundle = parseChromeBookmarkTree(nodes);
+  return importParsedBookmarksDirectToActiveWorkspace(bundle, currentState);
+}
+

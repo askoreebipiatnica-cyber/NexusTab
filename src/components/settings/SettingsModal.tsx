@@ -63,7 +63,6 @@ import { MessengerTileIcon } from '../dock/MessengerIcons';
 import {
   ParsedImportBundle,
   parseImportFileContent,
-  requestAndReadBrowserBookmarks,
 } from '../../import/importers';
 
 export type SettingsTabId =
@@ -115,6 +114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     disconnectAutoBackupFile,
     chromeSyncInfo,
     updateStatus,
+    importBrowserBookmarksToDesktop,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
@@ -138,6 +138,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }, [isOpen, initialTab]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const { settings, widgets, messengerDock } = state;
@@ -146,20 +157,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setBrowserImportMessage(null);
     setIsReadingBrowser(true);
     try {
-      const result = await requestAndReadBrowserBookmarks();
+      const result = await importBrowserBookmarksToDesktop();
       if (result.status === 'ok') {
-        if (result.bundle.folders.length === 0) {
-          setBrowserImportMessage(t.migration.parseError);
-          return;
+        if (result.bookmarksAdded > 0 || result.foldersAdded > 0) {
+          setBrowserImportMessage(
+            formatText(t.migration.directBrowserSuccessToast, {
+              bookmarks: result.bookmarksAdded,
+              folders: result.foldersAdded,
+            })
+          );
+        } else {
+          setBrowserImportMessage(t.migration.directBrowserNoNewToast);
         }
-        onClose();
-        onOpenMigrationCenter?.(result.bundle);
       } else if (result.status === 'permission_denied') {
         setBrowserImportMessage(t.migration.sourceBrowserDenied);
       } else if (result.status === 'unsupported_env') {
         setBrowserImportMessage(t.migration.sourceBrowserWebPreview);
       } else {
-        setBrowserImportMessage(result.message);
+        setBrowserImportMessage(result.message || t.migration.parseError);
       }
     } finally {
       setIsReadingBrowser(false);
@@ -1138,6 +1153,105 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>{t.settings.appearance.resetAllPositions}</span>
                     </button>
+                  </div>
+                </div>
+
+                {/* Keyboard Shortcuts Reference Card */}
+                <div
+                  data-testid="settings-shortcuts-card"
+                  className="macos-card-surface p-4 rounded-2xl space-y-3"
+                >
+                  <div className="flex items-center gap-2">
+                    <Keyboard className="w-4 h-4 macos-accent-text shrink-0" />
+                    <span className="text-xs font-semibold macos-text-primary">
+                      {t.settings.shortcuts.title}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-[var(--border-subtle)]">
+                    <div className="py-2.5 flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium macos-text-primary">
+                        {t.settings.shortcuts.quickSwitcher}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] macos-text-muted shrink-0">
+                        <kbd className="macos-input-surface inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary">
+                          Alt
+                        </kbd>
+                        <span>+</span>
+                        <kbd className="macos-input-surface inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary">
+                          Q
+                        </kbd>
+                        <span className="px-0.5">/</span>
+                        <kbd className="macos-input-surface inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary">
+                          Alt
+                        </kbd>
+                        <span>+</span>
+                        <kbd className="macos-input-surface inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary">
+                          W
+                        </kbd>
+                      </span>
+                    </div>
+
+                    <div className="py-2.5 flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium macos-text-primary">
+                        {t.settings.shortcuts.searchEverywhere}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] macos-text-muted shrink-0">
+                        <kbd className="macos-input-surface inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary">
+                          Ctrl
+                        </kbd>
+                        <span>+</span>
+                        <kbd className="macos-input-surface inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary">
+                          K
+                        </kbd>
+                      </span>
+                    </div>
+
+                    <div className="py-2.5 flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium macos-text-primary">
+                        {t.settings.shortcuts.newTab}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] macos-text-muted shrink-0">
+                        <kbd className="macos-input-surface inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary">
+                          Ctrl
+                        </kbd>
+                        <span>+</span>
+                        <kbd className="macos-input-surface inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary">
+                          T
+                        </kbd>
+                      </span>
+                    </div>
+
+                    <div className="pt-2.5 pb-1 flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium macos-text-primary">
+                        {t.settings.shortcuts.closeOrCancel}
+                      </span>
+                      <kbd className="macos-input-surface inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border macos-border-subtle text-[11px] font-mono font-semibold macos-text-primary shrink-0">
+                        Esc
+                      </kbd>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t macos-border-subtle space-y-1.5">
+                    <button
+                      type="button"
+                      data-testid="shortcuts-customize-browser-btn"
+                      onClick={() => {
+                        const opened = openExtensionShortcutsPage();
+                        if (!opened) {
+                          setShortcutsPreviewNotice(true);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold macos-accent-text hover:underline cursor-pointer"
+                    >
+                      <Keyboard className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t.settings.shortcuts.customizeInBrowserBtn}</span>
+                    </button>
+                    {shortcutsPreviewNotice && (
+                      <p className="text-[11px] macos-text-muted leading-relaxed">
+                        {t.settings.bookmarks.quickSwitcherWebPreviewHint}
+                      </p>
+                    )}
                   </div>
                 </div>
               </>

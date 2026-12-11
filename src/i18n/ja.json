@@ -69,7 +69,10 @@
     "duplicatesCountSummary": "重複：{count}",
     "removeDuplicates": "重複を削除",
     "removedDuplicatesNotice": "重複タブを閉じました：{count}",
-    "noDuplicatesNotice": "重複したタブはありません"
+    "noDuplicatesNotice": "重複したタブはありません",
+    "exportAllToDesktop": "開いているタブをデスクトップに保存",
+    "exportAllResultNotice": "{count} 件のタブをデスクトップに保存しました",
+    "exportAllAlreadySavedNotice": "開いているタブはすべてこのデスクトップに保存済みです"
   },
   "contextMenu": {
     "open": "ウェブサイトを開く",
@@ -91,6 +94,14 @@
       "widgets": "ウィジェット",
       "data": "データと移行",
       "about": "この拡張について"
+    },
+    "shortcuts": {
+      "title": "キーボードショートカット",
+      "quickSwitcher": "クイックタブ切り替え",
+      "searchEverywhere": "どこでも検索",
+      "newTab": "新しいタブ",
+      "closeOrCancel": "ウィンドウを閉じる / ドラッグを中止",
+      "customizeInBrowserBtn": "ブラウザでショートカットを変更"
     },
     "messengers": {
       "showDock": "下部のメッセンジャードックを表示",
@@ -377,7 +388,9 @@
     "applyBtn": "インポート開始",
     "successTitle": "インポートが完了しました",
     "successHint": "取り込んだサイトを自動アイコン付きで Speed Dial に追加しました。",
-    "doneBtn": "完了"
+    "doneBtn": "完了",
+    "directBrowserSuccessToast": "デスクトップに追加：{bookmarks} 件のリンク、{folders} 個のフォルダ",
+    "directBrowserNoNewToast": "新しいブックマークはありません（すべて現在のデスクトップに保存済みです）"
   },
   "widgets": {
     "weather": {

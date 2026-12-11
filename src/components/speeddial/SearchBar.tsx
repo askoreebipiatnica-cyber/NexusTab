@@ -58,6 +58,26 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   }, [state.settings.autoFocusSearch]);
 
   useEffect(() => {
+    const handleGlobalSearchShortcut = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === 'k'
+      ) {
+        e.preventDefault();
+        if (inputRef.current) {
+          inputRef.current.focus();
+          inputRef.current.select();
+          setIsFocused(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleGlobalSearchShortcut);
+    return () => window.removeEventListener('keydown', handleGlobalSearchShortcut);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     if (searchQuery.trim().length > 0) {
       queryOpenTabs().then((tabs) => {

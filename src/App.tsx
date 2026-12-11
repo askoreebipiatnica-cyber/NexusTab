@@ -48,6 +48,8 @@ const NexusTabDesktop: React.FC = () => {
     dismissSyncRestoredNotice,
     workspaceMoveNotice,
     dismissWorkspaceMoveNotice,
+    directImportNotice,
+    dismissDirectImportNotice,
   } = useApp();
   const { settings, messengerDock } = state;
 
@@ -376,6 +378,29 @@ const NexusTabDesktop: React.FC = () => {
           <button
             type="button"
             onClick={dismissWorkspaceMoveNotice}
+            aria-label={t.app.closeNotification}
+            className="p-1 rounded-lg macos-row-hover cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Brief Direct Tab / Bookmark Export Toast */}
+      {directImportNotice && (
+        <div
+          key={directImportNotice.id}
+          role="status"
+          data-testid="direct-import-toast"
+          className={`fixed left-1/2 -translate-x-1/2 z-50 macos-glass-elevated px-4 py-2.5 rounded-2xl shadow-2xl border border-[var(--accent)] flex items-center gap-2.5 text-xs font-medium ${
+            isMessengerDockVisible ? 'bottom-[164px]' : 'bottom-12'
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4 macos-accent-text shrink-0" />
+          <span>{directImportNotice.message}</span>
+          <button
+            type="button"
+            onClick={dismissDirectImportNotice}
             aria-label={t.app.closeNotification}
             className="p-1 rounded-lg macos-row-hover cursor-pointer"
           >

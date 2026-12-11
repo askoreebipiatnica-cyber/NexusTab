@@ -69,7 +69,10 @@
     "duplicatesCountSummary": "重复：{count}",
     "removeDuplicates": "清除重复项",
     "removedDuplicatesNotice": "已关闭重复标签页：{count}",
-    "noDuplicatesNotice": "未发现重复标签页"
+    "noDuplicatesNotice": "未发现重复标签页",
+    "exportAllToDesktop": "将打开的标签页保存到桌面",
+    "exportAllResultNotice": "已将 {count} 个标签页保存到桌面",
+    "exportAllAlreadySavedNotice": "所有打开的标签页均已在当前桌面保存"
   },
   "contextMenu": {
     "open": "打开网站",
@@ -91,6 +94,14 @@
       "widgets": "小组件",
       "data": "数据与迁移",
       "about": "关于扩展"
+    },
+    "shortcuts": {
+      "title": "快捷键",
+      "quickSwitcher": "快速标签切换",
+      "searchEverywhere": "全局搜索",
+      "newTab": "新建标签页",
+      "closeOrCancel": "关闭窗口 / 取消拖拽",
+      "customizeInBrowserBtn": "在浏览器中修改快捷键"
     },
     "messengers": {
       "showDock": "显示底部消息快捷栏",
@@ -377,7 +388,9 @@
     "applyBtn": "立即导入",
     "successTitle": "导入成功完成",
     "successHint": "所有导入的网站已添加到您的 Speed Dial，并自动获取网站图标。",
-    "doneBtn": "完成"
+    "doneBtn": "完成",
+    "directBrowserSuccessToast": "已添加到桌面：{bookmarks} 个链接，{folders} 个文件夹",
+    "directBrowserNoNewToast": "未发现新书签 — 所有链接均已在当前桌面"
   },
   "widgets": {
     "weather": {

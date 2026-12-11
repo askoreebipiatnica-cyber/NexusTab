@@ -69,7 +69,10 @@
     "duplicatesCountSummary": "Дубликатов: {count}",
     "removeDuplicates": "Убрать дубли",
     "removedDuplicatesNotice": "Закрыто дубликатов: {count}",
-    "noDuplicatesNotice": "Дубликатов не найдено"
+    "noDuplicatesNotice": "Дубликатов не найдено",
+    "exportAllToDesktop": "Выгрузить вкладки на рабочий стол",
+    "exportAllResultNotice": "Выгружено вкладок на рабочий стол: {count}",
+    "exportAllAlreadySavedNotice": "Все открытые вкладки уже добавлены на рабочий стол"
   },
   "contextMenu": {
     "open": "Открыть сайт",
@@ -91,6 +94,14 @@
       "widgets": "Виджеты",
       "data": "Данные и перенос",
       "about": "О расширении"
+    },
+    "shortcuts": {
+      "title": "Горячие клавиши",
+      "quickSwitcher": "Быстрый переключатель",
+      "searchEverywhere": "Поиск везде",
+      "newTab": "Новая вкладка",
+      "closeOrCancel": "Закрыть окно / отменить перенос",
+      "customizeInBrowserBtn": "Изменить сочетания в браузере"
     },
     "messengers": {
       "showDock": "Показывать нижнюю панель мессенджеров",
@@ -377,7 +388,9 @@
     "applyBtn": "Импортировать",
     "successTitle": "Импорт успешно завершён",
     "successHint": "Все импортированные сайты добавлены на рабочий стол и автоматически получили иконки.",
-    "doneBtn": "Готово"
+    "doneBtn": "Готово",
+    "directBrowserSuccessToast": "Добавлено на стол: ссылок {bookmarks}, папок {folders}",
+    "directBrowserNoNewToast": "Новых закладок не найдено — все ссылки уже на рабочем столе"
   },
   "widgets": {
     "weather": {
