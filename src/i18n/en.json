@@ -21,7 +21,8 @@
     "rename": "Rename Workspace",
     "delete": "Delete Workspace",
     "promptName": "Workspace name:",
-    "cannotDeleteLast": "Cannot delete the last workspace"
+    "cannotDeleteLast": "Cannot delete the last workspace",
+    "movedItemToast": "Moved to \"{name}\""
   },
   "speedDial": {
     "addTile": "Add",
@@ -88,7 +89,8 @@
       "messengers": "Messenger Dock",
       "bookmarks": "Bookmarks & Search",
       "widgets": "Widgets",
-      "data": "Data & Transfer"
+      "data": "Data & Transfer",
+      "about": "About"
     },
     "messengers": {
       "showDock": "Show Bottom Messenger Dock",
@@ -176,6 +178,8 @@
       "showSearch": "Show Search Bar",
       "defaultEngine": "Default Search Engine",
       "openInNewTab": "Open websites and messengers in a new tab",
+      "openOnStartup": "Open Nexus Tab on browser startup",
+      "openOnStartupHint": "If your browser loads another page on launch, choose 'Open the New Tab page' in your browser's startup settings.",
       "switchToExistingTabForMessengers": "Switch to already open tab for messengers",
       "switchToExistingTabForBookmarks": "Switch to already open tab for bookmarks",
       "autoFocusSearch": "Autofocus Search on New Tab",
@@ -479,5 +483,27 @@
     "otherWindowBadge": "Other window",
     "closeTabAria": "Close tab",
     "tabsCount": "{count} tabs"
+  },
+  "updates": {
+    "bannerTitle": "Nexus Tab update v{version} is available",
+    "bannerDetails": "Details",
+    "bannerDismissAria": "Dismiss update notification",
+    "aboutSubtitle": "Speed Dial start page, messenger dock & tab manager",
+    "currentVersionLabel": "Current version",
+    "lastCheckedLabel": "Last checked",
+    "neverChecked": "Not checked yet",
+    "checkNowBtn": "Check for Updates",
+    "checkingLabel": "Checking...",
+    "upToDateStatus": "You are using the latest version (v{version}).",
+    "noReleasesStatus": "No published releases found on GitHub yet.",
+    "offlineBlockedStatus": "Strict offline mode is active — automatic update checks are disabled.",
+    "errorStatus": "Could not check for updates ({reason}).",
+    "availableBadge": "New version available: v{version}",
+    "changelogTitle": "Release Notes",
+    "noChangelogText": "Visit the GitHub release page for full release notes.",
+    "downloadZipBtn": "Download Update ZIP",
+    "openReleaseBtn": "Open Release on GitHub",
+    "manualUpdateHint": "Extract the ZIP archive over your extension folder and click Reload on your browser's extensions page.",
+    "repositoryLinkLabel": "GitHub Repository"
   }
 }

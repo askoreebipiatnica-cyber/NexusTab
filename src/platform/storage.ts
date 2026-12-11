@@ -392,6 +392,10 @@ export function sanitizeAppStateObject(
       defS.dpiProxyProtocol
     ),
     dpiProxyPort: sanitizeDpiPort(sRaw.dpiProxyPort, defS.dpiProxyPort),
+    openOnStartup:
+      typeof sRaw.openOnStartup === 'boolean'
+        ? sRaw.openOnStartup
+        : defS.openOnStartup,
     language: normalizeLanguageCode(sRaw.language, defS.language),
   };
 

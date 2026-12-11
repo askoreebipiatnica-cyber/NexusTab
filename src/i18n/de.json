@@ -21,7 +21,8 @@
     "rename": "Bereich umbenennen",
     "delete": "Bereich löschen",
     "promptName": "Name des Arbeitsbereichs:",
-    "cannotDeleteLast": "Der letzte Arbeitsbereich kann nicht gelöscht werden"
+    "cannotDeleteLast": "Der letzte Arbeitsbereich kann nicht gelöscht werden",
+    "movedItemToast": "Nach „{name}“ verschoben"
   },
   "speedDial": {
     "addTile": "Hinzufügen",
@@ -88,7 +89,8 @@
       "messengers": "Messenger-Leiste",
       "bookmarks": "Lesezeichen & Suche",
       "widgets": "Widgets",
-      "data": "Daten & Transfer"
+      "data": "Daten & Transfer",
+      "about": "Über"
     },
     "messengers": {
       "showDock": "Untere Messenger-Leiste anzeigen",
@@ -176,6 +178,8 @@
       "showSearch": "Suchleiste anzeigen",
       "defaultEngine": "Standard-Suchmaschine",
       "openInNewTab": "Websites und Messenger in neuem Tab öffnen",
+      "openOnStartup": "Nexus Tab beim Browserstart öffnen",
+      "openOnStartupHint": "Falls beim Start eine andere Seite geladen wird, wählen Sie in den Starteinstellungen des Browsers „Neuer-Tab-Seite öffnen“.",
       "switchToExistingTabForMessengers": "Bei Messengern zu bereits geöffnetem Tab wechseln",
       "switchToExistingTabForBookmarks": "Bei Lesezeichen zu bereits geöffnetem Tab wechseln",
       "autoFocusSearch": "Suchfeld beim Öffnen automatisch fokussieren",
@@ -479,5 +483,27 @@
     "otherWindowBadge": "Anderes Fenster",
     "closeTabAria": "Tab schließen",
     "tabsCount": "{count} Tabs"
+  },
+  "updates": {
+    "bannerTitle": "Nexus Tab Update v{version} verfügbar",
+    "bannerDetails": "Details",
+    "bannerDismissAria": "Update-Hinweis schließen",
+    "aboutSubtitle": "Speed-Dial-Startseite, Messenger-Leiste & Tab-Manager",
+    "currentVersionLabel": "Aktuelle Version",
+    "lastCheckedLabel": "Zuletzt geprüft",
+    "neverChecked": "Noch nicht geprüft",
+    "checkNowBtn": "Nach Updates suchen",
+    "checkingLabel": "Prüfe...",
+    "upToDateStatus": "Sie nutzen bereits die neueste Version (v{version}).",
+    "noReleasesStatus": "Auf GitHub sind noch keine Releases veröffentlicht.",
+    "offlineBlockedStatus": "Strikter Offline-Modus aktiv — Update-Prüfung pausiert.",
+    "errorStatus": "Updates konnten nicht geprüft werden ({reason}).",
+    "availableBadge": "Neue Version verfügbar: v{version}",
+    "changelogTitle": "Änderungshinweise",
+    "noChangelogText": "Vollständige Hinweise finden Sie auf der GitHub-Release-Seite.",
+    "downloadZipBtn": "Update-ZIP herunterladen",
+    "openReleaseBtn": "Release auf GitHub öffnen",
+    "manualUpdateHint": "Entpacken Sie das ZIP-Archiv über Ihren Erweiterungsordner und klicken Sie auf der Erweiterungsseite des Browsers auf „Neu laden“.",
+    "repositoryLinkLabel": "GitHub-Repository"
   }
 }

@@ -207,14 +207,15 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
         src={activeSource.url}
         alt=""
         aria-hidden="true"
+        draggable={false}
         referrerPolicy="no-referrer"
         decoding="async"
         className={
           presentation.fillMode === 'cover'
-            ? `w-full h-full object-cover transition-opacity duration-150 ${
+            ? `w-full h-full object-cover pointer-events-none select-none transition-opacity duration-150 ${
                 imageLoaded ? 'opacity-100' : 'opacity-0 absolute inset-0'
               }`
-            : `w-[66%] h-[66%] object-contain rounded-[16%] transition-opacity duration-150 ${
+            : `w-[66%] h-[66%] object-contain rounded-[16%] pointer-events-none select-none transition-opacity duration-150 ${
                 imageLoaded ? 'opacity-100' : 'opacity-0 absolute'
               }`
         }

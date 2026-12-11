@@ -24,6 +24,12 @@ import {
   sortTabsByMruOrder,
   SwitcherTabEntry,
 } from './mru';
+import {
+  executeStartupTabLogic,
+  handleExtensionInstalled,
+  parseOpenOnStartupSetting,
+  StartupTabPort,
+} from './startup';
 
 const MRU_SESSION_KEY = 'nexus_mru_tab_ids_v1';
 const APP_STORAGE_KEY = 'nexus_tab_state_v1';
@@ -50,6 +56,10 @@ interface ChromeRuntimePortApi {
       updateProperties: Record<string, unknown>,
       callback?: () => void
     ) => Promise<unknown> | void;
+    create: (
+      createProperties: { url?: string; active?: boolean; index?: number },
+      callback?: (tab?: RawChromeTab) => void
+    ) => Promise<RawChromeTab | undefined> | void;
     remove: (tabIds: number | number[], callback?: () => void) => Promise<void> | void;
     sendMessage: (
       tabId: number,
@@ -89,7 +99,10 @@ interface ChromeRuntimePortApi {
   };
   runtime?: {
     lastError?: { message?: string };
-    onInstalled?: { addListener: (listener: () => void) => void };
+    getURL?: (path: string) => string;
+    onInstalled?: {
+      addListener: (listener: (details: { reason?: string }) => void) => void;
+    };
     onStartup?: { addListener: (listener: () => void) => void };
     onMessage?: {
       addListener: (
@@ -214,12 +227,15 @@ function queryTabs(queryInfo: Record<string, unknown>): Promise<RawChromeTab[]> 
   });
 }
 
-function updateTabActive(tabId: number): Promise<boolean> {
+function updateTabProps(
+  tabId: number,
+  props: Record<string, unknown>
+): Promise<boolean> {
   const chromeApi = getChrome();
   if (!chromeApi?.tabs?.update) return Promise.resolve(false);
   return new Promise((resolve) => {
     try {
-      const maybePromise = chromeApi.tabs!.update(tabId, { active: true }, () => {
+      const maybePromise = chromeApi.tabs!.update(tabId, props, () => {
         resolve(!chromeApi.runtime?.lastError);
       });
       if (maybePromise && typeof (maybePromise as Promise<unknown>).then === 'function') {
@@ -229,6 +245,57 @@ function updateTabActive(tabId: number): Promise<boolean> {
       resolve(false);
     }
   });
+}
+
+function updateTabActive(tabId: number): Promise<boolean> {
+  return updateTabProps(tabId, { active: true });
+}
+
+function createBrowserTab(createProps: {
+  url?: string;
+  active?: boolean;
+  index?: number;
+}): Promise<boolean> {
+  const chromeApi = getChrome();
+  if (!chromeApi?.tabs?.create) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    try {
+      const maybePromise = chromeApi.tabs!.create(createProps, () => {
+        resolve(!chromeApi.runtime?.lastError);
+      });
+      if (maybePromise && typeof (maybePromise as Promise<unknown>).then === 'function') {
+        (maybePromise as Promise<unknown>).then(() => resolve(true)).catch(() => resolve(false));
+      }
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+function createStartupTabPort(): StartupTabPort {
+  return {
+    getOpenOnStartupSetting: async () => {
+      const chromeApi = getChrome();
+      const res = await readStorageArea(chromeApi?.storage?.local, [APP_STORAGE_KEY]);
+      return parseOpenOnStartupSetting(res[APP_STORAGE_KEY]);
+    },
+    getNewTabUrl: () => {
+      const chromeApi = getChrome();
+      try {
+        return chromeApi?.runtime?.getURL?.('index.html') ?? '';
+      } catch {
+        return '';
+      }
+    },
+    queryAllTabs: () => queryTabs({}),
+    updateTab: async (tabId, props) => {
+      await updateTabProps(tabId, props);
+    },
+    createTab: async (props) => {
+      await createBrowserTab(props);
+    },
+    waitMs: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  };
 }
 
 function focusBrowserWindow(windowId: number | undefined): Promise<void> {
@@ -573,14 +640,20 @@ function registerBackgroundListeners(): void {
 
   void syncToolbarIconFromRawState();
 
-  chromeApi.runtime?.onInstalled?.addListener(() => {
-    void syncMruFromOpenTabs();
-    void syncToolbarIconFromRawState();
+  chromeApi.runtime?.onInstalled?.addListener((details) => {
+    void (async () => {
+      await handleExtensionInstalled(details, createStartupTabPort());
+      await syncMruFromOpenTabs();
+      await syncToolbarIconFromRawState();
+    })();
   });
 
   chromeApi.runtime?.onStartup?.addListener(() => {
-    void syncMruFromOpenTabs();
-    void syncToolbarIconFromRawState();
+    void (async () => {
+      await executeStartupTabLogic(createStartupTabPort());
+      await syncMruFromOpenTabs();
+      await syncToolbarIconFromRawState();
+    })();
   });
 
   chromeApi.storage?.onChanged?.addListener((changes, areaName) => {

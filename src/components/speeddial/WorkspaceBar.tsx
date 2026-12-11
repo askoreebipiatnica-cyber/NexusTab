@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Check, X } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
+import { SPEEDDIAL_ITEM_DRAG_MIME } from '../../state/domain';
 
 export const WorkspaceBar: React.FC = () => {
   const {
@@ -11,12 +12,96 @@ export const WorkspaceBar: React.FC = () => {
     addWorkspace,
     renameWorkspace,
     deleteWorkspace,
+    draggingSpeedDialItemId,
+    getDraggingSpeedDialItemId,
+    setDraggingSpeedDialItemId,
+    hoveredWorkspaceDropId,
+    moveItemToWorkspace,
   } = useApp();
 
   const [isCreating, setIsCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  const [dropTargetWorkspaceId, setDropTargetWorkspaceId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!draggingSpeedDialItemId) {
+      setDropTargetWorkspaceId(null);
+    }
+  }, [draggingSpeedDialItemId]);
+
+  const isSpeedDialDragEvent = (dt: DataTransfer | null): boolean => {
+    const types = dt ? Array.from(dt.types) : [];
+    if (types.includes(SPEEDDIAL_ITEM_DRAG_MIME)) {
+      return true;
+    }
+    if (getDraggingSpeedDialItemId() && !types.includes('application/x-nexus-workspace')) {
+      return true;
+    }
+    return false;
+  };
+
+  const handleWorkspaceDragEnter = (
+    e: React.DragEvent<HTMLButtonElement>,
+    workspaceId: string,
+    isActive: boolean
+  ) => {
+    if (!isSpeedDialDragEvent(e.dataTransfer)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (!isActive) {
+      setDropTargetWorkspaceId(workspaceId);
+    }
+  };
+
+  const handleWorkspaceDragOver = (
+    e: React.DragEvent<HTMLButtonElement>,
+    workspaceId: string,
+    isActive: boolean
+  ) => {
+    if (!isSpeedDialDragEvent(e.dataTransfer)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (!isActive && dropTargetWorkspaceId !== workspaceId) {
+      setDropTargetWorkspaceId(workspaceId);
+    }
+  };
+
+  const handleWorkspaceDragLeave = (
+    e: React.DragEvent<HTMLButtonElement>,
+    workspaceId: string
+  ) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setDropTargetWorkspaceId((prev) => (prev === workspaceId ? null : prev));
+    }
+  };
+
+  const handleWorkspaceDrop = (
+    e: React.DragEvent<HTMLButtonElement>,
+    workspaceId: string,
+    isActive: boolean
+  ) => {
+    if (!isSpeedDialDragEvent(e.dataTransfer)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setDropTargetWorkspaceId(null);
+
+    if (isActive) {
+      setDraggingSpeedDialItemId(null);
+      return;
+    }
+
+    const itemId =
+      e.dataTransfer.getData(SPEEDDIAL_ITEM_DRAG_MIME) ||
+      getDraggingSpeedDialItemId() ||
+      e.dataTransfer.getData('text/plain');
+
+    if (itemId) {
+      moveItemToWorkspace(itemId, workspaceId);
+    }
+    setDraggingSpeedDialItemId(null);
+  };
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,6 +128,9 @@ export const WorkspaceBar: React.FC = () => {
       >
         {state.workspaces.map((ws) => {
           const isActive = ws.id === activeWorkspace.id;
+          const isDropTarget =
+            !isActive &&
+            (dropTargetWorkspaceId === ws.id || hoveredWorkspaceDropId === ws.id);
 
           if (editingId === ws.id) {
             return (
@@ -81,15 +169,33 @@ export const WorkspaceBar: React.FC = () => {
             <div key={ws.id} className="group relative flex items-center">
               <button
                 type="button"
+                data-workspace-drop-id={ws.id}
+                data-testid={`workspace-tab-${ws.id}`}
+                data-drop-active={isDropTarget ? 'true' : 'false'}
                 onClick={() => setActiveWorkspace(ws.id)}
                 onDoubleClick={() => {
                   setEditingId(ws.id);
                   setEditingName(ws.name);
                 }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'macos-accent-bg shadow-md'
-                    : 'macos-text-secondary hover:opacity-100 macos-row-hover'
+                onDragEnter={(e) => handleWorkspaceDragEnter(e, ws.id, isActive)}
+                onDragOver={(e) => handleWorkspaceDragOver(e, ws.id, isActive)}
+                onDragLeave={(e) => handleWorkspaceDragLeave(e, ws.id)}
+                onDrop={(e) => handleWorkspaceDrop(e, ws.id, isActive)}
+                style={
+                  isDropTarget
+                    ? {
+                        borderColor: 'var(--accent)',
+                        backgroundColor: 'var(--accent-soft)',
+                        boxShadow: '0 0 0 2px var(--accent)',
+                      }
+                    : undefined
+                }
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border ${
+                  isDropTarget
+                    ? 'scale-105 border-[var(--accent)] macos-text-primary shadow-md'
+                    : isActive
+                      ? 'border-transparent macos-accent-bg shadow-md'
+                      : 'border-transparent macos-text-secondary hover:opacity-100 macos-row-hover'
                 }`}
               >
                 {ws.name}

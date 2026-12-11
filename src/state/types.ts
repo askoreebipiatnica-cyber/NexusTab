@@ -195,6 +195,7 @@ export interface AppSettings {
   showDpiButton: boolean;
   dpiProxyProtocol: DpiProxyProtocol;
   dpiProxyPort: number;
+  openOnStartup: boolean;
   language: LanguageCode;
 }
 

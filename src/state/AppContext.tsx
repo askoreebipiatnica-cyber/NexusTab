@@ -3,6 +3,7 @@ import React, {
   useContext,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
   useCallback,
 } from 'react';
@@ -34,9 +35,11 @@ import {
 } from '../platform/storage';
 import { getDictionary, TranslationDict } from '../i18n';
 import {
+  applySpeedDialItemsOrder,
   extractBookmarkFromFolder,
   WALLPAPER_PRESETS,
   mergeItemsIntoFolder,
+  moveSpeedDialItemToWorkspace,
   reorderSpeedDialItems,
   sanitizeHttpUrl,
 } from './domain';
@@ -61,6 +64,13 @@ import {
   pullFresherStateFromChromeSync,
   pushStateToChromeSync,
 } from '../storage/chromeSync';
+import {
+  checkForUpdates,
+  dismissUpdateVersion,
+  getCurrentExtensionVersion,
+  loadUpdateCache,
+  UpdateCheckResult,
+} from '../services/updateChecker';
 import { generateUniqueId } from '../utils/id';
 
 export const computeUpdatedSettings = applyAtomicThemeSettings;
@@ -94,8 +104,17 @@ interface AppContextValue {
   createFolder: (title: string, initialBookmarks?: BookmarkTile[]) => void;
   renameFolder: (folderId: string, newTitle: string) => void;
   reorderItems: (sourceId: string, targetId: string) => void;
+  commitWorkspaceItemsOrder: (orderedIds: ReadonlyArray<string>) => void;
   groupItemsIntoFolder: (sourceId: string, targetId: string) => void;
   removeBookmarkFromFolder: (folderId: string, bookmarkId: string) => void;
+  draggingSpeedDialItemId: string | null;
+  getDraggingSpeedDialItemId: () => string | null;
+  setDraggingSpeedDialItemId: (itemId: string | null) => void;
+  hoveredWorkspaceDropId: string | null;
+  setHoveredWorkspaceDropId: (workspaceId: string | null) => void;
+  moveItemToWorkspace: (itemId: string, targetWorkspaceId: string) => boolean;
+  workspaceMoveNotice: { targetWorkspaceName: string; id: number } | null;
+  dismissWorkspaceMoveNotice: () => void;
   toggleWidget: (widgetId: WidgetId, forceState?: boolean) => void;
   updateWidgetOpacity: (opacity: number) => void;
   updateWeatherConfig: (partial: Partial<WeatherWidgetConfig>) => void;
@@ -127,6 +146,10 @@ interface AppContextValue {
   chromeSyncInfo: ChromeSyncStatusInfo;
   syncRestoredNotice: boolean;
   dismissSyncRestoredNotice: () => void;
+  updateStatus: UpdateCheckResult | null;
+  isCheckingUpdates: boolean;
+  checkUpdatesNow: () => Promise<UpdateCheckResult>;
+  dismissAvailableUpdate: (version: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -136,6 +159,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
   const [storageQuotaWarning, setStorageQuotaWarning] = useState<boolean>(false);
   const [syncRestoredNotice, setSyncRestoredNotice] = useState<boolean>(false);
+  const [draggingSpeedDialItemId, setDraggingSpeedDialItemIdState] = useState<string | null>(null);
+  const draggingSpeedDialItemIdRef = useRef<string | null>(null);
+  const setDraggingSpeedDialItemId = useCallback((itemId: string | null) => {
+    draggingSpeedDialItemIdRef.current = itemId;
+    setDraggingSpeedDialItemIdState(itemId);
+  }, []);
+  const getDraggingSpeedDialItemId = useCallback(
+    () => draggingSpeedDialItemIdRef.current,
+    []
+  );
+  const [hoveredWorkspaceDropId, setHoveredWorkspaceDropId] = useState<string | null>(null);
+  const [workspaceMoveNotice, setWorkspaceMoveNotice] = useState<{
+    targetWorkspaceName: string;
+    id: number;
+  } | null>(null);
+  const workspaceMoveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (workspaceMoveTimerRef.current !== null) {
+        window.clearTimeout(workspaceMoveTimerRef.current);
+      }
+    };
+  }, []);
   const [autoBackupInfo, setAutoBackupInfo] = useState<AutoBackupStateInfo>(() => ({
     status: isFileSystemBackupSupported() ? 'unconfigured' : 'unsupported',
     fileName: null,
@@ -146,6 +193,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status: 'idle',
     lastSyncedAt: null,
   }));
+  const [updateStatus, setUpdateStatus] = useState<UpdateCheckResult | null>(null);
+  const [isCheckingUpdates, setIsCheckingUpdates] = useState<boolean>(false);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -205,6 +254,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    let mounted = true;
+    if (state.settings.strictOfflineMode) {
+      void loadUpdateCache().then((cache) => {
+        if (!mounted) return;
+        setUpdateStatus({
+          status: 'offline-blocked',
+          currentVersion: getCurrentExtensionVersion(),
+          hasUpdate: false,
+          latestRelease: cache.latestRelease,
+          lastCheckedAt: cache.lastCheckedAt,
+          dismissedVersion: cache.dismissedVersion,
+        });
+      });
+      return () => {
+        mounted = false;
+      };
+    }
+
+    void checkForUpdates(false, { strictOfflineMode: false }).then((result) => {
+      if (mounted) {
+        setUpdateStatus(result);
+      }
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [isHydrated, state.settings.strictOfflineMode]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -493,6 +573,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [updateActiveWorkspaceItems]
   );
 
+  const commitWorkspaceItemsOrder = useCallback(
+    (orderedIds: ReadonlyArray<string>) => {
+      mutateState((prev) => {
+        const wsId = prev.activeWorkspaceId;
+        const currentWs = prev.workspaces.find((ws) => ws.id === wsId);
+        if (!currentWs) return prev;
+        const nextItems = applySpeedDialItemsOrder(currentWs.items, orderedIds);
+        if (nextItems === currentWs.items) return prev;
+        return {
+          ...prev,
+          workspaces: prev.workspaces.map((ws) =>
+            ws.id === wsId ? { ...ws, items: nextItems } : ws
+          ),
+        };
+      });
+    },
+    [mutateState]
+  );
+
   const groupItemsIntoFolder = useCallback(
     (sourceId: string, targetId: string) => {
       const defaultName = getDictionary(state.settings.language).speedDial.createFolderTitle;
@@ -510,6 +609,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
     },
     [updateActiveWorkspaceItems]
+  );
+
+  const dismissWorkspaceMoveNotice = useCallback(() => {
+    if (workspaceMoveTimerRef.current !== null) {
+      window.clearTimeout(workspaceMoveTimerRef.current);
+      workspaceMoveTimerRef.current = null;
+    }
+    setWorkspaceMoveNotice(null);
+  }, []);
+
+  const moveItemToWorkspace = useCallback(
+    (itemId: string, targetWorkspaceId: string): boolean => {
+      const preview = moveSpeedDialItemToWorkspace(
+        state.workspaces,
+        state.activeWorkspaceId,
+        targetWorkspaceId,
+        itemId
+      );
+      if (!preview.moved || !preview.targetWorkspace) {
+        return false;
+      }
+
+      mutateState((prev) => {
+        const result = moveSpeedDialItemToWorkspace(
+          prev.workspaces,
+          prev.activeWorkspaceId,
+          targetWorkspaceId,
+          itemId
+        );
+        if (!result.moved) return prev;
+        return {
+          ...prev,
+          workspaces: result.workspaces,
+        };
+      });
+
+      if (workspaceMoveTimerRef.current !== null) {
+        window.clearTimeout(workspaceMoveTimerRef.current);
+      }
+      setWorkspaceMoveNotice({
+        targetWorkspaceName: preview.targetWorkspace.name,
+        id: Date.now(),
+      });
+      workspaceMoveTimerRef.current = window.setTimeout(() => {
+        setWorkspaceMoveNotice(null);
+        workspaceMoveTimerRef.current = null;
+      }, 2800);
+
+      return true;
+    },
+    [state.workspaces, state.activeWorkspaceId, mutateState]
   );
 
   const toggleWidget = useCallback(
@@ -835,6 +985,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAutoBackupInfo(result);
   }, []);
 
+  const checkUpdatesNow = useCallback(async (): Promise<UpdateCheckResult> => {
+    setIsCheckingUpdates(true);
+    try {
+      const result = await checkForUpdates(true, {
+        strictOfflineMode: Boolean(state.settings.strictOfflineMode),
+      });
+      setUpdateStatus(result);
+      return result;
+    } finally {
+      setIsCheckingUpdates(false);
+    }
+  }, [state.settings.strictOfflineMode]);
+
+  const dismissAvailableUpdate = useCallback(async (version: string) => {
+    const nextCache = await dismissUpdateVersion(version);
+    setUpdateStatus((prev) =>
+      prev
+        ? {
+            ...prev,
+            dismissedVersion: nextCache.dismissedVersion,
+          }
+        : prev
+    );
+  }, []);
+
   const t = getDictionary(state.settings.language);
 
   return (
@@ -858,8 +1033,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createFolder,
         renameFolder,
         reorderItems,
+        commitWorkspaceItemsOrder,
         groupItemsIntoFolder,
         removeBookmarkFromFolder,
+        draggingSpeedDialItemId,
+        getDraggingSpeedDialItemId,
+        setDraggingSpeedDialItemId,
+        hoveredWorkspaceDropId,
+        setHoveredWorkspaceDropId,
+        moveItemToWorkspace,
+        workspaceMoveNotice,
+        dismissWorkspaceMoveNotice,
         toggleWidget,
         updateWidgetOpacity,
         updateWeatherConfig,
@@ -886,6 +1070,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         chromeSyncInfo,
         syncRestoredNotice,
         dismissSyncRestoredNotice,
+        updateStatus,
+        isCheckingUpdates,
+        checkUpdatesNow,
+        dismissAvailableUpdate,
       }}
     >
       {children}

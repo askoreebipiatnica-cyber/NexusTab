@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applySpeedDialItemsOrder,
   clampWidgetPosition,
   convertCelsius,
   convertCurrencyAmount,
@@ -14,10 +15,20 @@ import {
   getDomainInitials,
   mapWmoCodeToCategory,
   mergeItemsIntoFolder,
+  moveSpeedDialItemToWorkspace,
   normalizeUrl,
   reorderSpeedDialItems,
+  SPEEDDIAL_ITEM_DRAG_MIME,
 } from './domain';
-import { SpeedDialItem } from './types';
+import {
+  computeGridDragDecision,
+  findHoveredWorkspaceDropId,
+  FOLDER_MERGE_DWELL_MS,
+  GRID_DND_HYSTERESIS_PX,
+  GridSlotRect,
+  moveArrayItemIndex,
+} from '../utils/gridDnd';
+import { SpeedDialItem, Workspace } from './types';
 import {
   extractDisplayDomain,
   pickToggleTargetTab,
@@ -2678,7 +2689,7 @@ test('zero-dependency generate-icons.mjs, docs/logo.svg, docs/social-preview.svg
   ) as { scripts?: { build?: string } };
   assert.equal(
     pkgJson.scripts?.build,
-    'node scripts/generate-icons.mjs && vite build'
+    'node scripts/sync-version.mjs && node scripts/generate-icons.mjs && vite build'
   );
 
   // Verify public/icons/icon-{16,32,48,128}.png have valid PNG signatures & exact IHDR dimensions
@@ -2937,4 +2948,593 @@ test('docs/preview.png (1440x900) and SVG fallback exist, README links resolve w
     }
   }
 });
+
+test('moveSpeedDialItemToWorkspace moves bookmarks and folders across workspaces cleanly and WorkspaceBar accepts drop targets', () => {
+  const folderItem: SpeedDialItem = {
+    id: 'folder-dev',
+    type: 'folder',
+    title: 'Dev',
+    children: [
+      { id: 'bm-mdn', type: 'bookmark', title: 'MDN', url: 'https://developer.mozilla.org' },
+      { id: 'bm-ts', type: 'bookmark', title: 'TypeScript', url: 'https://www.typescriptlang.org' },
+    ],
+  };
+  const workspaces: Workspace[] = [
+    {
+      id: 'ws-main',
+      name: 'Главная',
+      icon: 'compass',
+      items: [
+        { id: 'bm-google', type: 'bookmark', title: 'Google', url: 'https://google.com' },
+        { id: 'bm-github', type: 'bookmark', title: 'GitHub', url: 'https://github.com' },
+        folderItem,
+      ],
+    },
+    {
+      id: 'ws-ai',
+      name: 'Нейросети',
+      icon: 'cpu',
+      items: [
+        { id: 'bm-chatgpt', type: 'bookmark', title: 'ChatGPT', url: 'https://chatgpt.com' },
+      ],
+    },
+    {
+      id: 'ws-trash',
+      name: 'Корзина',
+      icon: 'trash',
+      items: [],
+    },
+  ];
+
+  // 1. Move a bookmark from Главная to Нейросети
+  const bmMove = moveSpeedDialItemToWorkspace(workspaces, 'ws-main', 'ws-ai', 'bm-github');
+  assert.equal(bmMove.moved, true);
+  assert.equal(bmMove.targetWorkspace?.id, 'ws-ai');
+  assert.deepEqual(
+    bmMove.workspaces[0].items.map((i) => i.id),
+    ['bm-google', 'folder-dev']
+  );
+  assert.deepEqual(
+    bmMove.workspaces[1].items.map((i) => i.id),
+    ['bm-chatgpt', 'bm-github']
+  );
+
+  // 2. Move a folder (with all children intact) into Корзина
+  const folderMove = moveSpeedDialItemToWorkspace(
+    bmMove.workspaces,
+    'ws-main',
+    'ws-trash',
+    'folder-dev'
+  );
+  assert.equal(folderMove.moved, true);
+  assert.deepEqual(
+    folderMove.workspaces[0].items.map((i) => i.id),
+    ['bm-google']
+  );
+  assert.equal(folderMove.workspaces[2].items.length, 1);
+  const movedFolder = folderMove.workspaces[2].items[0];
+  assert.equal(movedFolder.type, 'folder');
+  if (movedFolder.type === 'folder') {
+    assert.deepEqual(
+      movedFolder.children.map((c) => c.id),
+      ['bm-mdn', 'bm-ts']
+    );
+  }
+
+  // 3. Guardrails: same workspace, missing workspace, or missing item ID do not mutate
+  const sameWs = moveSpeedDialItemToWorkspace(folderMove.workspaces, 'ws-main', 'ws-main', 'bm-google');
+  assert.equal(sameWs.moved, false);
+  assert.equal(sameWs.workspaces, folderMove.workspaces);
+
+  const missingItem = moveSpeedDialItemToWorkspace(folderMove.workspaces, 'ws-main', 'ws-ai', 'does-not-exist');
+  assert.equal(missingItem.moved, false);
+
+  const missingTarget = moveSpeedDialItemToWorkspace(folderMove.workspaces, 'ws-main', 'ws-unknown', 'bm-google');
+  assert.equal(missingTarget.moved, false);
+
+  // 4. Verify WorkspaceBar & SpeedDialGrid HTML5 DnD integration & MIME separation
+  assert.equal(SPEEDDIAL_ITEM_DRAG_MIME, 'application/x-nexus-speeddial-item');
+  const workspaceBarSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/speeddial/WorkspaceBar.tsx'),
+    'utf8'
+  );
+  assert.ok(workspaceBarSrc.includes('onDragEnter'));
+  assert.ok(workspaceBarSrc.includes('onDragOver'));
+  assert.ok(workspaceBarSrc.includes('onDragLeave'));
+  assert.ok(workspaceBarSrc.includes('onDrop'));
+  assert.ok(workspaceBarSrc.includes("dropEffect = 'move'"));
+  assert.ok(workspaceBarSrc.includes('SPEEDDIAL_ITEM_DRAG_MIME'));
+  assert.ok(workspaceBarSrc.includes('data-workspace-drop-id'));
+  assert.ok(workspaceBarSrc.includes('hoveredWorkspaceDropId'));
+  assert.ok(workspaceBarSrc.includes('scale-105'));
+
+  const gridSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/speeddial/SpeedDialGrid.tsx'),
+    'utf8'
+  );
+  assert.ok(gridSrc.includes('setDraggingSpeedDialItemId'));
+  assert.ok(gridSrc.includes('220ms cubic-bezier(0.22, 1, 0.36, 1)'));
+  assert.ok(gridSrc.includes('FOLDER_MERGE_DWELL_MS'));
+  assert.ok(gridSrc.includes('commitWorkspaceItemsOrder'));
+  assert.ok(gridSrc.includes("e.key === 'Escape'"));
+});
+
+test('live Speed Dial grid DnD math: midpoint hysteresis, folder 350ms center dwell guard, FLIP order commit, and workspace hit-testing', () => {
+  assert.equal(GRID_DND_HYSTERESIS_PX, 14);
+  assert.equal(FOLDER_MERGE_DWELL_MS, 350);
+
+  // 4 slots in row 0: pitch=124 (100px width + 24px gap), squircle 80px centered at y=40
+  const makeSlot = (index: number, row: number = 0): GridSlotRect => {
+    const col = index % 4;
+    const left = col * 124;
+    const top = row * 130;
+    return {
+      index,
+      left,
+      top,
+      right: left + 100,
+      bottom: top + 108,
+      width: 100,
+      height: 108,
+      centerX: left + 50,
+      centerY: top + 54,
+      squircleCenterX: left + 50,
+      squircleCenterY: top + 40,
+      squircleSize: 80,
+    };
+  };
+
+  const slotRects: GridSlotRect[] = [
+    makeSlot(0, 0), // centerX=50
+    makeSlot(1, 0), // centerX=174
+    makeSlot(2, 0), // centerX=298
+    makeSlot(3, 0), // centerX=422
+  ];
+
+  const items: SpeedDialItem[] = [
+    { id: 'folder-a', type: 'folder', title: 'Folder A', children: [] },
+    { id: 'bm-1', type: 'bookmark', title: 'One', url: 'https://one.example' },
+    { id: 'folder-b', type: 'folder', title: 'Folder B', children: [] },
+    { id: 'bm-2', type: 'bookmark', title: 'Two', url: 'https://two.example' },
+  ];
+
+  // 1. Folder dragging ignores merge mode and enforces 14px midpoint hysteresis (midpoint between 50 and 174 is 112)
+  // At x=116 (4px past midpoint, inside +/-7px deadband), stays at slot 0
+  const folderBeforeHysteresis = computeGridDragDecision({
+    slotRects,
+    items,
+    draggedId: 'folder-a',
+    draggedType: 'folder',
+    currentSlotIndex: 0,
+    dragCenter: { x: 116, y: 40 },
+    pointer: { x: 116, y: 40 },
+  });
+  assert.equal(folderBeforeHysteresis.nextSlotIndex, 0);
+  assert.equal(folderBeforeHysteresis.hoveredMergeTargetId, null);
+
+  // At x=122 (beyond 14px hysteresis threshold: dist(1)=52, dist(0)=72 -> 52+14=66 < 72), swaps to slot 1!
+  const folderAfterHysteresis = computeGridDragDecision({
+    slotRects,
+    items,
+    draggedId: 'folder-a',
+    draggedType: 'folder',
+    currentSlotIndex: 0,
+    dragCenter: { x: 122, y: 40 },
+    pointer: { x: 122, y: 40 },
+  });
+  assert.equal(folderAfterHysteresis.nextSlotIndex, 1);
+  assert.equal(folderAfterHysteresis.hoveredMergeTargetId, null);
+
+  // Stepping back slightly to x=112 (exact midpoint) while at slot 1 stays stably at slot 1 (no jitter!)
+  const folderNoJitterBack = computeGridDragDecision({
+    slotRects,
+    items,
+    draggedId: 'folder-a',
+    draggedType: 'folder',
+    currentSlotIndex: 1,
+    dragCenter: { x: 112, y: 40 },
+    pointer: { x: 112, y: 40 },
+  });
+  assert.equal(folderNoJitterBack.nextSlotIndex, 1);
+
+  // 2. Bookmark dragging strictly over folder-b's center (slot 2, squircleCenterX=298) holds folder-b in place & reports merge candidate
+  const itemsBmAt1 = moveArrayItemIndex(items, 0, 1); // [bm-1, folder-a, folder-b, bm-2] -> wait: let's move bm-1 to index 1
+  const bmOrdered: SpeedDialItem[] = [
+    items[0],
+    items[1], // bm-1 at index 1
+    items[2], // folder-b at index 2 (squircleCenterX=298)
+    items[3],
+  ];
+
+  // Approaching folder-b's center strictly at (298, 40) -> reports hoveredMergeTargetId='folder-b', keeps slot at 1 (no dodging!)
+  const hoverFolderCenter = computeGridDragDecision({
+    slotRects,
+    items: bmOrdered,
+    draggedId: 'bm-1',
+    draggedType: 'bookmark',
+    currentSlotIndex: 1,
+    dragCenter: { x: 298, y: 40 },
+    pointer: { x: 298, y: 40 },
+  });
+  assert.equal(hoverFolderCenter.hoveredMergeTargetId, 'folder-b');
+  assert.equal(hoverFolderCenter.nextSlotIndex, 1);
+
+  // Moving past folder-b's center core (x=322 > 298+18) -> folder-b smoothly participates in grid reorder!
+  const passFolderCenter = computeGridDragDecision({
+    slotRects,
+    items: bmOrdered,
+    draggedId: 'bm-1',
+    draggedType: 'bookmark',
+    currentSlotIndex: 1,
+    dragCenter: { x: 322, y: 40 },
+    pointer: { x: 322, y: 40 },
+  });
+  assert.equal(passFolderCenter.hoveredMergeTargetId, null);
+  assert.equal(passFolderCenter.nextSlotIndex, 2);
+
+  // 3. applySpeedDialItemsOrder commits reordered IDs in one immutable operation & leaves unchanged arrays referentially equal
+  const reordered = applySpeedDialItemsOrder(items, ['bm-2', 'folder-a', 'bm-1', 'folder-b']);
+  assert.deepEqual(
+    reordered.map((i) => i.id),
+    ['bm-2', 'folder-a', 'bm-1', 'folder-b']
+  );
+  const unchanged = applySpeedDialItemsOrder(
+    items,
+    items.map((i) => i.id)
+  );
+  assert.equal(unchanged, items);
+
+  // 4. Pointer workspace drop hit-test ignores active workspace and matches inactive tabs cleanly
+  const wsRects = [
+    { id: 'ws-main', rect: { left: 400, right: 480, top: 200, bottom: 232 } },
+    { id: 'ws-ai', rect: { left: 560, right: 650, top: 200, bottom: 232 } },
+  ];
+  assert.equal(findHoveredWorkspaceDropId({ x: 430, y: 215 }, wsRects, 'ws-main'), null);
+  assert.equal(findHoveredWorkspaceDropId({ x: 600, y: 215 }, wsRects, 'ws-main'), 'ws-ai');
+  assert.equal(findHoveredWorkspaceDropId({ x: 600, y: 300 }, wsRects, 'ws-main'), null);
+});
+
+import os from 'node:os';
+import {
+  checkForUpdates,
+  compareSemver,
+  dismissUpdateVersion,
+  extractReleaseFromGitHubPayload,
+  GITHUB_REPO,
+  UPDATE_CHECK_INTERVAL_MS,
+  UpdateCacheState,
+  UpdateCacheStorageAdapter,
+} from '../services/updateChecker';
+import {
+  executeStartupTabLogic,
+  handleExtensionInstalled,
+  isBlankOrSystemNewTabUrl,
+  parseOpenOnStartupSetting,
+  planStartupTabAction,
+} from '../background/startup';
+import { sanitizeAppStateObject } from '../platform/storage';
+
+test('OTA update checker: SemVer comparison, 24h cache throttle, strict offline guard, ZIP extraction, and dismiss tracking', async () => {
+  assert.equal(GITHUB_REPO, 'askoreebipiatnica-cyber/NexusTab');
+
+  // 1. SemVer parsing & comparison
+  assert.equal(compareSemver('v1.2.1', '1.2.0'), 1);
+  assert.equal(compareSemver('1.2.0', 'v1.2.0'), 0);
+  assert.equal(compareSemver('1.10.0', '1.2.9'), 1);
+  assert.equal(compareSemver('1.2.0', '1.2.0-beta.1'), 1);
+  assert.equal(compareSemver('1.2.0', '1.3.0'), -1);
+
+  // 2. Payload extraction prefers nexus-tab .zip asset & rejects non-https URLs
+  const extracted = extractReleaseFromGitHubPayload({
+    tag_name: 'v1.3.0',
+    name: 'Nexus Tab 1.3.0',
+    body: '- Added OTA updater\n- Improved startup tab handling',
+    published_at: '2026-12-01T10:00:00Z',
+    html_url: 'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/tag/v1.3.0',
+    assets: [
+      {
+        name: 'checksums.txt',
+        browser_download_url: 'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/download/v1.3.0/checksums.txt',
+      },
+      {
+        name: 'nexus-tab-v1.3.0.zip',
+        browser_download_url: 'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/download/v1.3.0/nexus-tab-v1.3.0.zip',
+        size: 512000,
+      },
+    ],
+  });
+  assert.ok(extracted);
+  assert.equal(extracted.version, '1.3.0');
+  assert.equal(extracted.hasZipAsset, true);
+  assert.equal(extracted.zipAssetName, 'nexus-tab-v1.3.0.zip');
+  assert.equal(
+    extracted.downloadUrl,
+    'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/download/v1.3.0/nexus-tab-v1.3.0.zip'
+  );
+
+  // Fallback to html_url when no ZIP asset exists
+  const fallbackOnly = extractReleaseFromGitHubPayload({
+    tag_name: 'v1.3.1',
+    html_url: 'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/tag/v1.3.1',
+    assets: [
+      {
+        name: 'unsafe.zip',
+        browser_download_url: 'http://insecure.example.com/unsafe.zip',
+      },
+    ],
+  });
+  assert.ok(fallbackOnly);
+  assert.equal(fallbackOnly.hasZipAsset, false);
+  assert.equal(
+    fallbackOnly.downloadUrl,
+    'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/tag/v1.3.1'
+  );
+
+  // 3. In-memory storage + fetch mock for throttle, force=true, offline block, dismiss
+  let memCache: UpdateCacheState = {
+    lastCheckedAt: null,
+    latestRelease: null,
+    dismissedVersion: null,
+  };
+  const memStorage: UpdateCacheStorageAdapter = {
+    async get() {
+      return memCache;
+    },
+    async set(next) {
+      memCache = next;
+    },
+  };
+
+  let fetchCalls = 0;
+  let mockPayload: Record<string, unknown> = {
+    tag_name: 'v1.3.0',
+    body: 'Release notes body',
+    html_url: 'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/tag/v1.3.0',
+    assets: [
+      {
+        name: 'nexus-tab-v1.3.0.zip',
+        browser_download_url: 'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/download/v1.3.0/nexus-tab-v1.3.0.zip',
+      },
+    ],
+  };
+
+  const mockFetch = (async (input: string | URL | Request) => {
+    fetchCalls += 1;
+    assert.equal(
+      typeof input === 'string' ? input : input.toString(),
+      'https://api.github.com/repos/askoreebipiatnica-cyber/NexusTab/releases/latest'
+    );
+    return new Response(JSON.stringify(mockPayload), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  // Strict offline mode blocks even forced checks (0 network calls)
+  const offlineRes = await checkForUpdates(true, {
+    strictOfflineMode: true,
+    currentVersion: '1.2.0',
+    storage: memStorage,
+    fetchImpl: mockFetch,
+    now: 10_000,
+  });
+  assert.equal(offlineRes.status, 'offline-blocked');
+  assert.equal(fetchCalls, 0);
+
+  // First live check populates cache
+  const firstCheck = await checkForUpdates(false, {
+    currentVersion: '1.2.0',
+    storage: memStorage,
+    fetchImpl: mockFetch,
+    now: 100_000,
+  });
+  assert.equal(firstCheck.status, 'checked');
+  assert.equal(firstCheck.hasUpdate, true);
+  assert.equal(firstCheck.latestRelease?.version, '1.3.0');
+  assert.equal(fetchCalls, 1);
+
+  // Auto check within 24h hits cache (0 extra network calls)
+  const cachedCheck = await checkForUpdates(false, {
+    currentVersion: '1.2.0',
+    storage: memStorage,
+    fetchImpl: mockFetch,
+    now: 100_000 + UPDATE_CHECK_INTERVAL_MS - 1000,
+  });
+  assert.equal(cachedCheck.status, 'cached');
+  assert.equal(cachedCheck.hasUpdate, true);
+  assert.equal(fetchCalls, 1);
+
+  // Dismissing 1.3.0 updates dismissedVersion
+  await dismissUpdateVersion('v1.3.0', memStorage);
+  const afterDismiss = await checkForUpdates(false, {
+    currentVersion: '1.2.0',
+    storage: memStorage,
+    fetchImpl: mockFetch,
+    now: 100_000 + 5000,
+  });
+  assert.equal(afterDismiss.dismissedVersion, '1.3.0');
+
+  // Force check bypasses 24h throttle and picks up newer release
+  mockPayload = {
+    tag_name: 'v1.3.1',
+    body: 'Hotfix',
+    html_url: 'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/tag/v1.3.1',
+    assets: [],
+  };
+  const forcedCheck = await checkForUpdates(true, {
+    currentVersion: '1.2.0',
+    storage: memStorage,
+    fetchImpl: mockFetch,
+    now: 100_000 + 5000,
+  });
+  assert.equal(forcedCheck.status, 'checked');
+  assert.equal(forcedCheck.latestRelease?.version, '1.3.1');
+  assert.equal(forcedCheck.dismissedVersion, '1.3.0');
+  assert.equal(fetchCalls, 2);
+});
+
+test('version sync script, manifest overrides, and GitHub release workflow integrity', async () => {
+  const rootPkg = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
+  ) as { version: string };
+  const rootManifest = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf8')
+  ) as {
+    version: string;
+    chrome_url_overrides?: { newtab?: string };
+    optional_host_permissions?: string[];
+  };
+
+  assert.equal(rootPkg.version, rootManifest.version);
+  assert.equal(rootManifest.chrome_url_overrides?.newtab, 'index.html');
+  assert.ok(
+    rootManifest.optional_host_permissions?.includes('https://api.github.com/*')
+  );
+
+  // Verify sync-version.mjs copies package.json version into manifest.json in an isolated temp dir
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-sync-test-'));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ name: 'tmp', version: '2.4.7' }, null, 2)
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'manifest.json'),
+      JSON.stringify({ name: 'Nexus Tab', version: '1.0.0' }, null, 2)
+    );
+    const { syncManifestVersion } = await import('../../scripts/sync-version.mjs');
+    const res = syncManifestVersion(tmpDir);
+    assert.equal(res.version, '2.4.7');
+    const syncedManifest = JSON.parse(
+      fs.readFileSync(path.join(tmpDir, 'manifest.json'), 'utf8')
+    ) as { version: string };
+    assert.equal(syncedManifest.version, '2.4.7');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // Verify release workflow exists and zips dist contents
+  const workflowPath = path.resolve(process.cwd(), '.github/workflows/release.yml');
+  assert.equal(fs.existsSync(workflowPath), true);
+  const workflowContent = fs.readFileSync(workflowPath, 'utf8');
+  assert.ok(workflowContent.includes("tags:"));
+  assert.ok(workflowContent.includes("'v*'"));
+  assert.ok(workflowContent.includes('npm run build'));
+  assert.ok(workflowContent.includes('nexus-tab-${{ github.ref_name }}.zip'));
+});
+
+test('browser startup, install auto-open, and openOnStartup state persistence', async () => {
+  const newTabUrl = 'chrome-extension://abcdef123456/index.html';
+
+  // 1. Blank/system newtab URL matching
+  assert.equal(isBlankOrSystemNewTabUrl(undefined), true);
+  assert.equal(isBlankOrSystemNewTabUrl('about:blank'), true);
+  assert.equal(isBlankOrSystemNewTabUrl('chrome://newtab/'), true);
+  assert.equal(isBlankOrSystemNewTabUrl('edge://newtab/'), true);
+  assert.equal(isBlankOrSystemNewTabUrl('https://github.com'), false);
+
+  // 2. openOnStartup setting defaults to true when missing
+  assert.equal(parseOpenOnStartupSetting(undefined), true);
+  assert.equal(parseOpenOnStartupSetting({ settings: {} }), true);
+  assert.equal(parseOpenOnStartupSetting({ settings: { openOnStartup: false } }), false);
+  const sanitizedDefault = sanitizeAppStateObject({
+    workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+    settings: {},
+  });
+  assert.equal(sanitizedDefault?.settings.openOnStartup, true);
+  const sanitizedDisabled = sanitizeAppStateObject({
+    workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+    settings: { openOnStartup: false },
+  });
+  assert.equal(sanitizedDisabled?.settings.openOnStartup, false);
+
+  // 3. First install opens index.html once; update does not open extra tab
+  const createdTabs: Array<{ url: string; active: boolean; index?: number }> = [];
+  const updatedTabs: Array<{ tabId: number; url: string; active: boolean }> = [];
+
+  const installOpened = await handleExtensionInstalled(
+    { reason: 'install' },
+    {
+      getNewTabUrl: () => newTabUrl,
+      createTab: async (props) => {
+        createdTabs.push(props);
+      },
+    }
+  );
+  assert.equal(installOpened, true);
+  assert.equal(createdTabs.length, 1);
+  assert.equal(createdTabs[0].url, newTabUrl);
+
+  const updateOpened = await handleExtensionInstalled(
+    { reason: 'update' },
+    {
+      getNewTabUrl: () => newTabUrl,
+      createTab: async (props) => {
+        createdTabs.push(props);
+      },
+    }
+  );
+  assert.equal(updateOpened, false);
+  assert.equal(createdTabs.length, 1);
+
+  // 4. Startup planning scenarios
+  // Already open -> noop (including when url is about:blank and pendingUrl is Nexus Tab)
+  assert.deepEqual(
+    planStartupTabAction([{ id: 1, url: newTabUrl, active: true }], newTabUrl, true),
+    { type: 'noop', reason: 'already-open' }
+  );
+  assert.deepEqual(
+    planStartupTabAction(
+      [{ id: 2, url: 'about:blank', pendingUrl: newTabUrl, active: true }],
+      newTabUrl,
+      true
+    ),
+    { type: 'noop', reason: 'already-open' }
+  );
+  // Disabled by user -> noop
+  assert.deepEqual(
+    planStartupTabAction([{ id: 1, url: 'chrome://newtab/', active: true }], newTabUrl, false),
+    { type: 'noop', reason: 'disabled-by-user' }
+  );
+  // Single blank tab -> updates in place
+  createdTabs.length = 0;
+  updatedTabs.length = 0;
+  const blankAction = await executeStartupTabLogic({
+    getOpenOnStartupSetting: async () => true,
+    getNewTabUrl: () => newTabUrl,
+    queryAllTabs: async () => [{ id: 42, url: 'chrome://newtab/', active: true }],
+    updateTab: async (tabId, props) => {
+      updatedTabs.push({ tabId, ...props });
+    },
+    createTab: async (props) => {
+      createdTabs.push(props);
+    },
+  });
+  assert.equal(blankAction.type, 'update');
+  assert.deepEqual(updatedTabs, [{ tabId: 42, url: newTabUrl, active: true }]);
+  assert.equal(createdTabs.length, 0);
+
+  // Restored user tabs without Nexus Tab -> opens Nexus Tab at index 0 without replacing restored tabs
+  updatedTabs.length = 0;
+  createdTabs.length = 0;
+  const sessionAction = await executeStartupTabLogic({
+    getOpenOnStartupSetting: async () => true,
+    getNewTabUrl: () => newTabUrl,
+    queryAllTabs: async () => [
+      { id: 10, url: 'https://github.com', active: true },
+      { id: 11, url: 'https://react.dev', active: false },
+    ],
+    updateTab: async (tabId, props) => {
+      updatedTabs.push({ tabId, ...props });
+    },
+    createTab: async (props) => {
+      createdTabs.push(props);
+    },
+  });
+  assert.equal(sessionAction.type, 'create');
+  assert.deepEqual(createdTabs, [{ url: newTabUrl, active: true, index: 0 }]);
+  assert.equal(updatedTabs.length, 0);
+});
+
+
 

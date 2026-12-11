@@ -51,7 +51,8 @@
     "https://api.coingecko.com/*",
     "https://favicon.yandex.net/*",
     "https://www.google.com/*",
-    "https://icons.duckduckgo.com/*"
+    "https://icons.duckduckgo.com/*",
+    "https://api.github.com/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"

@@ -21,7 +21,8 @@
     "rename": "重命名工作区",
     "delete": "删除工作区",
     "promptName": "工作区名称：",
-    "cannotDeleteLast": "无法删除最后一个工作区"
+    "cannotDeleteLast": "无法删除最后一个工作区",
+    "movedItemToast": "已移动至“{name}”"
   },
   "speedDial": {
     "addTile": "添加",
@@ -88,7 +89,8 @@
       "messengers": "消息栏",
       "bookmarks": "书签与搜索",
       "widgets": "小组件",
-      "data": "数据与迁移"
+      "data": "数据与迁移",
+      "about": "关于扩展"
     },
     "messengers": {
       "showDock": "显示底部消息快捷栏",
@@ -176,6 +178,8 @@
       "showSearch": "显示搜索栏",
       "defaultEngine": "默认搜索引擎",
       "openInNewTab": "在新标签页中打开网站和通讯工具",
+      "openOnStartup": "启动浏览器时打开 Nexus Tab",
+      "openOnStartupHint": "若浏览器启动时打开了其他页面，请在浏览器启动设置中选择“打开新标签页”。",
       "switchToExistingTabForMessengers": "点击通讯工具时切换到已打开的标签页",
       "switchToExistingTabForBookmarks": "点击书签时切换到已打开的标签页",
       "autoFocusSearch": "打开新标签页时自动聚焦搜索框",
@@ -479,5 +483,27 @@
     "otherWindowBadge": "其他窗口",
     "closeTabAria": "关闭标签页",
     "tabsCount": "{count} 个标签页"
+  },
+  "updates": {
+    "bannerTitle": "发现 Nexus Tab 新版本 v{version}",
+    "bannerDetails": "查看详情",
+    "bannerDismissAria": "关闭更新提示",
+    "aboutSubtitle": "Speed Dial 起始页、消息快捷栏与标签页管理器",
+    "currentVersionLabel": "当前版本",
+    "lastCheckedLabel": "上次检查",
+    "neverChecked": "尚未检查",
+    "checkNowBtn": "检查更新",
+    "checkingLabel": "正在检查...",
+    "upToDateStatus": "当前已是最新版本 (v{version})。",
+    "noReleasesStatus": "GitHub 上暂未发布任何版本。",
+    "offlineBlockedStatus": "严格离线模式已开启 — 已暂停检查更新。",
+    "errorStatus": "无法检查更新 ({reason})。",
+    "availableBadge": "可用新版本: v{version}",
+    "changelogTitle": "更新日志",
+    "noChangelogText": "请前往 GitHub 发布页面查看完整更新说明。",
+    "downloadZipBtn": "下载更新 ZIP 包",
+    "openReleaseBtn": "在 GitHub 上打开发布页",
+    "manualUpdateHint": "将下载的 ZIP 压缩包解压覆盖到原扩展文件夹，然后在浏览器扩展管理页面点击刷新即可。",
+    "repositoryLinkLabel": "GitHub 仓库"
   }
 }

@@ -21,7 +21,8 @@
     "rename": "Renombrar espacio",
     "delete": "Eliminar espacio",
     "promptName": "Nombre del espacio:",
-    "cannotDeleteLast": "No se puede eliminar el último espacio"
+    "cannotDeleteLast": "No se puede eliminar el último espacio",
+    "movedItemToast": "Movido a «{name}»"
   },
   "speedDial": {
     "addTile": "Añadir",
@@ -88,7 +89,8 @@
       "messengers": "Barra de mensajería",
       "bookmarks": "Marcadores y búsqueda",
       "widgets": "Widgets",
-      "data": "Datos y copia"
+      "data": "Datos y copia",
+      "about": "Acerca de"
     },
     "messengers": {
       "showDock": "Mostrar barra inferior de mensajería",
@@ -176,6 +178,8 @@
       "showSearch": "Mostrar barra de búsqueda",
       "defaultEngine": "Buscador predeterminado",
       "openInNewTab": "Abrir sitios y mensajeros en una pestaña nueva",
+      "openOnStartup": "Abrir Nexus Tab al iniciar el navegador",
+      "openOnStartupHint": "Si el navegador abre otra página al iniciar, elija «Abrir la página Nueva pestaña» en los ajustes de inicio del navegador.",
       "switchToExistingTabForMessengers": "Cambiar a pestaña ya abierta en mensajeros",
       "switchToExistingTabForBookmarks": "Cambiar a pestaña ya abierta en marcadores",
       "autoFocusSearch": "Enfocar búsqueda automáticamente al abrir pestaña",
@@ -479,5 +483,27 @@
     "otherWindowBadge": "Otra ventana",
     "closeTabAria": "Cerrar pestaña",
     "tabsCount": "{count} pestañas"
+  },
+  "updates": {
+    "bannerTitle": "Actualización Nexus Tab v{version} disponible",
+    "bannerDetails": "Detalles",
+    "bannerDismissAria": "Ocultar aviso de actualización",
+    "aboutSubtitle": "Página de inicio Speed Dial, barra de mensajería y gestor de pestañas",
+    "currentVersionLabel": "Versión actual",
+    "lastCheckedLabel": "Última comprobación",
+    "neverChecked": "Sin comprobar aún",
+    "checkNowBtn": "Buscar actualizaciones",
+    "checkingLabel": "Comprobando...",
+    "upToDateStatus": "Ya tiene la última versión (v{version}).",
+    "noReleasesStatus": "Aún no hay versiones publicadas en GitHub.",
+    "offlineBlockedStatus": "Modo sin conexión estricto activo: comprobación pausada.",
+    "errorStatus": "No se pudieron comprobar actualizaciones ({reason}).",
+    "availableBadge": "Nueva versión disponible: v{version}",
+    "changelogTitle": "Notas de la versión",
+    "noChangelogText": "Consulte la página del lanzamiento en GitHub para ver los detalles.",
+    "downloadZipBtn": "Descargar ZIP de actualización",
+    "openReleaseBtn": "Abrir versión en GitHub",
+    "manualUpdateHint": "Descomprima el archivo ZIP sobre su carpeta de extensión y pulse «Recargar» en la página de extensiones del navegador.",
+    "repositoryLinkLabel": "Repositorio en GitHub"
   }
 }

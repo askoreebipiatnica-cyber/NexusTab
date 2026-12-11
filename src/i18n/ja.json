@@ -21,7 +21,8 @@
     "rename": "ワークスペース名を変更",
     "delete": "ワークスペースを削除",
     "promptName": "ワークスペース名：",
-    "cannotDeleteLast": "最後のワークスペースは削除できません"
+    "cannotDeleteLast": "最後のワークスペースは削除できません",
+    "movedItemToast": "「{name}」に移動しました"
   },
   "speedDial": {
     "addTile": "追加",
@@ -88,7 +89,8 @@
       "messengers": "メッセンジャードック",
       "bookmarks": "ブックマークと検索",
       "widgets": "ウィジェット",
-      "data": "データと移行"
+      "data": "データと移行",
+      "about": "この拡張について"
     },
     "messengers": {
       "showDock": "下部のメッセンジャードックを表示",
@@ -176,6 +178,8 @@
       "showSearch": "検索バーを表示",
       "defaultEngine": "既定の検索エンジン",
       "openInNewTab": "サイトとメッセンジャーを新しいタブで開く",
+      "openOnStartup": "ブラウザ起動時に Nexus Tab を開く",
+      "openOnStartupHint": "起動時に別のページが開く場合は、ブラウザの起動設定で「新しいタブ ページを開く」を選択してください。",
       "switchToExistingTabForMessengers": "メッセンジャーは既に開いているタブへ切り替え",
       "switchToExistingTabForBookmarks": "ブックマークは既に開いているタブへ切り替え",
       "autoFocusSearch": "新しいタブで検索欄に自動フォーカス",
@@ -479,5 +483,27 @@
     "otherWindowBadge": "別ウィンドウ",
     "closeTabAria": "タブを閉じる",
     "tabsCount": "{count} 件のタブ"
+  },
+  "updates": {
+    "bannerTitle": "Nexus Tab のアップデート v{version} が利用可能です",
+    "bannerDetails": "詳細",
+    "bannerDismissAria": "更新通知を閉じる",
+    "aboutSubtitle": "Speed Dial スタートページ・メッセンジャードック・タブ管理",
+    "currentVersionLabel": "現在のバージョン",
+    "lastCheckedLabel": "最終確認日時",
+    "neverChecked": "未確認",
+    "checkNowBtn": "アップデートを確認",
+    "checkingLabel": "確認中...",
+    "upToDateStatus": "最新バージョン (v{version}) をお使いです。",
+    "noReleasesStatus": "GitHub に公開済みリリースはまだありません。",
+    "offlineBlockedStatus": "完全オフラインモードが有効なため、更新確認は停止中です。",
+    "errorStatus": "更新を確認できませんでした ({reason})。",
+    "availableBadge": "新しいバージョン: v{version}",
+    "changelogTitle": "更新内容",
+    "noChangelogText": "詳しい変更内容は GitHub のリリースページをご確認ください。",
+    "downloadZipBtn": "更新用 ZIP をダウンロード",
+    "openReleaseBtn": "GitHub でリリースを開く",
+    "manualUpdateHint": "ダウンロードした ZIP を拡張機能フォルダへ上書き解凍し、ブラウザの拡張機能ページで「再読み込み」をクリックしてください。",
+    "repositoryLinkLabel": "GitHub リポジトリ"
   }
 }

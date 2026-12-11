@@ -13,6 +13,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { AppProvider, useApp } from './state/AppContext';
+import { formatText } from './i18n';
 import { BookmarkTile, FolderTile, SpeedDialItem } from './state/types';
 import { SearchBar } from './components/speeddial/SearchBar';
 import { WorkspaceBar } from './components/speeddial/WorkspaceBar';
@@ -21,8 +22,9 @@ import { BookmarkModal } from './components/speeddial/BookmarkModal';
 import { FolderModal } from './components/speeddial/FolderModal';
 import { ContextMenu, ContextMenuState } from './components/speeddial/ContextMenu';
 import { TabManagerDrawer } from './components/tabs/TabManagerDrawer';
-import { SettingsModal } from './components/settings/SettingsModal';
+import { SettingsModal, SettingsTabId } from './components/settings/SettingsModal';
 import { MigrationModal } from './components/import/MigrationModal';
+import { UpdateBanner } from './components/UpdateBanner';
 import { ParsedImportBundle } from './import/importers';
 import { ActiveWidgetsLayer } from './widgets/WidgetRegistry';
 import { NexusLogo } from './components/brand/NexusLogo';
@@ -44,6 +46,8 @@ const NexusTabDesktop: React.FC = () => {
     clearStorageQuotaWarning,
     syncRestoredNotice,
     dismissSyncRestoredNotice,
+    workspaceMoveNotice,
+    dismissWorkspaceMoveNotice,
   } = useApp();
   const { settings, messengerDock } = state;
 
@@ -60,6 +64,8 @@ const NexusTabDesktop: React.FC = () => {
   const [activeFolder, setActiveFolder] = useState<FolderTile | null>(null);
   const [isTabDrawerOpen, setIsTabDrawerOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [settingsInitialTab, setSettingsInitialTab] =
+    useState<SettingsTabId>('appearance');
   const [migrationModalState, setMigrationModalState] = useState<{
     isOpen: boolean;
     initialBundle?: ParsedImportBundle | null;
@@ -236,7 +242,10 @@ const NexusTabDesktop: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setIsSettingsOpen(true)}
+            onClick={() => {
+              setSettingsInitialTab('appearance');
+              setIsSettingsOpen(true);
+            }}
             aria-label={t.settings.title}
             className="macos-glass macos-row-hover p-2.5 rounded-2xl transition-colors cursor-pointer shrink-0"
           >
@@ -348,6 +357,41 @@ const NexusTabDesktop: React.FC = () => {
         </div>
       )}
 
+      {/* Brief Workspace Item Move Toast */}
+      {workspaceMoveNotice && (
+        <div
+          key={workspaceMoveNotice.id}
+          role="status"
+          data-testid="workspace-move-toast"
+          className={`fixed left-1/2 -translate-x-1/2 z-50 macos-glass-elevated px-4 py-2.5 rounded-2xl shadow-2xl border border-[var(--accent)] flex items-center gap-2.5 text-xs font-medium ${
+            isMessengerDockVisible ? 'bottom-[164px]' : 'bottom-12'
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4 macos-accent-text shrink-0" />
+          <span>
+            {formatText(t.workspaces.movedItemToast, {
+              name: workspaceMoveNotice.targetWorkspaceName,
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={dismissWorkspaceMoveNotice}
+            aria-label={t.app.closeNotification}
+            className="p-1 rounded-lg macos-row-hover cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Quiet OTA GitHub Update Notification Banner */}
+      <UpdateBanner
+        onOpenDetails={() => {
+          setSettingsInitialTab('about');
+          setIsSettingsOpen(true);
+        }}
+      />
+
       {/* Quiet Drag-and-Drop Folder Hint Footer */}
       <footer
         className={`w-full px-6 text-center text-[11px] macos-desktop-text-muted select-none ${
@@ -388,6 +432,7 @@ const NexusTabDesktop: React.FC = () => {
 
       <SettingsModal
         isOpen={isSettingsOpen}
+        initialTab={settingsInitialTab}
         onClose={() => setIsSettingsOpen(false)}
         onOpenMigrationCenter={(initialBundle) =>
           setMigrationModalState({
@@ -450,7 +495,10 @@ const NexusTabDesktop: React.FC = () => {
         }}
         onDeleteItem={(item) => deleteSpeedDialItem(item.id)}
         onOpenTabsDrawer={() => setIsTabDrawerOpen(true)}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => {
+          setSettingsInitialTab('appearance');
+          setIsSettingsOpen(true);
+        }}
       />
     </div>
   );

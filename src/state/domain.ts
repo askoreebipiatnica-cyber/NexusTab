@@ -331,6 +331,39 @@ export function reorderSpeedDialItems(
 }
 
 /**
+ * Apply an explicit ordered list of item IDs to a workspace's items array,
+ * preserving any items not present in `orderedIds` at the end safely.
+ */
+export function applySpeedDialItemsOrder(
+  items: SpeedDialItem[],
+  orderedIds: ReadonlyArray<string>
+): SpeedDialItem[] {
+  if (items.length <= 1 || orderedIds.length === 0) return items;
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const result: SpeedDialItem[] = [];
+  const seen = new Set<string>();
+
+  for (const id of orderedIds) {
+    const item = byId.get(id);
+    if (item && !seen.has(id)) {
+      result.push(item);
+      seen.add(id);
+    }
+  }
+
+  for (const item of items) {
+    if (!seen.has(item.id)) {
+      result.push(item);
+    }
+  }
+
+  const unchanged =
+    result.length === items.length &&
+    result.every((item, idx) => item.id === items[idx].id);
+  return unchanged ? items : result;
+}
+
+/**
  * Group a dragged tile onto a target tile to create a macOS Launchpad folder or append to an existing folder.
  */
 export function mergeItemsIntoFolder(
@@ -404,6 +437,64 @@ export function extractBookmarkFromFolder(
     }
   }
   return updatedItems;
+}
+
+export const SPEEDDIAL_ITEM_DRAG_MIME = 'application/x-nexus-speeddial-item';
+
+export interface MoveSpeedDialItemResult {
+  workspaces: Workspace[];
+  moved: boolean;
+  movedItem?: SpeedDialItem;
+  targetWorkspace?: Workspace;
+}
+
+/**
+ * Immutably move a top-level Speed Dial item (bookmark or folder) from one workspace
+ * to the end of another workspace without altering workspace order or switching tabs.
+ */
+export function moveSpeedDialItemToWorkspace(
+  workspaces: Workspace[],
+  sourceWorkspaceId: string,
+  targetWorkspaceId: string,
+  itemId: string
+): MoveSpeedDialItemResult {
+  if (!itemId || !sourceWorkspaceId || !targetWorkspaceId || sourceWorkspaceId === targetWorkspaceId) {
+    return { workspaces, moved: false };
+  }
+
+  const sourceWs = workspaces.find((ws) => ws.id === sourceWorkspaceId);
+  const targetWs = workspaces.find((ws) => ws.id === targetWorkspaceId);
+  if (!sourceWs || !targetWs) {
+    return { workspaces, moved: false };
+  }
+
+  const itemToMove = sourceWs.items.find((item) => item.id === itemId);
+  if (!itemToMove) {
+    return { workspaces, moved: false };
+  }
+
+  const updatedWorkspaces = workspaces.map((ws) => {
+    if (ws.id === sourceWorkspaceId) {
+      return {
+        ...ws,
+        items: ws.items.filter((item) => item.id !== itemId),
+      };
+    }
+    if (ws.id === targetWorkspaceId) {
+      return {
+        ...ws,
+        items: [...ws.items, itemToMove],
+      };
+    }
+    return ws;
+  });
+
+  return {
+    workspaces: updatedWorkspaces,
+    moved: true,
+    movedItem: itemToMove,
+    targetWorkspace: targetWs,
+  };
 }
 
 /**

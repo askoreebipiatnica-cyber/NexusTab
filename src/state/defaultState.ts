@@ -138,6 +138,7 @@ export function createDefaultAppState(): NexusAppState {
       showDpiButton: true,
       dpiProxyProtocol: 'SOCKS5',
       dpiProxyPort: 1080,
+      openOnStartup: true,
       language: detectBrowserLanguage(),
     },
     activeWorkspaceId: 'ws-main',

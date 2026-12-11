@@ -30,6 +30,7 @@ import {
   WifiOff,
   Globe,
   Keyboard,
+  Info,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { WALLPAPER_PRESETS, SEARCH_ENGINES } from '../../state/domain';
@@ -57,6 +58,7 @@ import { LOCAL_PROXY_HOST, sanitizeDpiPort } from '../../platform/proxyAdapter';
 import { openExtensionShortcutsPage } from '../../platform/tabs';
 import { BrandLogo } from '../BrandLogo';
 import { WeatherLocationSettings } from './WeatherLocationSettings';
+import { AboutUpdatesSection } from './AboutUpdatesSection';
 import { MessengerTileIcon } from '../dock/MessengerIcons';
 import {
   ParsedImportBundle,
@@ -64,19 +66,27 @@ import {
   requestAndReadBrowserBookmarks,
 } from '../../import/importers';
 
+export type SettingsTabId =
+  | 'appearance'
+  | 'messengers'
+  | 'bookmarks'
+  | 'widgets'
+  | 'data'
+  | 'about';
+
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: SettingsTabId;
   onOpenMessengerEditor?: (itemId: string) => void;
   onOpenAddMessenger?: () => void;
   onOpenMigrationCenter?: (initialBundle?: ParsedImportBundle | null) => void;
 }
 
-type SettingsTabId = 'appearance' | 'messengers' | 'bookmarks' | 'widgets' | 'data';
-
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   onClose,
+  initialTab = 'appearance',
   onOpenMessengerEditor,
   onOpenAddMessenger,
   onOpenMigrationCenter,
@@ -104,9 +114,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     resumeAutoBackup,
     disconnectAutoBackupFile,
     chromeSyncInfo,
+    updateStatus,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('appearance');
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
   const [confirmReset, setConfirmReset] = useState(false);
   const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'err'>('idle');
   const [wallpaperError, setWallpaperError] = useState<string | null>(null);
@@ -120,6 +131,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   useEffect(() => {
     setDpiPortDraft(String(state.settings.dpiProxyPort ?? 1080));
   }, [state.settings.dpiProxyPort]);
+
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   if (!isOpen) return null;
 
@@ -362,6 +379,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               >
                 <Database className="w-4 h-4 shrink-0" />
                 <span>{t.settings.tabs.data}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('about')}
+                data-testid="settings-tab-about"
+                className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
+                  activeTab === 'about'
+                    ? 'macos-accent-bg shadow-sm'
+                    : 'macos-row-hover macos-text-secondary'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Info className="w-4 h-4 shrink-0" />
+                  <span>{t.settings.tabs.about}</span>
+                </span>
+                {updateStatus?.hasUpdate && (
+                  <span
+                    aria-hidden="true"
+                    className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"
+                  />
+                )}
               </button>
             </nav>
           </div>
@@ -1343,6 +1382,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                 </div>
 
+                <div className="pt-3 border-t macos-border-subtle space-y-1.5">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span className="text-xs font-medium">
+                      {t.settings.bookmarks.openOnStartup}
+                    </span>
+                    <input
+                      type="checkbox"
+                      data-testid="toggle-open-on-startup"
+                      aria-label={t.settings.bookmarks.openOnStartup}
+                      checked={settings.openOnStartup !== false}
+                      onChange={(e) =>
+                        updateSettings({ openOnStartup: e.target.checked })
+                      }
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer shrink-0"
+                    />
+                  </label>
+                  <p className="text-[11px] macos-text-muted leading-relaxed">
+                    {t.settings.bookmarks.openOnStartupHint}
+                  </p>
+                </div>
+
                 <label className="flex items-center justify-between gap-3 pt-3 border-t macos-border-subtle cursor-pointer">
                   <span className="text-xs font-medium">
                     {t.settings.bookmarks.switchToExistingTabForMessengers}
@@ -2168,6 +2228,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
             )}
+
+            {/* TAB 6: ABOUT & OTA UPDATES */}
+            {activeTab === 'about' && <AboutUpdatesSection />}
           </div>
         </div>
       </div>

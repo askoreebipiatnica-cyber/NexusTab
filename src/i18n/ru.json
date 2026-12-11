@@ -21,7 +21,8 @@
     "rename": "Переименовать пространство",
     "delete": "Удалить пространство",
     "promptName": "Название пространства:",
-    "cannotDeleteLast": "Нельзя удалить единственное пространство"
+    "cannotDeleteLast": "Нельзя удалить единственное пространство",
+    "movedItemToast": "Перемещено в «{name}»"
   },
   "speedDial": {
     "addTile": "Добавить",
@@ -88,7 +89,8 @@
       "messengers": "Панель мессенджеров",
       "bookmarks": "Закладки и поиск",
       "widgets": "Виджеты",
-      "data": "Данные и перенос"
+      "data": "Данные и перенос",
+      "about": "О расширении"
     },
     "messengers": {
       "showDock": "Показывать нижнюю панель мессенджеров",
@@ -176,6 +178,8 @@
       "showSearch": "Показывать строку поиска",
       "defaultEngine": "Поисковая система по умолчанию",
       "openInNewTab": "Открывать сайты и мессенджеры в новой вкладке",
+      "openOnStartup": "Открывать Nexus Tab при запуске браузера",
+      "openOnStartupHint": "Если браузер при старте открывает другую страницу, выберите «Открывать страницу новой вкладки» в настройках запуска браузера.",
       "switchToExistingTabForMessengers": "Переключаться на открытую вкладку для мессенджеров",
       "switchToExistingTabForBookmarks": "Переключаться на открытую вкладку для закладок",
       "autoFocusSearch": "Автофокус на поиске при открытии вкладки",
@@ -479,5 +483,27 @@
     "otherWindowBadge": "Другое окно",
     "closeTabAria": "Закрыть вкладку",
     "tabsCount": "Вкладок: {count}"
+  },
+  "updates": {
+    "bannerTitle": "Доступно обновление Nexus Tab v{version}",
+    "bannerDetails": "Подробнее",
+    "bannerDismissAria": "Скрыть уведомление об обновлении",
+    "aboutSubtitle": "Стартовая страница Speed Dial, панель мессенджеров и менеджер вкладок",
+    "currentVersionLabel": "Текущая версия",
+    "lastCheckedLabel": "Последняя проверка",
+    "neverChecked": "Ещё не проверялось",
+    "checkNowBtn": "Проверить обновления",
+    "checkingLabel": "Проверка...",
+    "upToDateStatus": "Установлена актуальная версия (v{version}).",
+    "noReleasesStatus": "На GitHub пока нет опубликованных релизов.",
+    "offlineBlockedStatus": "Включён полный офлайн-режим — проверка обновлений отключена.",
+    "errorStatus": "Не удалось проверить обновления ({reason}).",
+    "availableBadge": "Доступно обновление: v{version}",
+    "changelogTitle": "Что нового",
+    "noChangelogText": "Подробное описание релиза доступно на странице GitHub.",
+    "downloadZipBtn": "Скачать ZIP-архив обновления",
+    "openReleaseBtn": "Открыть релиз на GitHub",
+    "manualUpdateHint": "Распакуйте ZIP-архив поверх папки расширения и нажмите «Обновить» на странице управления расширениями в браузере.",
+    "repositoryLinkLabel": "Репозиторий на GitHub"
   }
 }
