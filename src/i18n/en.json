@@ -4,7 +4,9 @@
     "storageQuotaWarning": "Browser storage quota exceeded: heavy custom wallpaper was cleared to preserve your bookmarks and notes.",
     "closeNotification": "Close notification",
     "closeWidgetAria": "Close widget",
-    "workspacesAria": "Workspaces"
+    "workspacesAria": "Workspaces",
+    "privacyNormal": "100% Local • No Accounts • No Tracking",
+    "privacyOffline": "Offline Mode • No Network"
   },
   "search": {
     "placeholder": "Search {engine} or filter bookmarks and open tabs...",
@@ -22,7 +24,9 @@
     "delete": "Delete Workspace",
     "promptName": "Workspace name:",
     "cannotDeleteLast": "Cannot delete the last workspace",
-    "movedItemToast": "Moved to \"{name}\""
+    "movedItemToast": "Moved to \"{name}\"",
+    "trashName": "Trash",
+    "emptyTrashBtn": "Empty Trash"
   },
   "speedDial": {
     "addTile": "Add",
@@ -49,7 +53,10 @@
     "dropToFolderHint": "Drag one tile onto another to group them into a folder",
     "folderNameAria": "Folder name",
     "folderPlaceholder": "Work / Projects",
-    "autoFaviconPrompt": "Enter website URL to auto-fetch icon"
+    "autoFaviconPrompt": "Enter website URL to auto-fetch icon",
+    "workspaceSubheaderHint": "Drag tiles to reorder or drop onto workspace tabs above",
+    "importFromBrowserBtn": "Import from Browser",
+    "addBtn": "+ Add"
   },
   "tabs": {
     "buttonLabel": "Open Tabs",
@@ -82,13 +89,15 @@
     "addBookmark": "Add Bookmark...",
     "addFolder": "New Folder...",
     "openTabs": "Open Tabs Drawer",
-    "settings": "Nexus Tab Settings..."
+    "settings": "Nexus Tab Settings...",
+    "restoreFromTrash": "Restore from Trash",
+    "deletePermanently": "Delete Permanently"
   },
   "settings": {
     "title": "System Settings",
     "closeSettings": "Close settings",
     "tabs": {
-      "appearance": "Appearance",
+      "appearance": "General",
       "messengers": "Messenger Dock",
       "bookmarks": "Bookmarks & Search",
       "widgets": "Widgets",
@@ -167,6 +176,11 @@
       "wallpaperTooLarge": "Wallpaper image is too large (max 8 MB).",
       "wallpaperLoadFailed": "Failed to load wallpaper image.",
       "solidColor": "Solid Color",
+      "themeTextureIntensity": "Theme abstraction intensity",
+      "textureOff": "Off",
+      "textureSoft": "Soft",
+      "textureVivid": "Expressive",
+      "textureDisabledInSolidHint": "Disabled in solid color mode",
       "blur": "Background Blur",
       "dim": "Background Dimming",
       "iconBackdrop": "Icon Backdrop",
@@ -182,11 +196,15 @@
       "panelOpacity": "Glass Panel Opacity",
       "animations": "Smooth UI & Weather Animations",
       "showLogo": "Show Nexus Tab Logo",
+      "showClock": "Show clock and date above search",
+      "showTileDomain": "Show website domain below tile title",
       "showMessengerDock": "Show Bottom Messenger Dock",
       "resetAllPositions": "Reset Element Positions"
     },
     "bookmarks": {
       "showSearch": "Show Search Bar",
+      "resetSearchPosition": "Search bar position",
+      "resetSearchPositionBtn": "Reset to top",
       "defaultEngine": "Default Search Engine",
       "openInNewTab": "Open websites and messengers in a new tab",
       "openOnStartup": "Open Nexus Tab on browser startup",

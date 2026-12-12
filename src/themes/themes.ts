@@ -4,6 +4,8 @@
  * accent color presets + custom color picker, and complete surface/text/border/widget tokens.
  */
 
+import { composeWallpaperBackgroundImage } from './abstractPatterns';
+
 export type ThemeId =
   | 'auto'
   | 'macos-light'
@@ -87,6 +89,7 @@ export interface ThemeGalleryCardMeta {
   id: ThemeId;
   contrast: 'light' | 'dark' | 'auto';
   previewGradient: string;
+  previewBackgroundImage: string;
   previewGlassBg: string;
   previewGlassBorder: string;
   previewTileBg: string;
@@ -678,6 +681,13 @@ export const THEME_GALLERY_CARDS: ReadonlyArray<ThemeGalleryCardMeta> = [
     contrast: 'auto',
     previewGradient:
       'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 48%, #1e1b4b 52%, #0f172a 100%)',
+    previewBackgroundImage: composeWallpaperBackgroundImage({
+      baseGradient:
+        'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 48%, #1e1b4b 52%, #0f172a 100%)',
+      abstractId: 'auto',
+      contrast: 'dark',
+      intensity: 'vivid',
+    }),
     previewGlassBg: 'rgba(255, 255, 255, 0.35)',
     previewGlassBorder: 'rgba(255, 255, 255, 0.45)',
     previewTileBg: 'rgba(255, 255, 255, 0.42)',
@@ -687,6 +697,12 @@ export const THEME_GALLERY_CARDS: ReadonlyArray<ThemeGalleryCardMeta> = [
     id: theme.id,
     contrast: theme.contrast,
     previewGradient: theme.previewGradient,
+    previewBackgroundImage: composeWallpaperBackgroundImage({
+      baseGradient: theme.previewGradient,
+      abstractId: theme.id,
+      contrast: theme.contrast,
+      intensity: 'vivid',
+    }),
     previewGlassBg: theme.previewGlassBg,
     previewGlassBorder: theme.previewGlassBorder,
     previewTileBg: theme.previewTileBg,

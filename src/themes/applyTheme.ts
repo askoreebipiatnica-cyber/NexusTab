@@ -5,8 +5,125 @@ import {
   resolveDesktopTextTokens,
   ThemeDefinition,
 } from './themes';
+import {
+  composeWallpaperBackgroundImage,
+  resolveAbstractThemeId,
+} from './abstractPatterns';
 import { resolveBrandLogoPalette } from './brandPalette';
 import { syncExtensionToolbarIcon } from '../platform/toolbarIcon';
+
+export interface BootBackgroundInfo {
+  bgColor: string;
+  backgroundImage: string;
+  bgCss: string;
+  contrast: 'light' | 'dark';
+  hasAbstractTexture: boolean;
+}
+
+const THEME_BASE_HEX: Record<ThemeDefinition['id'], string> = {
+  'macos-light': '#e0f2fe',
+  'macos-dark': '#0f172a',
+  'amoled-obsidian': '#000000',
+  'nordic-frost': '#2e3440',
+  'sonoma-dusk': '#2a1829',
+  evergreen: '#111c18',
+  'midnight-indigo': '#0d1026',
+  'warm-paper': '#f7f2e7',
+  'graphite-mono': '#18181b',
+};
+
+const WALLPAPER_BASE_HEX: Record<string, { hex: string; contrast: 'light' | 'dark' }> = {
+  'sequoia-twilight': { hex: '#0f172a', contrast: 'dark' },
+  'sequoia-day': { hex: '#e0f2fe', contrast: 'light' },
+  'amoled-obsidian': { hex: '#000000', contrast: 'dark' },
+  'nordic-frost': { hex: '#2e3440', contrast: 'dark' },
+  'sonoma-dusk': { hex: '#2a1829', contrast: 'dark' },
+  'evergreen-forest': { hex: '#111c18', contrast: 'dark' },
+  'midnight-indigo': { hex: '#0d1026', contrast: 'dark' },
+  'warm-paper': { hex: '#f7f2e7', contrast: 'light' },
+  'cupertino-slate': { hex: '#18181b', contrast: 'dark' },
+};
+
+/**
+ * Resolve fast-boot solid fallback hex, layered SVG + gradient backgroundImage, and contrast mode.
+ * Strictly disables abstract pattern overlays in solid color or custom photo modes.
+ */
+export function resolveBootBackgroundInfo(
+  activeTheme: ThemeDefinition,
+  settings: AppSettings
+): BootBackgroundInfo {
+  const selectedWallpaperPreset =
+    WALLPAPER_PRESETS.find((w) => w.id === settings.wallpaperId) ||
+    WALLPAPER_PRESETS[0];
+
+  if (settings.wallpaperType === 'solid' && !settings.syncWallpaperWithTheme) {
+    const cleanSolid =
+      typeof settings.solidColor === 'string' &&
+      /^#[0-9a-fA-F]{3,8}$/.test(settings.solidColor.trim())
+        ? settings.solidColor.trim()
+        : THEME_BASE_HEX[activeTheme.id] || '#0f172a';
+    const hex = cleanSolid.replace('#', '');
+    let contrast: 'light' | 'dark' = activeTheme.contrast;
+    if (hex.length === 3 || hex.length === 6) {
+      const fullHex =
+        hex.length === 3
+          ? hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2]
+          : hex;
+      const r = parseInt(fullHex.slice(0, 2), 16);
+      const g = parseInt(fullHex.slice(2, 4), 16);
+      const b = parseInt(fullHex.slice(4, 6), 16);
+      const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+      contrast = yiq >= 155 ? 'light' : 'dark';
+    }
+    return {
+      bgColor: cleanSolid,
+      backgroundImage: 'none',
+      bgCss: cleanSolid,
+      contrast,
+      hasAbstractTexture: false,
+    };
+  }
+
+  const useThemeGradient =
+    settings.syncWallpaperWithTheme && settings.wallpaperType !== 'custom';
+  const baseGradient = useThemeGradient
+    ? activeTheme.wallpaperGradient
+    : selectedWallpaperPreset.cssGradient;
+
+  const presetMeta = WALLPAPER_BASE_HEX[selectedWallpaperPreset.id];
+  const bgColor = useThemeGradient
+    ? THEME_BASE_HEX[activeTheme.id] || '#0f172a'
+    : presetMeta?.hex || THEME_BASE_HEX[activeTheme.id] || '#0f172a';
+  const contrast = useThemeGradient
+    ? activeTheme.contrast
+    : presetMeta?.contrast || activeTheme.contrast;
+
+  const effectiveIntensity =
+    settings.wallpaperType === 'custom'
+      ? 'off'
+      : settings.themeTextureIntensity || 'soft';
+
+  const abstractId = resolveAbstractThemeId({
+    themeId: settings.theme,
+    wallpaperId: selectedWallpaperPreset.id,
+    syncWallpaperWithTheme: settings.syncWallpaperWithTheme,
+  });
+
+  const backgroundImage = composeWallpaperBackgroundImage({
+    baseGradient,
+    abstractId,
+    contrast: activeTheme.contrast,
+    intensity: effectiveIntensity,
+  });
+
+  return {
+    bgColor,
+    backgroundImage,
+    bgCss: backgroundImage,
+    contrast,
+    hasAbstractTexture: effectiveIntensity !== 'off',
+  };
+}
 
 /**
  * Apply all active theme CSS custom properties and `.dark` class to `document.documentElement`.
@@ -35,21 +152,18 @@ export function applyThemeCssVariablesToDocument(
     syncWallpaperWithTheme: settings.syncWallpaperWithTheme,
   });
 
-  const selectedWallpaperPreset =
-    WALLPAPER_PRESETS.find((w) => w.id === settings.wallpaperId) ||
-    WALLPAPER_PRESETS[0];
-
-  const resolvedBgWallpaper =
-    settings.syncWallpaperWithTheme && settings.wallpaperType !== 'custom'
-      ? activeTheme.wallpaperGradient
-      : settings.wallpaperType === 'solid'
-        ? settings.solidColor
-        : selectedWallpaperPreset.cssGradient;
+  const bootInfo = resolveBootBackgroundInfo(activeTheme, settings);
 
   root.lang = settings.language;
   root.dataset.theme = activeTheme.id;
   root.dataset.themeMode = settings.theme;
   root.dataset.contrast = activeTheme.contrast;
+  root.style.backgroundColor = bootInfo.bgColor;
+  root.style.backgroundImage = bootInfo.backgroundImage;
+  root.style.backgroundSize = 'cover';
+  root.style.backgroundPosition = 'center';
+  root.style.backgroundRepeat = 'no-repeat';
+  root.style.backgroundAttachment = 'fixed';
 
   if (activeTheme.contrast === 'dark') {
     root.classList.add('dark');
@@ -57,7 +171,26 @@ export function applyThemeCssVariablesToDocument(
     root.classList.remove('dark');
   }
 
-  root.style.setProperty('--bg-wallpaper', resolvedBgWallpaper);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        'nexus_tab_boot_bg',
+        JSON.stringify({
+          backgroundColor: bootInfo.bgColor,
+          backgroundImage: bootInfo.backgroundImage,
+          contrast: activeTheme.contrast,
+        })
+      );
+      window.localStorage.setItem('nexus_tab_boot_bg_css', bootInfo.bgCss);
+      window.localStorage.setItem('nexus_tab_boot_contrast', activeTheme.contrast);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+
+  root.style.setProperty('--bg-wallpaper', bootInfo.bgCss);
+  root.style.setProperty('--bg-wallpaper-color', bootInfo.bgColor);
+  root.style.setProperty('--bg-wallpaper-image', bootInfo.backgroundImage);
   root.style.setProperty('--surface-modal', tokens.surfaceModal);
   root.style.setProperty('--surface-sidebar', tokens.surfaceSidebar);
   root.style.setProperty('--surface-card', tokens.surfaceCard);

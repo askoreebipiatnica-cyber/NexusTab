@@ -497,6 +497,142 @@ export function moveSpeedDialItemToWorkspace(
   };
 }
 
+export const TRASH_WORKSPACE_ID = 'ws-trash';
+
+/**
+ * Strip protocol and leading `www.` cleanly from any URL for tile subtitle display.
+ */
+export function formatCleanDomain(url: string): string {
+  return extractDomain(url).replace(/^www\./i, '');
+}
+
+/**
+ * Ensure the system Trash workspace (`ws-trash`) exists at the end of `workspaces`
+ * when migrating saved state from earlier versions.
+ */
+export function ensureTrashWorkspace(
+  workspaces: Workspace[],
+  trashName: string = 'Корзина'
+): Workspace[] {
+  if (workspaces.some((ws) => ws.id === TRASH_WORKSPACE_ID)) {
+    return workspaces;
+  }
+  return [
+    ...workspaces,
+    {
+      id: TRASH_WORKSPACE_ID,
+      name: trashName,
+      icon: 'trash',
+      items: [],
+    },
+  ];
+}
+
+/**
+ * Soft-delete an item (or child bookmark inside a folder) by moving it into `ws-trash`.
+ * When deleting directly inside `ws-trash` (or when `ws-trash` does not exist),
+ * permanently remove the item.
+ */
+export function deleteOrTrashSpeedDialItem(
+  workspaces: Workspace[],
+  sourceWorkspaceId: string,
+  itemId: string,
+  folderId?: string
+): Workspace[] {
+  const hasTrashWorkspace = workspaces.some((ws) => ws.id === TRASH_WORKSPACE_ID);
+  const isPermanentDelete =
+    sourceWorkspaceId === TRASH_WORKSPACE_ID || !hasTrashWorkspace;
+
+  let trashedItem: SpeedDialItem | null = null;
+
+  const afterRemoval = workspaces.map((ws) => {
+    if (ws.id !== sourceWorkspaceId) return ws;
+
+    if (folderId) {
+      const nextItems = ws.items
+        .map((item) => {
+          if (item.id === folderId && item.type === 'folder') {
+            const targetChild = item.children.find((c) => c.id === itemId);
+            if (targetChild) {
+              trashedItem = targetChild;
+            }
+            return {
+              ...item,
+              children: item.children.filter((c) => c.id !== itemId),
+            };
+          }
+          return item;
+        })
+        .filter((item) => !(item.type === 'folder' && item.children.length === 0));
+      return { ...ws, items: nextItems };
+    }
+
+    const found = ws.items.find((item) => item.id === itemId);
+    if (found) {
+      trashedItem = found;
+    }
+    return {
+      ...ws,
+      items: ws.items.filter((item) => item.id !== itemId),
+    };
+  });
+
+  if (isPermanentDelete || !trashedItem) {
+    return afterRemoval;
+  }
+
+  return afterRemoval.map((ws) =>
+    ws.id === TRASH_WORKSPACE_ID
+      ? { ...ws, items: [...ws.items, trashedItem as SpeedDialItem] }
+      : ws
+  );
+}
+
+/**
+ * Empty all items inside `ws-trash`.
+ */
+export function emptyTrashWorkspace(workspaces: Workspace[]): Workspace[] {
+  return workspaces.map((ws) =>
+    ws.id === TRASH_WORKSPACE_ID && ws.items.length > 0
+      ? { ...ws, items: [] }
+      : ws
+  );
+}
+
+/**
+ * Restore an item from `ws-trash` to the target workspace (defaults to the first non-trash workspace).
+ */
+export function restoreItemFromTrash(
+  workspaces: Workspace[],
+  itemId: string,
+  targetWorkspaceId?: string
+): Workspace[] {
+  const trashWs = workspaces.find((ws) => ws.id === TRASH_WORKSPACE_ID);
+  if (!trashWs) return workspaces;
+  const itemToRestore = trashWs.items.find((item) => item.id === itemId);
+  if (!itemToRestore) return workspaces;
+
+  const fallbackTarget = workspaces.find((ws) => ws.id !== TRASH_WORKSPACE_ID);
+  const resolvedTargetId =
+    (targetWorkspaceId &&
+    targetWorkspaceId !== TRASH_WORKSPACE_ID &&
+    workspaces.some((ws) => ws.id === targetWorkspaceId)
+      ? targetWorkspaceId
+      : fallbackTarget?.id) ?? null;
+
+  if (!resolvedTargetId) return workspaces;
+
+  return workspaces.map((ws) => {
+    if (ws.id === TRASH_WORKSPACE_ID) {
+      return { ...ws, items: ws.items.filter((item) => item.id !== itemId) };
+    }
+    if (ws.id === resolvedTargetId) {
+      return { ...ws, items: [...ws.items, itemToRestore] };
+    }
+    return ws;
+  });
+}
+
 /**
  * Flatten all bookmarks in a list of SpeedDialItems (including inside folders) for Spotlight search.
  */

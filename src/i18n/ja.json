@@ -4,7 +4,9 @@
     "storageQuotaWarning": "ブラウザの保存容量が不足しています：ブックマークとメモを保護するため、容量の大きいカスタム壁紙をリセットしました。",
     "closeNotification": "通知を閉じる",
     "closeWidgetAria": "ウィジェットを閉じる",
-    "workspacesAria": "ワークスペース"
+    "workspacesAria": "ワークスペース",
+    "privacyNormal": "100% ローカル • アカウント不要 • 追跡なし",
+    "privacyOffline": "オフラインモード • 通信なし"
   },
   "search": {
     "placeholder": "{engine} で検索、またはブックマークと開いたタブを絞り込み...",
@@ -22,7 +24,9 @@
     "delete": "ワークスペースを削除",
     "promptName": "ワークスペース名：",
     "cannotDeleteLast": "最後のワークスペースは削除できません",
-    "movedItemToast": "「{name}」に移動しました"
+    "movedItemToast": "「{name}」に移動しました",
+    "trashName": "ゴミ箱",
+    "emptyTrashBtn": "ゴミ箱を空にする"
   },
   "speedDial": {
     "addTile": "追加",
@@ -49,7 +53,10 @@
     "dropToFolderHint": "タイルを別のタイルに重ねるとフォルダにまとまります",
     "folderNameAria": "フォルダ名",
     "folderPlaceholder": "仕事 / プロジェクト",
-    "autoFaviconPrompt": "URL を入力してアイコンを自動取得"
+    "autoFaviconPrompt": "URL を入力してアイコンを自動取得",
+    "workspaceSubheaderHint": "ドラッグで並べ替え、または上のワークスペースタブへ移動",
+    "importFromBrowserBtn": "ブラウザから取り込む",
+    "addBtn": "+ 追加"
   },
   "tabs": {
     "buttonLabel": "開いているタブ",
@@ -82,13 +89,15 @@
     "addBookmark": "ブックマークを追加...",
     "addFolder": "新しいフォルダ...",
     "openTabs": "開いているタブを表示",
-    "settings": "Nexus Tab 設定..."
+    "settings": "Nexus Tab 設定...",
+    "restoreFromTrash": "ゴミ箱から復元",
+    "deletePermanently": "完全に削除"
   },
   "settings": {
     "title": "システム設定",
     "closeSettings": "設定を閉じる",
     "tabs": {
-      "appearance": "外観",
+      "appearance": "一般",
       "messengers": "メッセンジャードック",
       "bookmarks": "ブックマークと検索",
       "widgets": "ウィジェット",
@@ -167,6 +176,11 @@
       "wallpaperTooLarge": "壁紙画像のサイズが大きすぎます（最大 8 MB）。",
       "wallpaperLoadFailed": "壁紙画像の読み込みに失敗しました。",
       "solidColor": "単色",
+      "themeTextureIntensity": "テーマの抽象テクスチャ強度",
+      "textureOff": "オフ",
+      "textureSoft": "ソフト",
+      "textureVivid": "鮮明",
+      "textureDisabledInSolidHint": "単色モードでは無効",
       "blur": "背景のぼかし",
       "dim": "背景の暗さ",
       "iconBackdrop": "アイコンの背景",
@@ -182,11 +196,15 @@
       "panelOpacity": "ガラスパネルの不透明度",
       "animations": "なめらかな UI と天気アニメーション",
       "showLogo": "Nexus Tab ロゴを表示",
+      "showClock": "検索バーの上に時計と日付を表示",
+      "showTileDomain": "タイル名の下にドメインを表示",
       "showMessengerDock": "下部のメッセンジャードックを表示",
       "resetAllPositions": "配置をリセット"
     },
     "bookmarks": {
       "showSearch": "検索バーを表示",
+      "resetSearchPosition": "検索バーの位置",
+      "resetSearchPositionBtn": "上端に戻す",
       "defaultEngine": "既定の検索エンジン",
       "openInNewTab": "サイトとメッセンジャーを新しいタブで開く",
       "openOnStartup": "ブラウザ起動時に Nexus Tab を開く",

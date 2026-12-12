@@ -13,6 +13,7 @@ import {
   GridSlotRect,
   moveArrayItemIndex,
 } from '../../utils/gridDnd';
+import { formatCleanDomain } from '../../state/domain';
 import { SiteIcon } from './SiteIcon';
 
 interface SpeedDialGridProps {
@@ -90,7 +91,14 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
   const dragEndedAtRef = useRef<number>(0);
   const dragResetTimerRef = useRef<number | null>(null);
 
-  const { tileSize, columns, gridGap, openInNewTab, animationsEnabled } = state.settings;
+  const {
+    tileSize,
+    columns,
+    gridGap,
+    openInNewTab,
+    animationsEnabled,
+    showTileDomain,
+  } = state.settings;
   const q = searchQuery.trim().toLowerCase();
 
   const setTileElementRef = useCallback((id: string, el: HTMLDivElement | null) => {
@@ -688,11 +696,19 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
       >
         {item.title}
       </button>
+      {item.type === 'bookmark' && showTileDomain !== false && (
+        <span
+          data-testid={`speeddial-domain-${item.id}`}
+          className="mt-0.5 text-[10px] leading-tight macos-desktop-text-muted truncate max-w-[110px] px-1 select-none"
+        >
+          {formatCleanDomain(item.url)}
+        </span>
+      )}
     </>
   );
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4">
+    <div className="w-full max-w-6xl mx-auto px-4 pb-28">
       <div
         className="grid items-start justify-items-center"
         style={{
@@ -745,6 +761,14 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
                   >
                     {item.title}
                   </span>
+                  {item.type === 'bookmark' && showTileDomain !== false && (
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 text-[10px] leading-tight opacity-0 select-none px-1"
+                    >
+                      {formatCleanDomain(item.url)}
+                    </span>
+                  )}
                 </>
               ) : (
                 renderTileVisual(item, isFolderTarget)

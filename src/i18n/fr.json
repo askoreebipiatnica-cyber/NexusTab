@@ -4,7 +4,9 @@
     "storageQuotaWarning": "Espace de stockage plein : le fond d'écran personnalisé volumineux a été effacé pour préserver vos favoris et notes.",
     "closeNotification": "Fermer la notification",
     "closeWidgetAria": "Fermer le widget",
-    "workspacesAria": "Espaces de travail"
+    "workspacesAria": "Espaces de travail",
+    "privacyNormal": "100% local • Sans compte • Sans suivi",
+    "privacyOffline": "Mode hors ligne • Sans réseau"
   },
   "search": {
     "placeholder": "Rechercher sur {engine} ou filtrer favoris et onglets...",
@@ -22,7 +24,9 @@
     "delete": "Supprimer l'espace",
     "promptName": "Nom de l'espace :",
     "cannotDeleteLast": "Impossible de supprimer le dernier espace",
-    "movedItemToast": "Déplacé vers « {name} »"
+    "movedItemToast": "Déplacé vers « {name} »",
+    "trashName": "Corbeille",
+    "emptyTrashBtn": "Vider la corbeille"
   },
   "speedDial": {
     "addTile": "Ajouter",
@@ -49,7 +53,10 @@
     "dropToFolderHint": "Glissez une tuile sur une autre pour créer un dossier",
     "folderNameAria": "Nom du dossier",
     "folderPlaceholder": "Travail / Projets",
-    "autoFaviconPrompt": "Saisissez l'URL du site pour charger l'icône"
+    "autoFaviconPrompt": "Saisissez l'URL du site pour charger l'icône",
+    "workspaceSubheaderHint": "Glissez les tuiles pour réorganiser ou vers les onglets en haut",
+    "importFromBrowserBtn": "Importer du navigateur",
+    "addBtn": "+ Ajouter"
   },
   "tabs": {
     "buttonLabel": "Onglets ouverts",
@@ -82,13 +89,15 @@
     "addBookmark": "Ajouter un favori...",
     "addFolder": "Nouveau dossier...",
     "openTabs": "Onglets ouverts",
-    "settings": "Paramètres Nexus Tab..."
+    "settings": "Paramètres Nexus Tab...",
+    "restoreFromTrash": "Restaurer de la corbeille",
+    "deletePermanently": "Supprimer définitivement"
   },
   "settings": {
     "title": "Paramètres système",
     "closeSettings": "Fermer les paramètres",
     "tabs": {
-      "appearance": "Apparence",
+      "appearance": "Général",
       "messengers": "Barre messagerie",
       "bookmarks": "Favoris & recherche",
       "widgets": "Widgets",
@@ -167,6 +176,11 @@
       "wallpaperTooLarge": "L'image est trop volumineuse (max. 8 Mo).",
       "wallpaperLoadFailed": "Impossible de charger l'image du fond d'écran.",
       "solidColor": "Couleur unie",
+      "themeTextureIntensity": "Intensité de la texture du thème",
+      "textureOff": "Désactivé",
+      "textureSoft": "Douce",
+      "textureVivid": "Expressive",
+      "textureDisabledInSolidHint": "Désactivé en mode couleur unie",
       "blur": "Flou d'arrière-plan",
       "dim": "Assombrissement",
       "iconBackdrop": "Fond des icônes",
@@ -182,11 +196,15 @@
       "panelOpacity": "Opacité des panneaux",
       "animations": "Animations fluides de l'interface et météo",
       "showLogo": "Afficher le logo Nexus Tab",
+      "showClock": "Afficher l'heure et la date au-dessus de la recherche",
+      "showTileDomain": "Afficher le domaine du site sous le titre",
       "showMessengerDock": "Afficher la barre inférieure de messagerie",
       "resetAllPositions": "Réinitialiser les positions"
     },
     "bookmarks": {
       "showSearch": "Afficher la barre de recherche",
+      "resetSearchPosition": "Position de la barre de recherche",
+      "resetSearchPositionBtn": "Replacer en haut",
       "defaultEngine": "Moteur par défaut",
       "openInNewTab": "Ouvrir sites et messageries dans un nouvel onglet",
       "openOnStartup": "Ouvrir Nexus Tab au démarrage du navigateur",

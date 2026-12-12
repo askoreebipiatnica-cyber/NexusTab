@@ -40,6 +40,7 @@ import {
   IconBackdropMode,
   MessengerDockSize,
   SearchEngineId,
+  ThemeTextureIntensity,
   TileSize,
   WidgetId,
 } from '../../state/types';
@@ -48,6 +49,10 @@ import {
   DesktopTextColorMode,
   THEME_GALLERY_CARDS,
 } from '../../themes/themes';
+import {
+  composeWallpaperBackgroundImage,
+  resolveAbstractThemeId,
+} from '../../themes/abstractPatterns';
 import {
   formatText,
   getIntlLocaleForLanguage,
@@ -99,6 +104,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     updateWidgetOpacity,
     updateWeatherConfig,
     updateCurrencyConfig,
+    updateElementPosition,
     resetAllElementPositions,
     updateMessengerDock,
     updateMessengerItem,
@@ -527,11 +533,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }
                           className="group relative rounded-2xl p-2 text-left border-2 transition-transform duration-150 cursor-pointer flex flex-col gap-2 macos-row-hover"
                         >
-                          {/* Theme Miniature Preview Thumbnail */}
+                          {/* Theme Miniature Preview Thumbnail (with Signature Abstract SVG Texture) */}
                           <div
                             className="relative w-full h-14 rounded-xl overflow-hidden p-2 flex flex-col justify-between border"
                             style={{
-                              background: card.previewGradient,
+                              backgroundImage: card.previewBackgroundImage,
+                              backgroundSize: 'cover',
+                              backgroundPosition: 'center',
                               borderColor: card.previewGlassBorder,
                             }}
                           >
@@ -581,6 +589,70 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* Theme Abstract Texture Intensity Control (Off / Soft / Expressive) */}
+                  <div className="pt-3 border-t macos-border-subtle space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold macos-text-primary">
+                        {t.settings.appearance.themeTextureIntensity}
+                      </span>
+                      <div
+                        role="group"
+                        aria-label={t.settings.appearance.themeTextureIntensity}
+                        data-testid="theme-texture-intensity-group"
+                        className={`macos-input-surface inline-flex p-1 rounded-xl gap-1 ${
+                          settings.wallpaperType === 'solid' ||
+                          settings.wallpaperType === 'custom'
+                            ? 'opacity-50'
+                            : ''
+                        }`}
+                      >
+                        {(
+                          [
+                            ['off', t.settings.appearance.textureOff],
+                            ['soft', t.settings.appearance.textureSoft],
+                            ['vivid', t.settings.appearance.textureVivid],
+                          ] as Array<[ThemeTextureIntensity, string]>
+                        ).map(([mode, label]) => {
+                          const isDisabled =
+                            settings.wallpaperType === 'solid' ||
+                            settings.wallpaperType === 'custom';
+                          const currentIntensity =
+                            settings.themeTextureIntensity || 'soft';
+                          const isActive = !isDisabled && currentIntensity === mode;
+                          return (
+                            <button
+                              key={mode}
+                              type="button"
+                              disabled={isDisabled}
+                              aria-pressed={isActive}
+                              data-testid={`texture-intensity-${mode}`}
+                              onClick={() =>
+                                updateSettings({ themeTextureIntensity: mode })
+                              }
+                              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                                isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                              } ${
+                                isActive
+                                  ? 'macos-accent-bg shadow-xs'
+                                  : 'macos-text-secondary macos-row-hover'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {settings.wallpaperType === 'solid' && (
+                      <p
+                        data-testid="texture-disabled-solid-hint"
+                        className="text-[11px] macos-text-muted"
+                      >
+                        {t.settings.appearance.textureDisabledInSolidHint}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -843,10 +915,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           className="hidden"
                         />
                       </label>
-                      <label className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium cursor-pointer">
-                        <span>{t.settings.appearance.solidColor}</span>
+                      <div
+                        className={`macos-input-surface inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium border transition-colors ${
+                          settings.wallpaperType === 'solid' &&
+                          !settings.syncWallpaperWithTheme
+                            ? 'border-[var(--accent)] bg-[var(--surface-active)]'
+                            : 'border-transparent macos-row-hover'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          data-testid="wallpaper-solid-btn"
+                          onClick={() =>
+                            updateSettings({
+                              syncWallpaperWithTheme: false,
+                              wallpaperType: 'solid',
+                            })
+                          }
+                          className="cursor-pointer whitespace-nowrap"
+                        >
+                          {t.settings.appearance.solidColor}
+                        </button>
                         <input
                           type="color"
+                          aria-label={t.settings.appearance.solidColor}
+                          data-testid="wallpaper-solid-color-input"
                           value={settings.solidColor}
                           onChange={(e) =>
                             updateSettings({
@@ -857,7 +950,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }
                           className="w-5 h-5 rounded border-0 cursor-pointer bg-transparent"
                         />
-                      </label>
+                      </div>
                     </div>
                   </div>
 
@@ -878,6 +971,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         (settings.syncWallpaperWithTheme
                           ? activeTheme.defaultWallpaperId === wp.id
                           : settings.wallpaperId === wp.id);
+                      const wpAbstractId = resolveAbstractThemeId({
+                        themeId: settings.theme,
+                        wallpaperId: wp.id,
+                        syncWallpaperWithTheme: false,
+                      });
+                      const wpContrast =
+                        wp.id === 'sequoia-day' || wp.id === 'warm-paper'
+                          ? 'light'
+                          : 'dark';
+                      const wpPreviewBg = composeWallpaperBackgroundImage({
+                        baseGradient: wp.previewGradient,
+                        abstractId: wpAbstractId,
+                        contrast: wpContrast,
+                        intensity:
+                          settings.themeTextureIntensity === 'off' ? 'off' : 'vivid',
+                      });
                       return (
                         <button
                           key={wp.id}
@@ -890,7 +999,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             })
                           }
                           style={{
-                            background: wp.previewGradient,
+                            backgroundImage: wpPreviewBg,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
                             borderColor: isSelected
                               ? 'var(--accent)'
                               : 'var(--border-subtle)',
@@ -1120,6 +1231,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         updateSettings({ showLogo: e.target.checked })
                       }
                       aria-label={t.settings.appearance.showLogo}
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Show Clock & Date Toggle */}
+                  <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                    <span className="text-xs font-medium">
+                      {t.settings.appearance.showClock}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={settings.showClock !== false}
+                      onChange={(e) =>
+                        updateSettings({ showClock: e.target.checked })
+                      }
+                      aria-label={t.settings.appearance.showClock}
+                      data-testid="settings-toggle-show-clock"
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Show Website Domain Under Tile Title Toggle */}
+                  <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
+                    <span className="text-xs font-medium">
+                      {t.settings.appearance.showTileDomain}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={settings.showTileDomain !== false}
+                      onChange={(e) =>
+                        updateSettings({ showTileDomain: e.target.checked })
+                      }
+                      aria-label={t.settings.appearance.showTileDomain}
+                      data-testid="settings-toggle-show-tile-domain"
                       className="w-4 h-4 macos-accent-control rounded cursor-pointer"
                     />
                   </div>
@@ -1461,6 +1606,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => updateSettings({ showSearchBar: e.target.checked })}
                     className="w-4 h-4 macos-accent-control rounded cursor-pointer"
                   />
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t macos-border-subtle gap-3">
+                  <span className="text-xs font-medium">
+                    {t.settings.bookmarks.resetSearchPosition}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="reset-search-position-btn"
+                    onClick={() => updateElementPosition('search', null)}
+                    className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{t.settings.bookmarks.resetSearchPositionBtn}</span>
+                  </button>
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">

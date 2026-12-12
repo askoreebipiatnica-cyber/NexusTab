@@ -7,8 +7,10 @@ import {
   FolderPlus,
   Layers,
   Settings,
+  RotateCcw,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
+import { TRASH_WORKSPACE_ID } from '../../state/domain';
 import { SpeedDialItem } from '../../state/types';
 import { openExternalUrl } from '../../utils/navigation';
 
@@ -39,7 +41,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onOpenTabsDrawer,
   onOpenSettings,
 }) => {
-  const { t } = useApp();
+  const { t, activeWorkspace, restoreFromTrash } = useApp();
+  const isTrashWorkspace = activeWorkspace.id === TRASH_WORKSPACE_ID;
 
   useEffect(() => {
     if (!menu) return;
@@ -110,6 +113,19 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             <Pencil className="w-3.5 h-3.5" />
             <span>{t.contextMenu.edit}</span>
           </button>
+          {isTrashWorkspace && (
+            <button
+              type="button"
+              onClick={() => {
+                if (menu.targetItem) restoreFromTrash(menu.targetItem.id);
+                onClose();
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{t.contextMenu.restoreFromTrash}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -119,7 +135,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-rose-500 hover:bg-rose-600 hover:text-white transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>{t.contextMenu.delete}</span>
+            <span>
+              {isTrashWorkspace ? t.contextMenu.deletePermanently : t.contextMenu.delete}
+            </span>
           </button>
         </>
       ) : (

@@ -28,7 +28,7 @@ import {
   GridSlotRect,
   moveArrayItemIndex,
 } from '../utils/gridDnd';
-import { SpeedDialItem, Workspace } from './types';
+import { NexusAppState, SpeedDialItem, Workspace } from './types';
 import {
   extractDisplayDomain,
   pickToggleTargetTab,
@@ -3681,6 +3681,503 @@ test('direct open tabs and browser bookmarks export to active workspace with sys
   }
 });
 
+import {
+  deleteOrTrashSpeedDialItem,
+  emptyTrashWorkspace,
+  ensureTrashWorkspace,
+  formatCleanDomain,
+  restoreItemFromTrash,
+  TRASH_WORKSPACE_ID,
+} from './domain';
+
+test('Trash workspace soft-delete, badge count, restore, clean domain formatting, and clock/domain settings', () => {
+  // 1. Default state includes ws-trash and showClock/showTileDomain enabled
+  const def = createDefaultAppState();
+  assert.equal(def.settings.showClock, true);
+  assert.equal(def.settings.showTileDomain, true);
+  assert.equal(def.workspaces.some((w) => w.id === TRASH_WORKSPACE_ID), true);
+
+  // 2. formatCleanDomain strips protocol and leading www.
+  assert.equal(formatCleanDomain('https://www.google.com/search?q=1'), 'google.com');
+  assert.equal(formatCleanDomain('http://WWW.YouTube.com/watch'), 'youtube.com');
+  assert.equal(formatCleanDomain('https://developer.mozilla.org/ru/'), 'developer.mozilla.org');
+
+  // 3. ensureTrashWorkspace appends ws-trash only if missing
+  const legacyWorkspaces = def.workspaces.filter((w) => w.id !== TRASH_WORKSPACE_ID);
+  const migratedWorkspaces = ensureTrashWorkspace(legacyWorkspaces);
+  assert.equal(migratedWorkspaces.length, legacyWorkspaces.length + 1);
+  assert.equal(migratedWorkspaces[migratedWorkspaces.length - 1].id, TRASH_WORKSPACE_ID);
+  assert.equal(ensureTrashWorkspace(migratedWorkspaces), migratedWorkspaces);
+
+  // 4. Soft-deleting top-level item moves it into ws-trash
+  const mainFirstId = def.workspaces[0].items[0].id;
+  const afterSoftDelete = deleteOrTrashSpeedDialItem(
+    def.workspaces,
+    def.workspaces[0].id,
+    mainFirstId
+  );
+  assert.equal(
+    afterSoftDelete[0].items.some((i) => i.id === mainFirstId),
+    false
+  );
+  const trashAfterOne = afterSoftDelete.find((w) => w.id === TRASH_WORKSPACE_ID);
+  assert.equal(trashAfterOne?.items.length, 1);
+  assert.equal(trashAfterOne?.items[0].id, mainFirstId);
+
+  // 5. Restoring from ws-trash moves item back to ws-main
+  const afterRestore = restoreItemFromTrash(afterSoftDelete, mainFirstId, 'ws-main');
+  assert.equal(
+    afterRestore.find((w) => w.id === TRASH_WORKSPACE_ID)?.items.length,
+    0
+  );
+  assert.equal(
+    afterRestore[0].items.some((i) => i.id === mainFirstId),
+    true
+  );
+
+  // 6. Soft-delete again, then permanent delete inside ws-trash & emptyTrashWorkspace
+  const trashedAgain = deleteOrTrashSpeedDialItem(
+    afterRestore,
+    'ws-main',
+    mainFirstId
+  );
+  const permanentRemoved = deleteOrTrashSpeedDialItem(
+    trashedAgain,
+    TRASH_WORKSPACE_ID,
+    mainFirstId
+  );
+  assert.equal(
+    permanentRemoved.find((w) => w.id === TRASH_WORKSPACE_ID)?.items.length,
+    0
+  );
+
+  const twoTrashed = deleteOrTrashSpeedDialItem(
+    trashedAgain,
+    'ws-main',
+    afterRestore[0].items[1].id
+  );
+  assert.equal(
+    twoTrashed.find((w) => w.id === TRASH_WORKSPACE_ID)?.items.length,
+    2
+  );
+  const emptied = emptyTrashWorkspace(twoTrashed);
+  assert.equal(
+    emptied.find((w) => w.id === TRASH_WORKSPACE_ID)?.items.length,
+    0
+  );
+
+  // 7. Sanitizer preserves explicit false values for showClock and showTileDomain
+  const sanitizedFalse = parseAndSanitizeAppState(
+    JSON.stringify({
+      version: 3,
+      workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+      settings: { showClock: false, showTileDomain: false },
+    })
+  );
+  assert.equal(sanitizedFalse?.settings.showClock, false);
+  assert.equal(sanitizedFalse?.settings.showTileDomain, false);
+
+  // 8. All 7 i18n dictionaries expose new privacy, trash, subheader, and settings keys
+  for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
+    const dict = getDictionary(lang);
+    assert.ok(dict.app.privacyNormal.length > 0);
+    assert.ok(dict.app.privacyOffline.length > 0);
+    assert.ok(dict.workspaces.trashName.length > 0);
+    assert.ok(dict.workspaces.emptyTrashBtn.length > 0);
+    assert.ok(dict.speedDial.workspaceSubheaderHint.length > 0);
+    assert.ok(dict.speedDial.importFromBrowserBtn.length > 0);
+    assert.ok(dict.speedDial.addBtn.length > 0);
+    assert.ok(dict.contextMenu.restoreFromTrash.length > 0);
+    assert.ok(dict.contextMenu.deletePermanently.length > 0);
+    assert.ok(dict.settings.appearance.showClock.length > 0);
+    assert.ok(dict.settings.appearance.showTileDomain.length > 0);
+  }
+});
+
+test('search bar defaults to top-center (y=16), drags freely to y=16 between header zones, persists manual coordinates, and exposes reset keys', () => {
+  // 1. Default state starts with empty search position -> defaults to top-center y=16
+  const def = createDefaultAppState();
+  assert.deepEqual(def.widgets.positions, {});
+  const defaultSearch = getDefaultElementPosition('search', 662, 48, 1440, 900);
+  assert.equal(defaultSearch.x, 389);
+  assert.equal(defaultSearch.y, 16);
+
+  // 2. Compact header zones without privacy pill allow dragging search straight up to y=16
+  const compactLogo = { id: 'static-brand-logo', x: 24, y: 16, width: 132, height: 28 };
+  const compactActions = { id: 'static-top-actions', x: 1236, y: 16, width: 180, height: 38 };
+  const draggedUp = resolveAxisSeparatedMove({
+    currentX: 389,
+    currentY: 640,
+    targetX: 389,
+    targetY: 12,
+    width: 662,
+    height: 48,
+    obstacles: [compactLogo, compactActions],
+    ignoreId: 'search',
+    viewportWidth: 1440,
+    viewportHeight: 900,
+  });
+  assert.equal(draggedUp.x, 389);
+  assert.equal(draggedUp.y, 16);
+
+  // 3. Manual search coordinates persist cleanly across storage load
+  const parsed = parseAndSanitizeAppState(
+    JSON.stringify({
+      version: 3,
+      workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+      widgets: {
+        positions: {
+          search: { xPct: 27.014, yPct: 1.778, isManualPosition: true },
+        },
+      },
+    })
+  );
+  assert.deepEqual(parsed?.widgets.positions?.search, {
+    xPct: 27.014,
+    yPct: 1.778,
+    isManualPosition: true,
+  });
+
+  // 4. All 7 languages define search position reset keys
+  for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
+    const dict = getDictionary(lang);
+    assert.ok(dict.settings.bookmarks.resetSearchPosition.length > 0);
+    assert.ok(dict.settings.bookmarks.resetSearchPositionBtn.length > 0);
+  }
+});
+
+import {
+  BOOT_BG_CSS_KEY,
+  BOOT_BG_KEY,
+  BOOT_CONTRAST_KEY,
+  createEmptySkeletonAppState,
+  FAST_CACHE_KEY,
+  HAS_INITIALIZED_KEY,
+  loadAppState,
+  readFastCacheState,
+  saveAppState,
+  STORAGE_KEY,
+  syncFastBootCaches,
+} from '../platform/storage';
+import { resolveBootBackgroundInfo } from '../themes/applyTheme';
+
+test('zero-flash fast boot: synchronous fast cache, one-time hasInitialized preset guard, boot theme background, and CSP-safe boot-theme.js', async () => {
+  const g = globalThis as unknown as {
+    window?: unknown;
+    chrome?: unknown;
+  };
+  const prevWindow = g.window;
+  const prevChrome = g.chrome;
+
+  const createMockLocalStorage = (throwOnHugeKey = false) => {
+    const map = new Map<string, string>();
+    return {
+      getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
+      setItem: (k: string, v: string) => {
+        if (throwOnHugeKey && k === FAST_CACHE_KEY && v.length > 50000) {
+          throw new Error('QuotaExceededError');
+        }
+        map.set(k, String(v));
+      },
+      removeItem: (k: string) => {
+        map.delete(k);
+      },
+      clear: () => map.clear(),
+      _map: map,
+    };
+  };
+
+  try {
+    // 1. Empty skeleton has zero demo bookmarks across all workspaces
+    const skeleton = createEmptySkeletonAppState();
+    assert.equal(
+      skeleton.workspaces.every((w) => w.items.length === 0),
+      true
+    );
+
+    // 2. Boot background resolution produces accurate hex + contrast for dark, light, and solid themes
+    const lightDefaults = createDefaultAppState();
+    lightDefaults.settings.theme = 'macos-light';
+    const lightBoot = resolveBootBackgroundInfo(
+      THEMES['macos-light'],
+      lightDefaults.settings
+    );
+    assert.equal(lightBoot.bgColor, '#e0f2fe');
+    assert.equal(lightBoot.contrast, 'light');
+
+    const solidSettings = {
+      ...lightDefaults.settings,
+      syncWallpaperWithTheme: false,
+      wallpaperType: 'solid' as const,
+      solidColor: '#123456',
+    };
+    const solidBoot = resolveBootBackgroundInfo(THEMES['macos-dark'], solidSettings);
+    assert.equal(solidBoot.bgColor, '#123456');
+    assert.equal(solidBoot.bgCss, '#123456');
+    assert.equal(solidBoot.contrast, 'dark');
+
+    // 3. Mock chrome.storage.local + localStorage for true first install vs initialized user
+    const mockLocal = createMockLocalStorage(true);
+    const chromeData: Record<string, unknown> = {};
+    g.window = { localStorage: mockLocal };
+    g.chrome = {
+      storage: {
+        local: {
+          get: (keys: string[], cb: (res: Record<string, unknown>) => void) => {
+            const out: Record<string, unknown> = {};
+            for (const k of keys) {
+              if (k in chromeData) out[k] = chromeData[k];
+            }
+            cb(out);
+          },
+          set: (items: Record<string, unknown>, cb?: () => void) => {
+            Object.assign(chromeData, items);
+            cb?.();
+          },
+        },
+      },
+    };
+
+    // 3a. True first launch loads defaults ONCE and sets hasInitialized=true + fast cache + boot bg
+    const firstBoot = await loadAppState();
+    assert.ok(firstBoot.workspaces[0].items.length > 0);
+    assert.equal(chromeData[HAS_INITIALIZED_KEY], true);
+    assert.equal(mockLocal.getItem(HAS_INITIALIZED_KEY), 'true');
+    assert.ok(readFastCacheState() !== null);
+    const firstBootPayload = JSON.parse(mockLocal.getItem(BOOT_BG_KEY) || '{}') as {
+      backgroundColor?: string;
+      backgroundImage?: string;
+      contrast?: string;
+    };
+    assert.equal(firstBootPayload.backgroundColor, '#0f172a');
+    assert.ok((firstBootPayload.backgroundImage || '').includes('data:image/svg+xml'));
+    assert.equal(firstBootPayload.contrast, 'dark');
+    assert.equal(mockLocal.getItem(BOOT_CONTRAST_KEY), 'dark');
+
+    // 3b. Save custom single-bookmark user workspace and verify 0ms synchronous fast cache restore
+    const customState: NexusAppState = {
+      ...firstBoot,
+      updatedAt: 1734000000123,
+      settings: {
+        ...firstBoot.settings,
+        theme: 'warm-paper',
+        syncWallpaperWithTheme: true,
+      },
+      workspaces: [
+        {
+          id: 'ws-main',
+          name: 'Моя вкладка',
+          icon: 'compass',
+          items: [
+            {
+              id: 'bm-custom-1',
+              type: 'bookmark',
+              title: 'My Custom Site',
+              url: 'https://custom.example.org',
+            },
+          ],
+        },
+        { id: TRASH_WORKSPACE_ID, name: 'Корзина', icon: 'trash', items: [] },
+      ],
+    };
+    await saveAppState(customState);
+
+    const fastRestored = readFastCacheState();
+    assert.ok(fastRestored !== null);
+    assert.equal(fastRestored.workspaces[0].items.length, 1);
+    assert.equal(fastRestored.workspaces[0].items[0].title, 'My Custom Site');
+    const customBootPayload = JSON.parse(mockLocal.getItem(BOOT_BG_KEY) || '{}') as {
+      backgroundColor?: string;
+      backgroundImage?: string;
+      contrast?: string;
+    };
+    assert.equal(customBootPayload.backgroundColor, '#f7f2e7');
+    assert.ok((customBootPayload.backgroundImage || '').includes('data:image/svg+xml'));
+    assert.ok((mockLocal.getItem(BOOT_BG_CSS_KEY) || '').includes('linear-gradient'));
+    assert.equal(mockLocal.getItem(BOOT_CONTRAST_KEY), 'light');
+
+    // 3c. Returning initialized user whose main STORAGE_KEY was cleared does NOT receive demo bookmarks again
+    delete chromeData[STORAGE_KEY];
+    mockLocal.removeItem(FAST_CACHE_KEY);
+    assert.equal(readFastCacheState(), null);
+    const afterEmptyInitialized = await loadAppState();
+    assert.equal(
+      afterEmptyInitialized.workspaces.every((w) => w.items.length === 0),
+      true
+    );
+
+    // 3d. Heavy customWallpaperDataUrl quota error in fast_cache strips image cleanly while keeping bookmarks
+    const hugeWallpaperState: NexusAppState = {
+      ...customState,
+      settings: {
+        ...customState.settings,
+        wallpaperType: 'custom',
+        customWallpaperDataUrl:
+          'data:image/png;base64,' + 'A'.repeat(60000),
+      },
+    };
+    syncFastBootCaches(hugeWallpaperState);
+    const quotaRecoveredFast = readFastCacheState();
+    assert.ok(quotaRecoveredFast !== null);
+    assert.equal(quotaRecoveredFast.workspaces[0].items[0].title, 'My Custom Site');
+    assert.equal(quotaRecoveredFast.settings.customWallpaperDataUrl, undefined);
+
+    // 4. Verify public/boot-theme.js exists, reads nexus_tab_boot_bg, and index.html loads it without inline <script>
+    const bootScriptPath = path.resolve(process.cwd(), 'public/boot-theme.js');
+    assert.equal(fs.existsSync(bootScriptPath), true);
+    const bootScriptSrc = fs.readFileSync(bootScriptPath, 'utf8');
+    assert.ok(bootScriptSrc.includes('nexus_tab_boot_bg'));
+    assert.ok(bootScriptSrc.includes('document.documentElement'));
+
+    const indexHtmlSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'index.html'),
+      'utf8'
+    );
+    assert.ok(indexHtmlSrc.includes('<script src="/boot-theme.js"></script>'));
+    assert.equal(/<script(?![^>]*\bsrc=['"]\/)[^>]*>/i.test(indexHtmlSrc), false);
+
+    // 5. Verify App.tsx gates UI rendering on (isHydrated || hasFastCache) and AppContext uses readFastCacheState
+    const appSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/App.tsx'),
+      'utf8'
+    );
+    assert.ok(appSrc.includes('isHydrated || hasFastCache'));
+    const ctxSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/state/AppContext.tsx'),
+      'utf8'
+    );
+    assert.ok(ctxSrc.includes('readFastCacheState()'));
+    assert.ok(ctxSrc.includes('createEmptySkeletonAppState()'));
+  } finally {
+    if (prevWindow === undefined) {
+      delete g.window;
+    } else {
+      g.window = prevWindow;
+    }
+    if (prevChrome === undefined) {
+      delete g.chrome;
+    } else {
+      g.chrome = prevChrome;
+    }
+  }
+});
+
+import {
+  buildAbstractPatternCssLayer,
+  composeWallpaperBackgroundImage,
+} from '../themes/abstractPatterns';
+import { THEME_IDS } from '../themes/themes';
+
+test('all 10 themes expose distinct offline SVG abstract textures, solid mode strictly omits patterns, intensity scales cleanly, and 7 languages define keys', () => {
+  const defaults = createDefaultAppState();
+  assert.equal(defaults.settings.themeTextureIntensity, 'soft');
+
+  // 1. Every one of the 10 theme IDs generates a distinct, valid data:image/svg+xml layer
+  const generatedLayers = new Set<string>();
+  for (const themeId of THEME_IDS) {
+    const concrete = resolveConcreteTheme(themeId, true);
+    const svgLayer = buildAbstractPatternCssLayer({
+      abstractId: themeId,
+      contrast: concrete.contrast,
+      intensity: 'soft',
+    });
+    assert.ok(svgLayer !== null && svgLayer.startsWith('url("data:image/svg+xml,'));
+    assert.equal(svgLayer.includes('<'), false);
+    assert.equal(svgLayer.includes('>'), false);
+    assert.equal(svgLayer.includes(';'), false);
+    assert.equal(/https?:\/\//i.test(svgLayer), false);
+    generatedLayers.add(svgLayer);
+
+    // Every boot background info for a theme contains layered SVG + gradient
+    const themeSettings = applyAtomicThemeSettings(
+      defaults.settings,
+      { theme: themeId },
+      true
+    );
+    const bootInfo = resolveBootBackgroundInfo(concrete, themeSettings);
+    assert.equal(bootInfo.hasAbstractTexture, true);
+    assert.ok(bootInfo.backgroundImage.includes('data:image/svg+xml'));
+    assert.ok(bootInfo.backgroundImage.includes('linear-gradient'));
+    assert.ok(/^#[0-9a-fA-F]{6}$/.test(bootInfo.bgColor));
+  }
+  assert.equal(generatedLayers.size, 10);
+
+  // 2. Gallery cards also embed signature abstract previews
+  for (const card of THEME_GALLERY_CARDS) {
+    assert.ok(card.previewBackgroundImage.includes('data:image/svg+xml'));
+  }
+
+  // 3. Solid color mode strictly disables abstract drawing (backgroundImage === 'none')
+  const solidSettings = {
+    ...defaults.settings,
+    syncWallpaperWithTheme: false,
+    wallpaperType: 'solid' as const,
+    solidColor: '#1e293b',
+    themeTextureIntensity: 'vivid' as const,
+  };
+  const solidBoot = resolveBootBackgroundInfo(THEMES['macos-dark'], solidSettings);
+  assert.equal(solidBoot.bgColor, '#1e293b');
+  assert.equal(solidBoot.backgroundImage, 'none');
+  assert.equal(solidBoot.hasAbstractTexture, false);
+
+  // 4. Intensity 'off' removes SVG layer while preserving gradient; 'vivid' boosts contrast relative to 'soft'
+  const offSettings = {
+    ...defaults.settings,
+    theme: 'nordic-frost' as const,
+    themeTextureIntensity: 'off' as const,
+  };
+  const offBoot = resolveBootBackgroundInfo(THEMES['nordic-frost'], offSettings);
+  assert.equal(offBoot.hasAbstractTexture, false);
+  assert.equal(offBoot.backgroundImage.includes('data:image/svg+xml'), false);
+  assert.ok(offBoot.backgroundImage.includes('linear-gradient'));
+
+  const softLayer = buildAbstractPatternCssLayer({
+    abstractId: 'nordic-frost',
+    contrast: 'dark',
+    intensity: 'soft',
+  });
+  const vividLayer = buildAbstractPatternCssLayer({
+    abstractId: 'nordic-frost',
+    contrast: 'dark',
+    intensity: 'vivid',
+  });
+  assert.notEqual(softLayer, vividLayer);
+
+  const composed = composeWallpaperBackgroundImage({
+    baseGradient: THEMES['evergreen'].wallpaperGradient,
+    abstractId: 'evergreen',
+    contrast: 'dark',
+    intensity: 'soft',
+  });
+  assert.ok(composed.startsWith('url("data:image/svg+xml,'));
+
+  // 5. Storage sanitization preserves valid themeTextureIntensity and falls back safely
+  const sanitizedVivid = parseAndSanitizeAppState(
+    JSON.stringify({
+      workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+      settings: { themeTextureIntensity: 'vivid' },
+    })
+  );
+  assert.equal(sanitizedVivid?.settings.themeTextureIntensity, 'vivid');
+
+  const sanitizedBad = parseAndSanitizeAppState(
+    JSON.stringify({
+      workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+      settings: { themeTextureIntensity: 'invalid-level' },
+    })
+  );
+  assert.equal(sanitizedBad?.settings.themeTextureIntensity, 'soft');
+
+  // 6. All 7 i18n dictionaries define texture intensity labels without third-party brand copy
+  for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
+    const dict = getDictionary(lang);
+    assert.ok(dict.settings.appearance.themeTextureIntensity.length > 0);
+    assert.ok(dict.settings.appearance.textureOff.length > 0);
+    assert.ok(dict.settings.appearance.textureSoft.length > 0);
+    assert.ok(dict.settings.appearance.textureVivid.length > 0);
+    assert.ok(dict.settings.appearance.textureDisabledInSolidHint.length > 0);
+  }
+});
 
 
 

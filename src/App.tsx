@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Settings,
   Layers,
@@ -11,9 +11,14 @@ import {
   AlertTriangle,
   X,
   CheckCircle2,
+  Globe,
+  FolderInput,
+  Trash2,
+  Check,
 } from 'lucide-react';
 import { AppProvider, useApp } from './state/AppContext';
-import { formatText } from './i18n';
+import { formatText, SUPPORTED_LANGUAGES } from './i18n';
+import { TRASH_WORKSPACE_ID } from './state/domain';
 import { BookmarkTile, FolderTile, SpeedDialItem } from './state/types';
 import { SearchBar } from './components/speeddial/SearchBar';
 import { WorkspaceBar } from './components/speeddial/WorkspaceBar';
@@ -40,8 +45,14 @@ const NexusTabDesktop: React.FC = () => {
   const {
     state,
     t,
+    isHydrated,
+    hasFastCache,
+    activeWorkspace,
     activeTheme,
+    updateSettings,
     deleteSpeedDialItem,
+    emptyTrash,
+    importBrowserBookmarksToDesktop,
     storageQuotaWarning,
     clearStorageQuotaWarning,
     syncRestoredNotice,
@@ -86,10 +97,36 @@ const NexusTabDesktop: React.FC = () => {
     initialCreateMode: false,
   });
 
+  const [isLangMenuOpen, setIsLangMenuOpen] = useState<boolean>(false);
+  const [isImportingBrowser, setIsImportingBrowser] = useState<boolean>(false);
+  const [topSearchReserveBottom, setTopSearchReserveBottom] = useState<
+    number | null
+  >(null);
+
   // Register protected static top-corner zones for the anti-overlap collision engine
+  const headerRef = useRef<HTMLElement | null>(null);
   const logoZoneRef = useRef<HTMLDivElement | null>(null);
   const actionsZoneRef = useRef<HTMLDivElement | null>(null);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
   const showLogo = settings.showLogo !== false;
+
+  useEffect(() => {
+    if (!isLangMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setIsLangMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsLangMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isLangMenuOpen]);
 
   useStaticObstacleZone('static-brand-logo', logoZoneRef, showLogo);
   useStaticObstacleZone('static-top-actions', actionsZoneRef, true);
@@ -119,7 +156,10 @@ const NexusTabDesktop: React.FC = () => {
         (settings.wallpaperId === 'sequoia-day' ||
           settings.wallpaperId === 'warm-paper')));
 
+  const canRenderDesktop = isHydrated || hasFastCache;
+
   const handleDesktopContextMenu = (e: React.MouseEvent) => {
+    if (!canRenderDesktop) return;
     e.preventDefault();
     setContextMenu({
       x: e.clientX,
@@ -184,7 +224,11 @@ const NexusTabDesktop: React.FC = () => {
           data-testid="desktop-wallpaper-layer"
           className="fixed inset-0 -z-20 overflow-hidden"
           style={{
-            background: 'var(--bg-wallpaper)',
+            backgroundColor: 'var(--bg-wallpaper-color, #0f172a)',
+            backgroundImage: 'var(--bg-wallpaper-image, var(--bg-wallpaper))',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat',
             filter:
               settings.wallpaperBlur > 0
                 ? `blur(${settings.wallpaperBlur}px) scale(1.04)`
@@ -205,8 +249,13 @@ const NexusTabDesktop: React.FC = () => {
         }}
       />
 
-      {/* Top Desktop Header Bar: Left Brand Emblem + Right Quick Actions */}
-      <header className="w-full px-6 pt-4 pb-2 flex items-center justify-between gap-4 z-20 pointer-events-none">
+      {canRenderDesktop && (
+        <>
+          {/* Top Desktop Header Bar: Left Brand Emblem + Right Quick Actions */}
+          <header
+            ref={headerRef}
+        className="w-full px-6 pt-4 pb-2 flex items-center justify-between gap-4 z-20 pointer-events-none"
+      >
         <div className="pointer-events-auto">
           {showLogo && <NexusLogo containerRef={logoZoneRef} />}
         </div>
@@ -215,6 +264,49 @@ const NexusTabDesktop: React.FC = () => {
           ref={actionsZoneRef}
           className="flex items-center gap-2 pointer-events-auto"
         >
+          {/* Quick Language Switcher */}
+          <div ref={langMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              data-testid="header-language-btn"
+              onClick={() => setIsLangMenuOpen((prev) => !prev)}
+              aria-label={t.settings.data.language}
+              aria-expanded={isLangMenuOpen}
+              className="macos-glass macos-row-hover inline-flex items-center gap-1 px-2.5 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <span>{settings.language.toUpperCase()}</span>
+            </button>
+
+            {isLangMenuOpen && (
+              <div
+                data-testid="header-language-menu"
+                className="absolute right-0 top-full mt-2 w-44 macos-modal-surface rounded-2xl p-1.5 shadow-2xl z-50"
+              >
+                {SUPPORTED_LANGUAGES.map((lang) => {
+                  const isCurrent = settings.language === lang.code;
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      data-testid={`header-lang-option-${lang.code}`}
+                      onClick={() => {
+                        updateSettings({ language: lang.code });
+                        setIsLangMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                        isCurrent ? 'macos-accent-bg' : 'macos-row-hover'
+                      }`}
+                    >
+                      <span className="truncate">{lang.nativeLabel}</span>
+                      {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() =>
@@ -224,10 +316,10 @@ const NexusTabDesktop: React.FC = () => {
               })
             }
             aria-label={t.speedDial.createFolder}
-            className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            title={t.speedDial.createFolder}
+            className="macos-glass macos-row-hover inline-flex items-center justify-center p-2.5 rounded-2xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
           >
-            <FolderPlus className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">{t.speedDial.createFolder}</span>
+            <FolderPlus className="w-4 h-4" />
           </button>
 
           {settings.showTabManagerButton && (
@@ -235,10 +327,11 @@ const NexusTabDesktop: React.FC = () => {
               type="button"
               onClick={() => setIsTabDrawerOpen(true)}
               aria-label={t.tabs.buttonLabel}
-              className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title={t.tabs.buttonLabel}
+              className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Layers className="w-3.5 h-3.5 macos-accent-text" />
-              <span>{t.tabs.buttonLabel}</span>
+              <span className="hidden 2xl:inline">{t.tabs.buttonLabel}</span>
             </button>
           )}
 
@@ -249,6 +342,7 @@ const NexusTabDesktop: React.FC = () => {
               setIsSettingsOpen(true);
             }}
             aria-label={t.settings.title}
+            title={t.settings.title}
             className="macos-glass macos-row-hover p-2.5 rounded-2xl transition-colors cursor-pointer shrink-0"
           >
             <Settings className="w-4 h-4" />
@@ -256,23 +350,109 @@ const NexusTabDesktop: React.FC = () => {
         </div>
       </header>
 
-      {/* Freely Draggable Spotlight Search Bar (Default: Top-Center at top: 16px) */}
+      {/* Freely Draggable Spotlight Search Bar (Default: Top-Center y=16px) */}
       {settings.showSearchBar && (
         <SearchBar
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
+          onTopReserveBottomChange={(bottomPx) => {
+            setTopSearchReserveBottom((prev) =>
+              prev === bottomPx ? prev : bottomPx
+            );
+          }}
         />
       )}
 
-      {/* Main Speed Dial Content Area (automatically reserves bottom padding for Messenger Dock) */}
+      {/* Main Speed Dial Content Area */}
       <main
-        className={`flex-1 flex flex-col items-center justify-center pt-4 space-y-5 ${
-          isMessengerDockVisible ? 'pb-24' : 'pb-4'
+        style={
+          settings.showSearchBar && topSearchReserveBottom !== null
+            ? {
+                paddingTop: `${Math.max(
+                  14,
+                  topSearchReserveBottom +
+                    16 -
+                    (headerRef.current?.offsetHeight || 62)
+                )}px`,
+              }
+            : undefined
+        }
+        className={`flex-1 flex flex-col items-center justify-start space-y-4 pb-0 transition-[padding-top] duration-150 ease-out ${
+          settings.showSearchBar && topSearchReserveBottom !== null
+            ? ''
+            : 'pt-4'
         }`}
       >
         {/* Workspaces / Bookmark Groups Switcher */}
         <div className="w-full px-4">
           <WorkspaceBar />
+        </div>
+
+        {/* Active Workspace Subheader Bar Above Grid */}
+        <div
+          data-testid="workspace-subheader"
+          className="w-full max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+            <h2
+              data-testid="workspace-subheader-title"
+              className="text-base sm:text-lg font-semibold tracking-tight macos-desktop-text macos-label-shadow truncate"
+            >
+              {activeWorkspace.id === TRASH_WORKSPACE_ID
+                ? t.workspaces.trashName
+                : activeWorkspace.name}
+            </h2>
+            <span className="text-xs macos-desktop-text-muted hidden sm:inline">
+              {t.speedDial.workspaceSubheaderHint}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {activeWorkspace.id === TRASH_WORKSPACE_ID &&
+              activeWorkspace.items.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="empty-trash-btn"
+                  onClick={emptyTrash}
+                  className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-500 dark:text-rose-400 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{t.workspaces.emptyTrashBtn}</span>
+                </button>
+              )}
+
+            <button
+              type="button"
+              data-testid="subheader-import-browser-btn"
+              disabled={isImportingBrowser}
+              onClick={async () => {
+                setIsImportingBrowser(true);
+                try {
+                  await importBrowserBookmarksToDesktop();
+                } finally {
+                  setIsImportingBrowser(false);
+                }
+              }}
+              className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              <FolderInput className="w-3.5 h-3.5 macos-accent-text" />
+              <span>{t.speedDial.importFromBrowserBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="subheader-add-bookmark-btn"
+              onClick={() =>
+                setBookmarkModalState({
+                  isOpen: true,
+                  mode: 'add',
+                })
+              }
+              className="macos-accent-bg inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-sm hover:brightness-110 transition-all cursor-pointer whitespace-nowrap"
+            >
+              <span>{t.speedDial.addBtn}</span>
+            </button>
+          </div>
         </div>
 
         {/* Visual Bookmarks Grid (Speed Dial) */}
@@ -420,7 +600,7 @@ const NexusTabDesktop: React.FC = () => {
       {/* Quiet Drag-and-Drop Folder Hint Footer */}
       <footer
         className={`w-full px-6 text-center text-[11px] macos-desktop-text-muted select-none ${
-          isMessengerDockVisible ? 'pb-32 pt-1' : 'py-3'
+          isMessengerDockVisible ? 'pb-24 pt-1' : 'py-3'
         }`}
       >
         {t.speedDial.dropToFolderHint}
@@ -525,6 +705,8 @@ const NexusTabDesktop: React.FC = () => {
           setIsSettingsOpen(true);
         }}
       />
+        </>
+      )}
     </div>
   );
 };

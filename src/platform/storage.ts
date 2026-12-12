@@ -19,6 +19,7 @@ import {
   SavedWeatherLocation,
   SearchEngineId,
   SpeedDialItem,
+  ThemeTextureIntensity,
   TileSize,
   WallpaperType,
   WeatherDisplayMode,
@@ -33,15 +34,26 @@ import {
   DESKTOP_TEXT_COLOR_MODES,
   DesktopTextColorMode,
   normalizeThemeId,
+  resolveConcreteTheme,
 } from '../themes/themes';
+import { resolveBootBackgroundInfo } from '../themes/applyTheme';
 import { FloatingElementId } from '../state/layoutCollision';
 import { createDefaultAppState } from '../state/defaultState';
-import { sanitizeHttpUrl } from '../state/domain';
+import {
+  ensureTrashWorkspace,
+  sanitizeHttpUrl,
+  TRASH_WORKSPACE_ID,
+} from '../state/domain';
 import { isSafeRasterDataUrl } from './imageUtils';
 import { normalizeDpiProtocol, sanitizeDpiPort } from './proxyAdapter';
 import { normalizeLanguageCode } from '../i18n';
 
-const STORAGE_KEY = 'nexus_tab_state_v1';
+export const STORAGE_KEY = 'nexus_tab_state_v1';
+export const FAST_CACHE_KEY = 'nexus_tab_fast_cache';
+export const HAS_INITIALIZED_KEY = 'nexus_tab_has_initialized';
+export const BOOT_BG_KEY = 'nexus_tab_boot_bg';
+export const BOOT_BG_CSS_KEY = 'nexus_tab_boot_bg_css';
+export const BOOT_CONTRAST_KEY = 'nexus_tab_boot_contrast';
 
 const FORBIDDEN_PROTO_KEYS: ReadonlySet<string> = new Set([
   '__proto__',
@@ -296,6 +308,11 @@ export function sanitizeAppStateObject(
       typeof sRaw.syncWallpaperWithTheme === 'boolean'
         ? sRaw.syncWallpaperWithTheme
         : defS.syncWallpaperWithTheme,
+    themeTextureIntensity: (['off', 'soft', 'vivid'] as ReadonlyArray<ThemeTextureIntensity>).includes(
+      sRaw.themeTextureIntensity as ThemeTextureIntensity
+    )
+      ? (sRaw.themeTextureIntensity as ThemeTextureIntensity)
+      : defS.themeTextureIntensity,
     desktopTextColorMode: DESKTOP_TEXT_COLOR_MODES.includes(
       sRaw.desktopTextColorMode as DesktopTextColorMode
     )
@@ -343,6 +360,14 @@ export function sanitizeAppStateObject(
         : defS.animationsEnabled,
     showLogo:
       typeof sRaw.showLogo === 'boolean' ? sRaw.showLogo : defS.showLogo ?? true,
+    showClock:
+      typeof sRaw.showClock === 'boolean'
+        ? sRaw.showClock
+        : defS.showClock ?? true,
+    showTileDomain:
+      typeof sRaw.showTileDomain === 'boolean'
+        ? sRaw.showTileDomain
+        : defS.showTileDomain ?? true,
     showSearchBar:
       typeof sRaw.showSearchBar === 'boolean'
         ? sRaw.showSearchBar
@@ -737,31 +762,224 @@ export function parseAndSanitizeAppState(
   }
 }
 
+function getSystemPrefersDark(): boolean {
+  try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+  } catch {
+    // Ignore matchMedia errors
+  }
+  return true;
+}
+
+/**
+ * Valid structural state with empty workspaces (`items: []`) and zero demo bookmarks.
+ * Used prior to async hydration when `nexus_tab_fast_cache` is absent, and whenever
+ * `hasInitialized === true` so demo presets are never accidentally injected again.
+ */
+export function createEmptySkeletonAppState(): NexusAppState {
+  const base = createDefaultAppState();
+  return {
+    ...base,
+    updatedAt: 0,
+    activeWorkspaceId: 'ws-main',
+    workspaces: [
+      {
+        id: 'ws-main',
+        name: 'Главная',
+        icon: 'compass',
+        items: [],
+      },
+      {
+        id: TRASH_WORKSPACE_ID,
+        name: 'Корзина',
+        icon: 'trash',
+        items: [],
+      },
+    ],
+  };
+}
+
+function stripHeavyCustomWallpaper(state: NexusAppState): NexusAppState {
+  if (!state.settings.customWallpaperDataUrl) {
+    return state;
+  }
+  return {
+    ...state,
+    settings: {
+      ...state.settings,
+      wallpaperType:
+        state.settings.wallpaperType === 'custom'
+          ? 'gradient'
+          : state.settings.wallpaperType,
+      customWallpaperDataUrl: undefined,
+    },
+  };
+}
+
+/**
+ * Synchronously mirror lightweight snapshot & boot theme background tokens to `localStorage`
+ * so the next New Tab opens in 0ms with exact user bookmarks and zero theme flicker.
+ */
+export function syncFastBootCaches(
+  state: NexusAppState,
+  prefersDark: boolean = getSystemPrefersDark()
+): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+
+    const concreteTheme = resolveConcreteTheme(state.settings.theme, prefersDark);
+    const bootInfo = resolveBootBackgroundInfo(concreteTheme, state.settings);
+
+    window.localStorage.setItem(
+      BOOT_BG_KEY,
+      JSON.stringify({
+        backgroundColor: bootInfo.bgColor,
+        backgroundImage: bootInfo.backgroundImage,
+        contrast: concreteTheme.contrast,
+      })
+    );
+    window.localStorage.setItem(BOOT_BG_CSS_KEY, bootInfo.bgCss);
+    window.localStorage.setItem(BOOT_CONTRAST_KEY, concreteTheme.contrast);
+    window.localStorage.setItem(HAS_INITIALIZED_KEY, 'true');
+
+    try {
+      window.localStorage.setItem(FAST_CACHE_KEY, JSON.stringify(state));
+    } catch {
+      // Retry without heavy custom wallpaper data URL so bookmarks/workspaces always fast-boot
+      try {
+        window.localStorage.setItem(
+          FAST_CACHE_KEY,
+          JSON.stringify(stripHeavyCustomWallpaper(state))
+        );
+      } catch {
+        // Ignore secondary quota errors
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+/**
+ * Synchronously read and validate `nexus_tab_fast_cache` from `localStorage` for Frame-1 0ms render.
+ * Returns `null` if missing or invalid so the caller can withhold rendering tiles until async load finishes.
+ */
+export function readFastCacheState(): NexusAppState | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(FAST_CACHE_KEY);
+    if (!raw) return null;
+    const sanitized = parseAndSanitizeAppState(raw, createEmptySkeletonAppState());
+    if (!sanitized) return null;
+    return {
+      ...sanitized,
+      workspaces: ensureTrashWorkspace(sanitized.workspaces),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function loadAppState(): Promise<NexusAppState> {
-  const fallback = createDefaultAppState();
+  const skeletonFallback = createEmptySkeletonAppState();
   const chromeStore = getChromeLocalStorage();
 
   if (chromeStore) {
     return new Promise((resolve) => {
       try {
-        chromeStore.get([STORAGE_KEY], (res) => {
+        chromeStore.get([STORAGE_KEY, HAS_INITIALIZED_KEY], (res) => {
           const saved = res?.[STORAGE_KEY];
-          const sanitized = sanitizeAppStateObject(saved, fallback);
-          resolve(sanitized ?? fallback);
+          const sanitized = sanitizeAppStateObject(saved, skeletonFallback);
+          if (sanitized) {
+            const normalized: NexusAppState = {
+              ...sanitized,
+              workspaces: ensureTrashWorkspace(sanitized.workspaces),
+            };
+            if (res?.[HAS_INITIALIZED_KEY] !== true) {
+              try {
+                chromeStore.set({ [HAS_INITIALIZED_KEY]: true });
+              } catch {
+                // Ignore backfill write error
+              }
+            }
+            syncFastBootCaches(normalized);
+            resolve(normalized);
+            return;
+          }
+
+          let alreadyInitialized = res?.[HAS_INITIALIZED_KEY] === true;
+          if (!alreadyInitialized) {
+            try {
+              if (
+                typeof window !== 'undefined' &&
+                window.localStorage?.getItem(HAS_INITIALIZED_KEY) === 'true'
+              ) {
+                alreadyInitialized = true;
+              }
+            } catch {
+              // Ignore localStorage read failure
+            }
+          }
+
+          if (alreadyInitialized) {
+            syncFastBootCaches(skeletonFallback);
+            resolve(skeletonFallback);
+            return;
+          }
+
+          // True first launch: load demo presets once and immediately mark hasInitialized=true
+          const initialDefaults = createDefaultAppState();
+          try {
+            chromeStore.set({
+              [STORAGE_KEY]: initialDefaults,
+              [HAS_INITIALIZED_KEY]: true,
+            });
+          } catch {
+            // Ignore initial seed write failure
+          }
+          syncFastBootCaches(initialDefaults);
+          resolve(initialDefaults);
         });
       } catch {
-        resolve(fallback);
+        resolve(skeletonFallback);
       }
     });
   }
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return fallback;
-    const sanitized = parseAndSanitizeAppState(raw, fallback);
-    return sanitized ?? fallback;
+    if (raw) {
+      const sanitized = parseAndSanitizeAppState(raw, skeletonFallback);
+      if (sanitized) {
+        const normalized: NexusAppState = {
+          ...sanitized,
+          workspaces: ensureTrashWorkspace(sanitized.workspaces),
+        };
+        syncFastBootCaches(normalized);
+        return normalized;
+      }
+    }
+
+    const alreadyInitialized =
+      window.localStorage.getItem(HAS_INITIALIZED_KEY) === 'true';
+    if (alreadyInitialized) {
+      syncFastBootCaches(skeletonFallback);
+      return skeletonFallback;
+    }
+
+    const initialDefaults = createDefaultAppState();
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initialDefaults));
+      window.localStorage.setItem(HAS_INITIALIZED_KEY, 'true');
+    } catch {
+      // Ignore storage quota errors on initial seed
+    }
+    syncFastBootCaches(initialDefaults);
+    return initialDefaults;
   } catch {
-    return fallback;
+    return skeletonFallback;
   }
 }
 
@@ -773,31 +991,29 @@ export interface SaveStateResult {
 export async function saveAppState(
   state: NexusAppState
 ): Promise<SaveStateResult> {
+  syncFastBootCaches(state);
+
   const chromeStore = getChromeLocalStorage();
   if (chromeStore) {
     return new Promise((resolve) => {
       try {
-        chromeStore.set({ [STORAGE_KEY]: state }, () => {
-          if (hasChromeRuntimeLastError()) {
-            // Retry without heavy custom wallpaper so bookmarks/settings are never lost
-            const lighterState: NexusAppState = {
-              ...state,
-              settings: {
-                ...state.settings,
-                wallpaperType:
-                  state.settings.wallpaperType === 'custom'
-                    ? 'gradient'
-                    : state.settings.wallpaperType,
-                customWallpaperDataUrl: undefined,
-              },
-            };
-            chromeStore.set({ [STORAGE_KEY]: lighterState }, () => {
-              resolve({ ok: false, quotaExceeded: true });
-            });
-            return;
+        chromeStore.set(
+          { [STORAGE_KEY]: state, [HAS_INITIALIZED_KEY]: true },
+          () => {
+            if (hasChromeRuntimeLastError()) {
+              // Retry without heavy custom wallpaper so bookmarks/settings are never lost
+              const lighterState = stripHeavyCustomWallpaper(state);
+              chromeStore.set(
+                { [STORAGE_KEY]: lighterState, [HAS_INITIALIZED_KEY]: true },
+                () => {
+                  resolve({ ok: false, quotaExceeded: true });
+                }
+              );
+              return;
+            }
+            resolve({ ok: true, quotaExceeded: false });
           }
-          resolve({ ok: true, quotaExceeded: false });
-        });
+        );
       } catch {
         resolve({ ok: false, quotaExceeded: true });
       }
@@ -805,22 +1021,13 @@ export async function saveAppState(
   }
 
   try {
+    window.localStorage.setItem(HAS_INITIALIZED_KEY, 'true');
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     return { ok: true, quotaExceeded: false };
   } catch {
     // QuotaExceededError fallback: strip heavy custom wallpaper data URL so bookmarks & notes still save
     try {
-      const lighterState: NexusAppState = {
-        ...state,
-        settings: {
-          ...state.settings,
-          wallpaperType:
-            state.settings.wallpaperType === 'custom'
-              ? 'gradient'
-              : state.settings.wallpaperType,
-          customWallpaperDataUrl: undefined,
-        },
-      };
+      const lighterState = stripHeavyCustomWallpaper(state);
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(lighterState));
     } catch {
       // Ignore secondary failure

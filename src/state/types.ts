@@ -58,6 +58,7 @@ export interface ClosedTabItem {
 }
 
 export type ThemeMode = ThemeId;
+export type ThemeTextureIntensity = 'off' | 'soft' | 'vivid';
 export type TileSize = 'small' | 'medium' | 'large';
 export type IconBackdropMode = 'borderless' | 'glass';
 export type WallpaperType = 'gradient' | 'solid' | 'custom';
@@ -166,6 +167,7 @@ export interface AppSettings {
   accentColor: AccentPresetId;
   customAccentColor: string;
   syncWallpaperWithTheme: boolean;
+  themeTextureIntensity: ThemeTextureIntensity;
   desktopTextColorMode: DesktopTextColorMode;
   wallpaperType: WallpaperType;
   wallpaperId: string;
@@ -183,6 +185,8 @@ export interface AppSettings {
   panelOpacity: number; // 0.50 to 0.95
   animationsEnabled: boolean;
   showLogo?: boolean;
+  showClock: boolean;
+  showTileDomain: boolean;
   showSearchBar: boolean;
   defaultSearchEngine: SearchEngineId;
   openInNewTab: boolean;

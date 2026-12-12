@@ -4,7 +4,9 @@
     "storageQuotaWarning": "浏览器存储空间已满：已清除较大的自定义壁纸，以保留您的书签和笔记。",
     "closeNotification": "关闭通知",
     "closeWidgetAria": "关闭小组件",
-    "workspacesAria": "工作区"
+    "workspacesAria": "工作区",
+    "privacyNormal": "100% 本地运行 • 无需账号 • 零追踪",
+    "privacyOffline": "离线模式 • 无网络请求"
   },
   "search": {
     "placeholder": "使用 {engine} 搜索或筛选书签与打开的标签页...",
@@ -22,7 +24,9 @@
     "delete": "删除工作区",
     "promptName": "工作区名称：",
     "cannotDeleteLast": "无法删除最后一个工作区",
-    "movedItemToast": "已移动至“{name}”"
+    "movedItemToast": "已移动至“{name}”",
+    "trashName": "废纸篓",
+    "emptyTrashBtn": "清空废纸篓"
   },
   "speedDial": {
     "addTile": "添加",
@@ -49,7 +53,10 @@
     "dropToFolderHint": "将一个磁贴拖到另一个上面即可合并为文件夹",
     "folderNameAria": "文件夹名称",
     "folderPlaceholder": "工作 / 项目",
-    "autoFaviconPrompt": "输入网址以自动获取图标"
+    "autoFaviconPrompt": "输入网址以自动获取图标",
+    "workspaceSubheaderHint": "拖动磁贴调整顺序或拖到上方工作区标签中",
+    "importFromBrowserBtn": "从浏览器导入",
+    "addBtn": "+ 添加"
   },
   "tabs": {
     "buttonLabel": "打开的标签页",
@@ -82,13 +89,15 @@
     "addBookmark": "添加书签...",
     "addFolder": "新建文件夹...",
     "openTabs": "打开标签页面板",
-    "settings": "Nexus Tab 设置..."
+    "settings": "Nexus Tab 设置...",
+    "restoreFromTrash": "从废纸篓恢复",
+    "deletePermanently": "永久删除"
   },
   "settings": {
     "title": "系统设置",
     "closeSettings": "关闭设置",
     "tabs": {
-      "appearance": "外观",
+      "appearance": "常规",
       "messengers": "消息栏",
       "bookmarks": "书签与搜索",
       "widgets": "小组件",
@@ -167,6 +176,11 @@
       "wallpaperTooLarge": "壁纸图片过大（最大 8 MB）。",
       "wallpaperLoadFailed": "无法加载壁纸图片。",
       "solidColor": "纯色",
+      "themeTextureIntensity": "主题抽象纹理强度",
+      "textureOff": "关闭",
+      "textureSoft": "柔和",
+      "textureVivid": "鲜明",
+      "textureDisabledInSolidHint": "纯色模式下已禁用",
       "blur": "背景模糊",
       "dim": "背景暗化",
       "iconBackdrop": "图标底板",
@@ -182,11 +196,15 @@
       "panelOpacity": "玻璃面板透明度",
       "animations": "界面与天气平滑动画",
       "showLogo": "显示 Nexus Tab 徽标",
+      "showClock": "在搜索框上方显示时钟和日期",
+      "showTileDomain": "在磁贴名称下方显示网站域名",
       "showMessengerDock": "显示底部消息快捷栏",
       "resetAllPositions": "重置元素位置"
     },
     "bookmarks": {
       "showSearch": "显示搜索栏",
+      "resetSearchPosition": "搜索栏位置",
+      "resetSearchPositionBtn": "恢复到顶部",
       "defaultEngine": "默认搜索引擎",
       "openInNewTab": "在新标签页中打开网站和通讯工具",
       "openOnStartup": "启动浏览器时打开 Nexus Tab",

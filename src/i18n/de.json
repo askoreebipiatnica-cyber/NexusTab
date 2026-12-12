@@ -4,7 +4,9 @@
     "storageQuotaWarning": "Browserspeicher voll: Das große eigene Hintergrundbild wurde entfernt, um Ihre Lesezeichen und Notizen zu schützen.",
     "closeNotification": "Hinweis schließen",
     "closeWidgetAria": "Widget schließen",
-    "workspacesAria": "Arbeitsbereiche"
+    "workspacesAria": "Arbeitsbereiche",
+    "privacyNormal": "100% lokal • Keine Konten • Kein Tracking",
+    "privacyOffline": "Offline-Modus • Kein Netzwerk"
   },
   "search": {
     "placeholder": "Mit {engine} suchen oder Lesezeichen & Tabs filtern...",
@@ -22,7 +24,9 @@
     "delete": "Bereich löschen",
     "promptName": "Name des Arbeitsbereichs:",
     "cannotDeleteLast": "Der letzte Arbeitsbereich kann nicht gelöscht werden",
-    "movedItemToast": "Nach „{name}“ verschoben"
+    "movedItemToast": "Nach „{name}“ verschoben",
+    "trashName": "Papierkorb",
+    "emptyTrashBtn": "Papierkorb leeren"
   },
   "speedDial": {
     "addTile": "Hinzufügen",
@@ -49,7 +53,10 @@
     "dropToFolderHint": "Ziehen Sie eine Kachel auf eine andere, um einen Ordner zu erstellen",
     "folderNameAria": "Ordnername",
     "folderPlaceholder": "Arbeit / Projekte",
-    "autoFaviconPrompt": "Website-URL eingeben für automatisches Symbol"
+    "autoFaviconPrompt": "Website-URL eingeben für automatisches Symbol",
+    "workspaceSubheaderHint": "Kacheln zum Sortieren oder auf obere Tabs ziehen",
+    "importFromBrowserBtn": "Aus Browser importieren",
+    "addBtn": "+ Hinzufügen"
   },
   "tabs": {
     "buttonLabel": "Offene Tabs",
@@ -82,13 +89,15 @@
     "addBookmark": "Lesezeichen hinzufügen...",
     "addFolder": "Neuer Ordner...",
     "openTabs": "Offene Tabs anzeigen",
-    "settings": "Nexus Tab-Einstellungen..."
+    "settings": "Nexus Tab-Einstellungen...",
+    "restoreFromTrash": "Aus Papierkorb wiederherstellen",
+    "deletePermanently": "Endgültig löschen"
   },
   "settings": {
     "title": "Systemeinstellungen",
     "closeSettings": "Einstellungen schließen",
     "tabs": {
-      "appearance": "Erscheinungsbild",
+      "appearance": "Allgemein",
       "messengers": "Messenger-Leiste",
       "bookmarks": "Lesezeichen & Suche",
       "widgets": "Widgets",
@@ -167,6 +176,11 @@
       "wallpaperTooLarge": "Hintergrundbild ist zu groß (max. 8 MB).",
       "wallpaperLoadFailed": "Hintergrundbild konnte nicht geladen werden.",
       "solidColor": "Einfarbig",
+      "themeTextureIntensity": "Intensität der Themen-Abstraktion",
+      "textureOff": "Aus",
+      "textureSoft": "Sanft",
+      "textureVivid": "Ausdrucksstark",
+      "textureDisabledInSolidHint": "Im einfarbigen Modus deaktiviert",
       "blur": "Hintergrundunschärfe",
       "dim": "Abdunklung",
       "iconBackdrop": "Symbol-Hintergrund",
@@ -182,11 +196,15 @@
       "panelOpacity": "Deckkraft der Glas-Panels",
       "animations": "Flüssige UI- & Wetteranimationen",
       "showLogo": "Nexus Tab-Logo anzeigen",
+      "showClock": "Uhrzeit und Datum über der Suche anzeigen",
+      "showTileDomain": "Domain unter dem Kacheltitel anzeigen",
       "showMessengerDock": "Untere Messenger-Leiste anzeigen",
       "resetAllPositions": "Elementpositionen zurücksetzen"
     },
     "bookmarks": {
       "showSearch": "Suchleiste anzeigen",
+      "resetSearchPosition": "Position der Suchleiste",
+      "resetSearchPositionBtn": "Nach oben zurücksetzen",
       "defaultEngine": "Standard-Suchmaschine",
       "openInNewTab": "Websites und Messenger in neuem Tab öffnen",
       "openOnStartup": "Nexus Tab beim Browserstart öffnen",

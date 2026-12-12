@@ -4,7 +4,9 @@
     "storageQuotaWarning": "Хранилище браузера переполнено: тяжёлые обои были сброшены, чтобы сохранить ваши закладки и заметки.",
     "closeNotification": "Закрыть уведомление",
     "closeWidgetAria": "Закрыть виджет",
-    "workspacesAria": "Рабочие пространства"
+    "workspacesAria": "Рабочие пространства",
+    "privacyNormal": "100% локально • Без аккаунтов • Без слежки",
+    "privacyOffline": "Автономный режим • Без сети"
   },
   "search": {
     "placeholder": "Поиск в {engine} или фильтр по закладкам и вкладкам...",
@@ -22,7 +24,9 @@
     "delete": "Удалить пространство",
     "promptName": "Название пространства:",
     "cannotDeleteLast": "Нельзя удалить единственное пространство",
-    "movedItemToast": "Перемещено в «{name}»"
+    "movedItemToast": "Перемещено в «{name}»",
+    "trashName": "Корзина",
+    "emptyTrashBtn": "Очистить корзину"
   },
   "speedDial": {
     "addTile": "Добавить",
@@ -49,7 +53,10 @@
     "dropToFolderHint": "Перетащите одну плитку на другую, чтобы объединить их в папку",
     "folderNameAria": "Название папки",
     "folderPlaceholder": "Работа / Проекты",
-    "autoFaviconPrompt": "Введите адрес сайта для автоподгрузки"
+    "autoFaviconPrompt": "Введите адрес сайта для автоподгрузки",
+    "workspaceSubheaderHint": "Перетаскивайте плитки для порядка или на вкладки сверху",
+    "importFromBrowserBtn": "Импорт из браузера",
+    "addBtn": "+ Добавить"
   },
   "tabs": {
     "buttonLabel": "Открытые вкладки",
@@ -82,13 +89,15 @@
     "addBookmark": "Добавить закладку...",
     "addFolder": "Создать папку...",
     "openTabs": "Открытые вкладки",
-    "settings": "Настройки Nexus Tab..."
+    "settings": "Настройки Nexus Tab...",
+    "restoreFromTrash": "Восстановить из корзины",
+    "deletePermanently": "Удалить навсегда"
   },
   "settings": {
     "title": "Системные настройки",
     "closeSettings": "Закрыть настройки",
     "tabs": {
-      "appearance": "Внешний вид",
+      "appearance": "Основные",
       "messengers": "Панель мессенджеров",
       "bookmarks": "Закладки и поиск",
       "widgets": "Виджеты",
@@ -97,11 +106,11 @@
     },
     "shortcuts": {
       "title": "Горячие клавиши",
-      "quickSwitcher": "Быстрый переключатель",
+      "quickSwitcher": "Быстрый переключатель вкладок",
       "searchEverywhere": "Поиск везде",
       "newTab": "Новая вкладка",
       "closeOrCancel": "Закрыть окно / отменить перенос",
-      "customizeInBrowserBtn": "Изменить сочетания в браузере"
+      "customizeInBrowserBtn": "Настроить сочетания в браузере"
     },
     "messengers": {
       "showDock": "Показывать нижнюю панель мессенджеров",
@@ -167,6 +176,11 @@
       "wallpaperTooLarge": "Файл обоев слишком большой (максимум 8 МБ).",
       "wallpaperLoadFailed": "Не удалось загрузить изображение обоев.",
       "solidColor": "Сплошной цвет",
+      "themeTextureIntensity": "Насыщенность абстракции темы",
+      "textureOff": "Выкл",
+      "textureSoft": "Мягкая",
+      "textureVivid": "Выраженная",
+      "textureDisabledInSolidHint": "Отключено в режиме однотонного фона",
       "blur": "Размытие фона (Blur)",
       "dim": "Затемнение фона",
       "iconBackdrop": "Подложка иконок",
@@ -182,11 +196,15 @@
       "panelOpacity": "Прозрачность стеклянных панелей",
       "animations": "Плавные анимации интерфейса и погоды",
       "showLogo": "Показывать логотип Nexus Tab",
+      "showClock": "Показывать часы и дату над поиском",
+      "showTileDomain": "Показывать домен сайта под названием плитки",
       "showMessengerDock": "Показывать нижнюю панель мессенджеров",
       "resetAllPositions": "Сбросить расположение элементов"
     },
     "bookmarks": {
       "showSearch": "Показывать строку поиска",
+      "resetSearchPosition": "Положение строки поиска",
+      "resetSearchPositionBtn": "Вернуть наверх",
       "defaultEngine": "Поисковая система по умолчанию",
       "openInNewTab": "Открывать сайты и мессенджеры в новой вкладке",
       "openOnStartup": "Открывать Nexus Tab при запуске браузера",

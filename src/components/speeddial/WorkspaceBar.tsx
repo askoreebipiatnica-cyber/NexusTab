@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Check, X } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
-import { SPEEDDIAL_ITEM_DRAG_MIME } from '../../state/domain';
+import { SPEEDDIAL_ITEM_DRAG_MIME, TRASH_WORKSPACE_ID } from '../../state/domain';
 
 export const WorkspaceBar: React.FC = () => {
   const {
@@ -127,12 +127,14 @@ export const WorkspaceBar: React.FC = () => {
         className="macos-glass inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-2xl max-w-full"
       >
         {state.workspaces.map((ws) => {
+          const isTrash = ws.id === TRASH_WORKSPACE_ID;
+          const displayName = isTrash ? t.workspaces.trashName : ws.name;
           const isActive = ws.id === activeWorkspace.id;
           const isDropTarget =
             !isActive &&
             (dropTargetWorkspaceId === ws.id || hoveredWorkspaceDropId === ws.id);
 
-          if (editingId === ws.id) {
+          if (editingId === ws.id && !isTrash) {
             return (
               <form
                 key={ws.id}
@@ -174,6 +176,7 @@ export const WorkspaceBar: React.FC = () => {
                 data-drop-active={isDropTarget ? 'true' : 'false'}
                 onClick={() => setActiveWorkspace(ws.id)}
                 onDoubleClick={() => {
+                  if (isTrash) return;
                   setEditingId(ws.id);
                   setEditingName(ws.name);
                 }}
@@ -190,7 +193,7 @@ export const WorkspaceBar: React.FC = () => {
                       }
                     : undefined
                 }
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border inline-flex items-center ${
                   isDropTarget
                     ? 'scale-105 border-[var(--accent)] macos-text-primary shadow-md'
                     : isActive
@@ -198,10 +201,22 @@ export const WorkspaceBar: React.FC = () => {
                       : 'border-transparent macos-text-secondary hover:opacity-100 macos-row-hover'
                 }`}
               >
-                {ws.name}
+                <span>{displayName}</span>
+                {isTrash && ws.items.length > 0 && (
+                  <span
+                    data-testid="workspace-trash-badge"
+                    className={`ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none tabular-nums ${
+                      isActive
+                        ? 'bg-white/25 text-current'
+                        : 'bg-rose-500/85 text-white'
+                    }`}
+                  >
+                    {ws.items.length}
+                  </span>
+                )}
               </button>
 
-              {isActive && (
+              {isActive && !isTrash && (
                 <div className="hidden group-hover:flex items-center gap-0.5 ml-0.5 pr-1">
                   <button
                     type="button"
@@ -214,7 +229,7 @@ export const WorkspaceBar: React.FC = () => {
                   >
                     <Pencil className="w-3 h-3" />
                   </button>
-                  {state.workspaces.length > 1 && (
+                  {state.workspaces.filter((w) => w.id !== TRASH_WORKSPACE_ID).length > 1 && (
                     <button
                       type="button"
                       onClick={() => deleteWorkspace(ws.id)}

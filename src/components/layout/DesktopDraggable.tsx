@@ -306,8 +306,8 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     // If on a very narrow window (< 960px) it physically touches the static top-left logo or top-right actions,
     // shift only `y` downward while preserving exact horizontal centering.
     if (id === 'search' && !hasManualPosition) {
-      const staticHeaderObstacles = obstacles.filter((o) =>
-        o.id.startsWith('static-')
+      const staticHeaderObstacles = obstacles.filter(
+        (o) => o.id === 'static-brand-logo' || o.id === 'static-top-actions'
       );
       if (
         hasAnyCollision(

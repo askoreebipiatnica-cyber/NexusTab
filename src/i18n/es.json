@@ -4,7 +4,9 @@
     "storageQuotaWarning": "Almacenamiento del navegador lleno: se borró el fondo personalizado pesado para proteger sus marcadores y notas.",
     "closeNotification": "Cerrar notificación",
     "closeWidgetAria": "Cerrar widget",
-    "workspacesAria": "Espacios de trabajo"
+    "workspacesAria": "Espacios de trabajo",
+    "privacyNormal": "100% local • Sin cuentas • Sin rastreo",
+    "privacyOffline": "Modo sin conexión • Sin red"
   },
   "search": {
     "placeholder": "Buscar en {engine} o filtrar marcadores y pestañas...",
@@ -22,7 +24,9 @@
     "delete": "Eliminar espacio",
     "promptName": "Nombre del espacio:",
     "cannotDeleteLast": "No se puede eliminar el último espacio",
-    "movedItemToast": "Movido a «{name}»"
+    "movedItemToast": "Movido a «{name}»",
+    "trashName": "Papelera",
+    "emptyTrashBtn": "Vaciar papelera"
   },
   "speedDial": {
     "addTile": "Añadir",
@@ -49,7 +53,10 @@
     "dropToFolderHint": "Arrastra un mosaico sobre otro para agruparlos en una carpeta",
     "folderNameAria": "Nombre de la carpeta",
     "folderPlaceholder": "Trabajo / Proyectos",
-    "autoFaviconPrompt": "Introduce la URL para cargar el icono"
+    "autoFaviconPrompt": "Introduce la URL para cargar el icono",
+    "workspaceSubheaderHint": "Arrastra mosaicos para ordenar o suéltalos en las pestañas superiores",
+    "importFromBrowserBtn": "Importar del navegador",
+    "addBtn": "+ Añadir"
   },
   "tabs": {
     "buttonLabel": "Pestañas abiertas",
@@ -82,13 +89,15 @@
     "addBookmark": "Añadir marcador...",
     "addFolder": "Nueva carpeta...",
     "openTabs": "Pestañas abiertas",
-    "settings": "Ajustes de Nexus Tab..."
+    "settings": "Ajustes de Nexus Tab...",
+    "restoreFromTrash": "Restaurar de la papelera",
+    "deletePermanently": "Eliminar permanentemente"
   },
   "settings": {
     "title": "Ajustes del sistema",
     "closeSettings": "Cerrar ajustes",
     "tabs": {
-      "appearance": "Apariencia",
+      "appearance": "General",
       "messengers": "Barra de mensajería",
       "bookmarks": "Marcadores y búsqueda",
       "widgets": "Widgets",
@@ -167,6 +176,11 @@
       "wallpaperTooLarge": "La imagen de fondo es demasiado grande (máx. 8 MB).",
       "wallpaperLoadFailed": "No se pudo cargar la imagen de fondo.",
       "solidColor": "Color sólido",
+      "themeTextureIntensity": "Intensidad de textura del tema",
+      "textureOff": "Apagado",
+      "textureSoft": "Suave",
+      "textureVivid": "Expresiva",
+      "textureDisabledInSolidHint": "Desactivado en modo de color sólido",
       "blur": "Desenfoque de fondo",
       "dim": "Oscurecimiento de fondo",
       "iconBackdrop": "Fondo de iconos",
@@ -182,11 +196,15 @@
       "panelOpacity": "Opacidad de paneles",
       "animations": "Animaciones fluidas de interfaz y clima",
       "showLogo": "Mostrar logotipo Nexus Tab",
+      "showClock": "Mostrar reloj y fecha sobre el buscador",
+      "showTileDomain": "Mostrar dominio web bajo el nombre del mosaico",
       "showMessengerDock": "Mostrar barra inferior de mensajería",
       "resetAllPositions": "Restablecer posiciones"
     },
     "bookmarks": {
       "showSearch": "Mostrar barra de búsqueda",
+      "resetSearchPosition": "Posición de la barra de búsqueda",
+      "resetSearchPositionBtn": "Restablecer arriba",
       "defaultEngine": "Buscador predeterminado",
       "openInNewTab": "Abrir sitios y mensajeros en una pestaña nueva",
       "openOnStartup": "Abrir Nexus Tab al iniciar el navegador",

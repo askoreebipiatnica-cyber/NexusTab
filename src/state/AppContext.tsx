@@ -29,19 +29,26 @@ import {
   getDefaultPresetMessenger,
 } from './defaultState';
 import {
+  createEmptySkeletonAppState,
   loadAppState,
   parseAndSanitizeAppState,
+  readFastCacheState,
   saveAppState,
 } from '../platform/storage';
 import { getDictionary, TranslationDict } from '../i18n';
 import {
   applySpeedDialItemsOrder,
+  deleteOrTrashSpeedDialItem,
+  emptyTrashWorkspace,
+  ensureTrashWorkspace,
   extractBookmarkFromFolder,
   WALLPAPER_PRESETS,
   mergeItemsIntoFolder,
   moveSpeedDialItemToWorkspace,
   reorderSpeedDialItems,
+  restoreItemFromTrash,
   sanitizeHttpUrl,
+  TRASH_WORKSPACE_ID,
 } from './domain';
 import {
   applyAtomicThemeSettings,
@@ -91,6 +98,7 @@ interface AppContextValue {
   state: NexusAppState;
   t: TranslationDict;
   isHydrated: boolean;
+  hasFastCache: boolean;
   storageQuotaWarning: boolean;
   clearStorageQuotaWarning: () => void;
   activeWorkspace: Workspace;
@@ -107,6 +115,8 @@ interface AppContextValue {
     folderId?: string
   ) => void;
   deleteSpeedDialItem: (itemId: string, folderId?: string) => void;
+  restoreFromTrash: (itemId: string, targetWorkspaceId?: string) => void;
+  emptyTrash: () => void;
   createFolder: (title: string, initialBookmarks?: BookmarkTile[]) => void;
   renameFolder: (folderId: string, newTitle: string) => void;
   reorderItems: (sourceId: string, targetId: string) => void;
@@ -177,7 +187,13 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<NexusAppState>(() => createDefaultAppState());
+  const [initialBoot] = useState<{ fastState: NexusAppState | null }>(() => ({
+    fastState: readFastCacheState(),
+  }));
+  const hasFastCache = initialBoot.fastState !== null;
+  const [state, setState] = useState<NexusAppState>(
+    () => initialBoot.fastState ?? createEmptySkeletonAppState()
+  );
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
   const [storageQuotaWarning, setStorageQuotaWarning] = useState<boolean>(false);
   const [syncRestoredNotice, setSyncRestoredNotice] = useState<boolean>(false);
@@ -249,21 +265,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const loaded = await loadAppState();
       if (!mounted) return;
 
-      const localUpdatedAt = loaded.updatedAt ?? 0;
-      const syncResult = await pullFresherStateFromChromeSync(localUpdatedAt);
+      const loadedUpdatedAt = loaded.updatedAt ?? 0;
+      const currentUpdatedAt = hasFastCache ? stateRef.current.updatedAt ?? 0 : 0;
+      const effectiveLocalUpdatedAt = Math.max(loadedUpdatedAt, currentUpdatedAt);
+
+      const syncResult = await pullFresherStateFromChromeSync(effectiveLocalUpdatedAt);
       if (!mounted) return;
 
       if (syncResult.restored && syncResult.state) {
+        const baseLocal =
+          currentUpdatedAt > loadedUpdatedAt ? stateRef.current : loaded;
         const mergedState: NexusAppState = {
           ...syncResult.state,
+          workspaces: ensureTrashWorkspace(syncResult.state.workspaces),
           settings: {
             ...syncResult.state.settings,
             // Preserve local custom wallpaper if one exists locally
-            ...(loaded.settings.wallpaperType === 'custom' &&
-            loaded.settings.customWallpaperDataUrl
+            ...(baseLocal.settings.wallpaperType === 'custom' &&
+            baseLocal.settings.customWallpaperDataUrl
               ? {
                   wallpaperType: 'custom' as const,
-                  customWallpaperDataUrl: loaded.settings.customWallpaperDataUrl,
+                  customWallpaperDataUrl: baseLocal.settings.customWallpaperDataUrl,
                 }
               : {}),
           },
@@ -271,8 +293,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setState(mergedState);
         setSyncRestoredNotice(true);
         void saveAppState(mergedState);
-      } else {
-        setState(loaded);
+      } else if (currentUpdatedAt <= loadedUpdatedAt) {
+        setState({
+          ...loaded,
+          workspaces: ensureTrashWorkspace(loaded.workspaces),
+        });
       }
 
       const backupStatus = await getAutoBackupInfo();
@@ -388,11 +413,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Synchronously apply theme CSS tokens and <html lang> before browser paint
   useLayoutEffect(() => {
+    if (!isHydrated && !hasFastCache) return;
     applyThemeCssVariablesToDocument(activeTheme, state.settings);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = state.settings.language;
     }
-  }, [activeTheme, state.settings]);
+  }, [activeTheme, state.settings, isHydrated, hasFastCache]);
 
   const activeWorkspace =
     state.workspaces.find((w) => w.id === state.activeWorkspaceId) || state.workspaces[0];
@@ -462,6 +488,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const renameWorkspace = useCallback(
     (workspaceId: string, name: string) => {
+      if (workspaceId === TRASH_WORKSPACE_ID) return;
       const clean = name.trim();
       if (!clean) return;
       mutateState((prev) => ({
@@ -476,8 +503,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteWorkspace = useCallback(
     (workspaceId: string) => {
+      if (workspaceId === TRASH_WORKSPACE_ID) return;
       mutateState((prev) => {
-        if (prev.workspaces.length <= 1) return prev;
+        const nonTrash = prev.workspaces.filter((ws) => ws.id !== TRASH_WORKSPACE_ID);
+        if (nonTrash.length <= 1) return prev;
         const filtered = prev.workspaces.filter((ws) => ws.id !== workspaceId);
         const nextActive =
           prev.activeWorkspaceId === workspaceId ? filtered[0].id : prev.activeWorkspaceId;
@@ -552,25 +581,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteSpeedDialItem = useCallback(
     (itemId: string, folderId?: string) => {
-      updateActiveWorkspaceItems((items) => {
-        if (folderId) {
-          return items
-            .map((item) => {
-              if (item.id === folderId && item.type === 'folder') {
-                return {
-                  ...item,
-                  children: item.children.filter((c) => c.id !== itemId),
-                };
-              }
-              return item;
-            })
-            .filter((item) => !(item.type === 'folder' && item.children.length === 0));
-        }
-        return items.filter((item) => item.id !== itemId);
-      });
+      mutateState((prev) => ({
+        ...prev,
+        workspaces: deleteOrTrashSpeedDialItem(
+          prev.workspaces,
+          prev.activeWorkspaceId,
+          itemId,
+          folderId
+        ),
+      }));
     },
-    [updateActiveWorkspaceItems]
+    [mutateState]
   );
+
+  const restoreFromTrash = useCallback(
+    (itemId: string, targetWorkspaceId?: string) => {
+      mutateState((prev) => ({
+        ...prev,
+        workspaces: restoreItemFromTrash(prev.workspaces, itemId, targetWorkspaceId),
+      }));
+    },
+    [mutateState]
+  );
+
+  const emptyTrash = useCallback(() => {
+    mutateState((prev) => ({
+      ...prev,
+      workspaces: emptyTrashWorkspace(prev.workspaces),
+    }));
+  }, [mutateState]);
 
   const createFolder = useCallback(
     (title: string, initialBookmarks: BookmarkTile[] = []) => {
@@ -680,8 +719,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (workspaceMoveTimerRef.current !== null) {
         window.clearTimeout(workspaceMoveTimerRef.current);
       }
+      const dict = getDictionary(state.settings.language);
       setWorkspaceMoveNotice({
-        targetWorkspaceName: preview.targetWorkspace.name,
+        targetWorkspaceName:
+          preview.targetWorkspace.id === TRASH_WORKSPACE_ID
+            ? dict.workspaces.trashName
+            : preview.targetWorkspace.name,
         id: Date.now(),
       });
       workspaceMoveTimerRef.current = window.setTimeout(() => {
@@ -1091,8 +1134,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const importBrowserBookmarksToDesktop = useCallback(async () => {
+    const currentBefore = stateRef.current;
+    const dictBefore = getDictionary(currentBefore.settings.language);
     const readResult = await requestAndReadBrowserBookmarks();
     if (readResult.status !== 'ok') {
+      const noticeMsg =
+        readResult.status === 'permission_denied'
+          ? dictBefore.migration.sourceBrowserDenied
+          : readResult.status === 'unsupported_env'
+            ? dictBefore.migration.sourceBrowserWebPreview
+            : readResult.message || dictBefore.migration.parseError;
+      showDirectImportNotice(noticeMsg);
       return {
         status: readResult.status,
         bookmarksAdded: 0,
@@ -1136,6 +1188,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         state,
         t,
         isHydrated,
+        hasFastCache,
         storageQuotaWarning,
         clearStorageQuotaWarning,
         activeWorkspace,
@@ -1148,6 +1201,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addBookmark,
         updateBookmark,
         deleteSpeedDialItem,
+        restoreFromTrash,
+        emptyTrash,
         createFolder,
         renameFolder,
         reorderItems,

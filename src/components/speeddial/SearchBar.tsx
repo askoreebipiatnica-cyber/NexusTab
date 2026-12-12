@@ -17,7 +17,7 @@ import {
 } from '../../state/domain';
 import { openExternalUrl } from '../../utils/navigation';
 import { BrowserTabItem, SearchEngineId } from '../../state/types';
-import { formatText } from '../../i18n';
+import { formatText, getIntlLocaleForLanguage } from '../../i18n';
 import { activateBrowserTab, queryOpenTabs } from '../../platform/tabs';
 import { SiteIcon } from './SiteIcon';
 import { DesktopDraggable } from '../layout/DesktopDraggable';
@@ -25,6 +25,7 @@ import { DesktopDraggable } from '../layout/DesktopDraggable';
 interface SearchBarProps {
   searchQuery: string;
   onSearchQueryChange: (q: string) => void;
+  onTopReserveBottomChange?: (bottomPx: number | null) => void;
 }
 
 const ENGINE_ORDER: SearchEngineId[] = [
@@ -38,6 +39,7 @@ const ENGINE_ORDER: SearchEngineId[] = [
 export const SearchBar: React.FC<SearchBarProps> = ({
   searchQuery,
   onSearchQueryChange,
+  onTopReserveBottomChange,
 }) => {
   const { state, t, updateSettings } = useApp();
   const [engineMenuOpen, setEngineMenuOpen] = useState(false);
@@ -45,11 +47,31 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [isFocused, setIsFocused] = useState<boolean>(false);
   const [openUpward, setOpenUpward] = useState<boolean>(false);
+  const [resolvedY, setResolvedY] = useState<number>(16);
+  const [now, setNow] = useState<Date>(() => new Date());
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(new Date());
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const currentEngine =
     SEARCH_ENGINES[state.settings.defaultSearchEngine] || SEARCH_ENGINES.google;
+  const showClock = state.settings.showClock !== false;
+  const intlLocale = getIntlLocaleForLanguage(state.settings.language);
+  const formattedTime = new Intl.DateTimeFormat(intlLocale, {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(now);
+  const formattedDate = new Intl.DateTimeFormat(intlLocale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(now);
 
   useEffect(() => {
     if (state.settings.autoFocusSearch && inputRef.current) {
@@ -175,15 +197,42 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       ? Math.round(Math.min(680, Math.max(320, window.innerWidth * 0.46)))
       : 662;
 
+  const isAtTopBand = resolvedY <= 44;
+  const isAutocompleteOpen = isFocused && searchQuery.trim().length > 0;
+  const shouldRenderClock = showClock && !(isAtTopBand && isAutocompleteOpen);
+
+  useEffect(() => {
+    if (!onTopReserveBottomChange) return;
+    if (resolvedY < 180) {
+      const measuredH = containerRef.current?.offsetHeight || 48;
+      const clockBelowExtra = showClock && resolvedY <= 44 ? 26 : 0;
+      onTopReserveBottomChange(Math.round(resolvedY + measuredH + clockBelowExtra));
+    } else {
+      onTopReserveBottomChange(null);
+    }
+  }, [onTopReserveBottomChange, resolvedY, showClock]);
+
   return (
     <DesktopDraggable
       id="search"
       testId="floating-search-bar"
       estimatedWidth={estimatedSearchWidth}
-      estimatedHeight={46}
+      estimatedHeight={48}
       elevated={engineMenuOpen || isFocused}
       onPositionResolved={(pos, vp) => {
         setOpenUpward(pos.y > vp.height * 0.55);
+        setResolvedY((prev) => (Math.abs(prev - pos.y) > 0.5 ? pos.y : prev));
+        if (onTopReserveBottomChange) {
+          if (pos.y < 180) {
+            const measuredH = containerRef.current?.offsetHeight || 48;
+            const clockBelowExtra = showClock && pos.y <= 44 ? 26 : 0;
+            onTopReserveBottomChange(
+              Math.round(pos.y + measuredH + clockBelowExtra)
+            );
+          } else {
+            onTopReserveBottomChange(null);
+          }
+        }
       }}
       style={{
         width: 'clamp(320px, 46vw, 680px)',
@@ -191,6 +240,19 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       }}
     >
       <div ref={containerRef} className="relative w-full">
+        {shouldRenderClock && (
+          <div
+            data-testid="search-clock-bar"
+            className={`absolute left-0 right-0 pointer-events-none text-center text-xs sm:text-[13px] font-medium macos-desktop-text macos-label-shadow select-none tracking-tight flex items-center justify-center gap-1.5 ${
+              isAtTopBand ? 'top-full pt-2' : 'bottom-full pb-2'
+            }`}
+          >
+            <span className="font-semibold tabular-nums">{formattedTime}</span>
+            <span className="opacity-65">·</span>
+            <span className="opacity-90">{formattedDate}</span>
+          </div>
+        )}
+
         <div
           style={
             isFocused
@@ -303,6 +365,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <X className="w-4 h-4" />
             </button>
           )}
+
+          <kbd
+            data-testid="search-shortcut-badge"
+            className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md macos-input-surface border macos-border-subtle text-[10px] font-mono font-semibold macos-text-muted shrink-0 select-none pointer-events-none"
+          >
+            Ctrl K
+          </kbd>
         </div>
 
         {/* Spotlight Live Autocomplete Dropdown for Bookmarks + Open Tabs */}
