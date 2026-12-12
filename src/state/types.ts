@@ -34,11 +34,19 @@ export interface FolderTile {
 
 export type SpeedDialItem = BookmarkTile | FolderTile;
 
+export interface EncryptedWorkspacePayload {
+  salt: string;
+  iv: string;
+  ciphertext: string;
+}
+
 export interface Workspace {
   id: string;
   name: string;
   icon: string;
   items: SpeedDialItem[];
+  isProtected?: boolean;
+  encryptedPayload?: EncryptedWorkspacePayload;
 }
 
 export interface BrowserTabItem {

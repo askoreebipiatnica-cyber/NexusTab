@@ -1,4 +1,5 @@
 import { NexusAppState } from '../state/types';
+import { stripProtectedWorkspaceItemsForStorage } from '../platform/storage';
 
 export const AUTO_BACKUP_DEBOUNCE_MS = 2000;
 
@@ -135,10 +136,11 @@ async function writeStateToHandle(
 ): Promise<void> {
   const writable = await handle.createWritable();
   try {
+    const safeState = stripProtectedWorkspaceItemsForStorage(state);
     const payload = JSON.stringify(
       {
-        ...state,
-        updatedAt: state.updatedAt || Date.now(),
+        ...safeState,
+        updatedAt: safeState.updatedAt || Date.now(),
       },
       null,
       2

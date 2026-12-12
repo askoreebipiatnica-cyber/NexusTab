@@ -4,10 +4,16 @@ import {
   BookmarkPlus,
   Check,
   ExternalLink,
+  Lock,
   ShieldAlert,
 } from 'lucide-react';
 import { FolderTile, NexusAppState } from '../state/types';
-import { addBookmarkToAppState, extractDomain, isUrlInWorkspace } from '../state/domain';
+import {
+  addBookmarkToAppState,
+  extractDomain,
+  isUrlInWorkspace,
+  TRASH_WORKSPACE_ID,
+} from '../state/domain';
 import { loadAppState, saveAppState } from '../platform/storage';
 import { pushStateToChromeSync } from '../storage/chromeSync';
 import { writeAutoBackupSilent } from '../storage/autoBackup';
@@ -65,9 +71,19 @@ export const PopupApp: React.FC = () => {
         setAppState(loadedState);
         setTabInfo(activeTab);
         setTitleInput(activeTab.title);
-        setSelectedWorkspaceId(
-          loadedState.activeWorkspaceId || loadedState.workspaces[0]?.id || ''
+        const activeCandidate = loadedState.workspaces.find(
+          (ws) => ws.id === loadedState.activeWorkspaceId
         );
+        const defaultWorkspaceId =
+          activeCandidate && !activeCandidate.isProtected
+            ? activeCandidate.id
+            : loadedState.workspaces.find(
+                (ws) => !ws.isProtected && ws.id !== TRASH_WORKSPACE_ID
+              )?.id ||
+              loadedState.workspaces.find((ws) => !ws.isProtected)?.id ||
+              loadedState.workspaces[0]?.id ||
+              '';
+        setSelectedWorkspaceId(defaultWorkspaceId);
         setSelectedFolderId('');
       }
     );
@@ -110,6 +126,10 @@ export const PopupApp: React.FC = () => {
   }, [selectedWorkspace]);
 
   const restricted = tabInfo ? isRestrictedBrowserUrl(tabInfo.url) : false;
+  const isSelectedWorkspaceProtected = Boolean(selectedWorkspace?.isProtected);
+  const hasUnlockedWorkspace = Boolean(
+    appState?.workspaces.some((ws) => !ws.isProtected)
+  );
 
   const isDuplicateInWorkspace = useMemo(() => {
     if (!tabInfo || restricted || !selectedWorkspace) return false;
@@ -118,7 +138,16 @@ export const PopupApp: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!appState || !tabInfo || restricted || isSaving || isSaved) return;
+    if (
+      !appState ||
+      !tabInfo ||
+      restricted ||
+      isSelectedWorkspaceProtected ||
+      isSaving ||
+      isSaved
+    ) {
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -271,7 +300,8 @@ export const PopupApp: React.FC = () => {
               value={titleInput}
               onChange={(e) => setTitleInput(e.target.value)}
               maxLength={120}
-              className="macos-input-surface w-full px-3 py-2 rounded-xl text-xs font-medium outline-none macos-accent-ring"
+              disabled={isSelectedWorkspaceProtected}
+              className="macos-input-surface w-full px-3 py-2 rounded-xl text-xs font-medium outline-none macos-accent-ring disabled:opacity-55"
             />
           </div>
 
@@ -289,16 +319,23 @@ export const PopupApp: React.FC = () => {
                 data-testid="popup-workspace-select"
                 value={selectedWorkspace?.id || ''}
                 onChange={(e) => {
+                  const chosen = appState.workspaces.find(
+                    (ws) => ws.id === e.target.value
+                  );
+                  if (chosen?.isProtected) return;
                   setSelectedWorkspaceId(e.target.value);
                   setSelectedFolderId('');
                 }}
                 className="macos-input-surface w-full px-2.5 py-2 rounded-xl text-xs font-medium outline-none cursor-pointer truncate"
               >
-                {appState.workspaces.map((ws) => (
-                  <option key={ws.id} value={ws.id}>
-                    {ws.name}
-                  </option>
-                ))}
+                {appState.workspaces.map((ws) => {
+                  const isLockedWs = Boolean(ws.isProtected);
+                  return (
+                    <option key={ws.id} value={ws.id} disabled={isLockedWs}>
+                      {isLockedWs ? `🔒 ${ws.name}` : ws.name}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -312,9 +349,10 @@ export const PopupApp: React.FC = () => {
               <select
                 id="popup-folder-select"
                 data-testid="popup-folder-select"
+                disabled={isSelectedWorkspaceProtected}
                 value={selectedFolderId}
                 onChange={(e) => setSelectedFolderId(e.target.value)}
-                className="macos-input-surface w-full px-2.5 py-2 rounded-xl text-xs font-medium outline-none cursor-pointer truncate"
+                className="macos-input-surface w-full px-2.5 py-2 rounded-xl text-xs font-medium outline-none cursor-pointer truncate disabled:opacity-55 disabled:cursor-not-allowed"
               >
                 <option value="">{t.popup.rootGridOption}</option>
                 {workspaceFolders.map((folder) => (
@@ -326,8 +364,23 @@ export const PopupApp: React.FC = () => {
             </div>
           </div>
 
+          {isSelectedWorkspaceProtected && (
+            <div
+              role="status"
+              data-testid="popup-locked-notice"
+              className="px-2.5 py-2 rounded-xl text-[11px] font-medium flex items-center gap-2 border border-amber-500/35 bg-amber-500/12 text-amber-600 dark:text-amber-300"
+            >
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span className="leading-snug">
+                {hasUnlockedWorkspace
+                  ? t.popup.lockedWorkspaceNotice
+                  : t.popup.allWorkspacesLockedNotice}
+              </span>
+            </div>
+          )}
+
           {/* Non-blocking duplicate site notice */}
-          {isDuplicateInWorkspace && !isSaved && (
+          {isDuplicateInWorkspace && !isSelectedWorkspaceProtected && !isSaved && (
             <div
               role="status"
               data-testid="popup-duplicate-warning"
@@ -342,8 +395,8 @@ export const PopupApp: React.FC = () => {
           <button
             type="submit"
             data-testid="popup-save-btn"
-            disabled={isSaving || isSaved}
-            className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+            disabled={isSaving || isSaved || isSelectedWorkspaceProtected}
+            className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${
               isSaved
                 ? 'bg-emerald-600 text-white'
                 : 'macos-accent-bg hover:opacity-95'

@@ -441,9 +441,27 @@ export function extractBookmarkFromFolder(
 
 export const SPEEDDIAL_ITEM_DRAG_MIME = 'application/x-nexus-speeddial-item';
 
+export function isWorkspaceProtected(workspace?: Workspace | null): boolean {
+  return Boolean(workspace && workspace.id !== TRASH_WORKSPACE_ID && workspace.isProtected);
+}
+
+export function isWorkspaceLocked(
+  workspace?: Workspace | null,
+  unlockedWorkspaceIds?: ReadonlySet<string>
+): boolean {
+  if (!isWorkspaceProtected(workspace) || !workspace) {
+    return false;
+  }
+  if (!unlockedWorkspaceIds) {
+    return true;
+  }
+  return !unlockedWorkspaceIds.has(workspace.id);
+}
+
 export interface MoveSpeedDialItemResult {
   workspaces: Workspace[];
   moved: boolean;
+  blockedReason?: 'locked-source' | 'locked-target';
   movedItem?: SpeedDialItem;
   targetWorkspace?: Workspace;
 }
@@ -451,12 +469,14 @@ export interface MoveSpeedDialItemResult {
 /**
  * Immutably move a top-level Speed Dial item (bookmark or folder) from one workspace
  * to the end of another workspace without altering workspace order or switching tabs.
+ * Refuses moving into or out of a currently locked protected workspace.
  */
 export function moveSpeedDialItemToWorkspace(
   workspaces: Workspace[],
   sourceWorkspaceId: string,
   targetWorkspaceId: string,
-  itemId: string
+  itemId: string,
+  unlockedWorkspaceIds?: ReadonlySet<string>
 ): MoveSpeedDialItemResult {
   if (!itemId || !sourceWorkspaceId || !targetWorkspaceId || sourceWorkspaceId === targetWorkspaceId) {
     return { workspaces, moved: false };
@@ -466,6 +486,24 @@ export function moveSpeedDialItemToWorkspace(
   const targetWs = workspaces.find((ws) => ws.id === targetWorkspaceId);
   if (!sourceWs || !targetWs) {
     return { workspaces, moved: false };
+  }
+
+  if (isWorkspaceLocked(sourceWs, unlockedWorkspaceIds)) {
+    return {
+      workspaces,
+      moved: false,
+      blockedReason: 'locked-source',
+      targetWorkspace: targetWs,
+    };
+  }
+
+  if (isWorkspaceLocked(targetWs, unlockedWorkspaceIds)) {
+    return {
+      workspaces,
+      moved: false,
+      blockedReason: 'locked-target',
+      targetWorkspace: targetWs,
+    };
   }
 
   const itemToMove = sourceWs.items.find((item) => item.id === itemId);
@@ -927,7 +965,7 @@ export function addBookmarkToAppState(
   const targetWs =
     state.workspaces.find((ws) => ws.id === params.workspaceId) ||
     state.workspaces[0];
-  if (!targetWs) return null;
+  if (!targetWs || targetWs.isProtected) return null;
 
   const newBookmark: BookmarkTile = {
     id: generateUniqueId('bm'),

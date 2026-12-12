@@ -4,6 +4,7 @@ import {
   CurrencyWidgetConfig,
   CustomWallpaperFit,
   DpiProxyProtocol,
+  EncryptedWorkspacePayload,
   FolderTile,
   IconBackdropMode,
   MessengerBgMode,
@@ -47,6 +48,7 @@ import {
 import { isSafeRasterDataUrl } from './imageUtils';
 import { normalizeDpiProtocol, sanitizeDpiPort } from './proxyAdapter';
 import { normalizeLanguageCode } from '../i18n';
+import { isValidEncryptedPayload } from '../utils/workspaceCrypto';
 
 export const STORAGE_KEY = 'nexus_tab_state_v1';
 export const FAST_CACHE_KEY = 'nexus_tab_fast_cache';
@@ -249,8 +251,29 @@ export function sanitizeAppStateObject(
       typeof wsRaw.icon === 'string' && wsRaw.icon.trim().length > 0
         ? wsRaw.icon.trim().slice(0, 32)
         : 'folder';
-    const items = sanitizeSpeedDialItems(wsRaw.items);
-    workspaces.push({ id, name, icon, items });
+    const hasEncryptedPayload =
+      id !== TRASH_WORKSPACE_ID &&
+      wsRaw.isProtected === true &&
+      isValidEncryptedPayload(wsRaw.encryptedPayload);
+
+    if (hasEncryptedPayload) {
+      const rawPayload = wsRaw.encryptedPayload as EncryptedWorkspacePayload;
+      workspaces.push({
+        id,
+        name,
+        icon,
+        items: [],
+        isProtected: true,
+        encryptedPayload: {
+          salt: rawPayload.salt.trim(),
+          iv: rawPayload.iv.trim(),
+          ciphertext: rawPayload.ciphertext.trim(),
+        },
+      });
+    } else {
+      const items = sanitizeSpeedDialItems(wsRaw.items);
+      workspaces.push({ id, name, icon, items });
+    }
   });
 
   if (workspaces.length === 0) {
@@ -819,6 +842,42 @@ function stripHeavyCustomWallpaper(state: NexusAppState): NexusAppState {
 }
 
 /**
+ * Guarantee that every protected workspace (`isProtected: true`) is serialized
+ * with an empty plaintext `items: []` array, preserving only `encryptedPayload`.
+ */
+export function stripProtectedWorkspaceItemsForStorage(
+  state: NexusAppState
+): NexusAppState {
+  let changed = false;
+  const sanitizedWorkspaces = state.workspaces.map((ws) => {
+    if (ws.id !== TRASH_WORKSPACE_ID && ws.isProtected && isValidEncryptedPayload(ws.encryptedPayload)) {
+      if (ws.items.length > 0) {
+        changed = true;
+        return {
+          ...ws,
+          items: [],
+          isProtected: true,
+          encryptedPayload: ws.encryptedPayload,
+        };
+      }
+      return ws;
+    }
+    if (ws.isProtected || ws.encryptedPayload) {
+      changed = true;
+      const { isProtected: _p, encryptedPayload: _e, ...rest } = ws;
+      return rest;
+    }
+    return ws;
+  });
+
+  if (!changed) return state;
+  return {
+    ...state,
+    workspaces: sanitizedWorkspaces,
+  };
+}
+
+/**
  * Synchronously mirror lightweight snapshot & boot theme background tokens to `localStorage`
  * so the next New Tab opens in 0ms with exact user bookmarks and zero theme flicker.
  */
@@ -829,8 +888,15 @@ export function syncFastBootCaches(
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
 
-    const concreteTheme = resolveConcreteTheme(state.settings.theme, prefersDark);
-    const bootInfo = resolveBootBackgroundInfo(concreteTheme, state.settings);
+    const storageSafeState = stripProtectedWorkspaceItemsForStorage(state);
+    const concreteTheme = resolveConcreteTheme(
+      storageSafeState.settings.theme,
+      prefersDark
+    );
+    const bootInfo = resolveBootBackgroundInfo(
+      concreteTheme,
+      storageSafeState.settings
+    );
 
     window.localStorage.setItem(
       BOOT_BG_KEY,
@@ -845,13 +911,16 @@ export function syncFastBootCaches(
     window.localStorage.setItem(HAS_INITIALIZED_KEY, 'true');
 
     try {
-      window.localStorage.setItem(FAST_CACHE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(
+        FAST_CACHE_KEY,
+        JSON.stringify(storageSafeState)
+      );
     } catch {
       // Retry without heavy custom wallpaper data URL so bookmarks/workspaces always fast-boot
       try {
         window.localStorage.setItem(
           FAST_CACHE_KEY,
-          JSON.stringify(stripHeavyCustomWallpaper(state))
+          JSON.stringify(stripHeavyCustomWallpaper(storageSafeState))
         );
       } catch {
         // Ignore secondary quota errors
@@ -991,18 +1060,19 @@ export interface SaveStateResult {
 export async function saveAppState(
   state: NexusAppState
 ): Promise<SaveStateResult> {
-  syncFastBootCaches(state);
+  const storageSafeState = stripProtectedWorkspaceItemsForStorage(state);
+  syncFastBootCaches(storageSafeState);
 
   const chromeStore = getChromeLocalStorage();
   if (chromeStore) {
     return new Promise((resolve) => {
       try {
         chromeStore.set(
-          { [STORAGE_KEY]: state, [HAS_INITIALIZED_KEY]: true },
+          { [STORAGE_KEY]: storageSafeState, [HAS_INITIALIZED_KEY]: true },
           () => {
             if (hasChromeRuntimeLastError()) {
               // Retry without heavy custom wallpaper so bookmarks/settings are never lost
-              const lighterState = stripHeavyCustomWallpaper(state);
+              const lighterState = stripHeavyCustomWallpaper(storageSafeState);
               chromeStore.set(
                 { [STORAGE_KEY]: lighterState, [HAS_INITIALIZED_KEY]: true },
                 () => {
@@ -1022,12 +1092,12 @@ export async function saveAppState(
 
   try {
     window.localStorage.setItem(HAS_INITIALIZED_KEY, 'true');
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(storageSafeState));
     return { ok: true, quotaExceeded: false };
   } catch {
     // QuotaExceededError fallback: strip heavy custom wallpaper data URL so bookmarks & notes still save
     try {
-      const lighterState = stripHeavyCustomWallpaper(state);
+      const lighterState = stripHeavyCustomWallpaper(storageSafeState);
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(lighterState));
     } catch {
       // Ignore secondary failure

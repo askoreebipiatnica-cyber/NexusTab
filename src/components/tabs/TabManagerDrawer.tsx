@@ -9,6 +9,7 @@ import {
   Layers,
   CopyX,
   FolderInput,
+  Lock,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { BrowserTabItem, ClosedTabItem } from '../../state/types';
@@ -35,7 +36,13 @@ interface TabManagerDrawerProps {
 }
 
 export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onClose }) => {
-  const { t, addBookmark, activeWorkspace, exportOpenTabsToDesktop } = useApp();
+  const {
+    t,
+    addBookmark,
+    activeWorkspace,
+    isWorkspaceCurrentlyLocked,
+    exportOpenTabsToDesktop,
+  } = useApp();
   const [openTabs, setOpenTabs] = useState<BrowserTabItem[]>([]);
   const [closedTabs, setClosedTabs] = useState<ClosedTabItem[]>([]);
   const [filterQuery, setFilterQuery] = useState('');
@@ -80,8 +87,10 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
   const filteredOpenTabs = filterTabsByQuery(openTabs, filterQuery);
   const duplicateIds = findDuplicateTabIds(openTabs);
   const isRealExtension = hasRealChromeTabsApi();
+  const isActiveLocked = isWorkspaceCurrentlyLocked(activeWorkspace.id);
 
   const handleAddTabToSpeedDial = (tab: BrowserTabItem) => {
+    if (isActiveLocked) return;
     addBookmark(tab.title, tab.url);
     setAddedTabIds((prev) => ({ ...prev, [tab.id]: true }));
     const tid = window.setTimeout(() => {
@@ -124,6 +133,7 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
   };
 
   const handleExportAllTabsToDesktop = async () => {
+    if (isActiveLocked) return;
     const latestTabs = await queryOpenTabs();
     setOpenTabs(latestTabs);
     const res = exportOpenTabsToDesktop(latestTabs);
@@ -258,14 +268,25 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
           </div>
         )}
 
+        {isActiveLocked && (
+          <div
+            role="status"
+            data-testid="tabs-locked-notice"
+            className="mt-3 px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2 border border-amber-500/35 bg-amber-500/12 text-amber-600 dark:text-amber-300"
+          >
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>{t.workspaceLock.unlockRequiredNotice}</span>
+          </div>
+        )}
+
         {/* Quick Export All Open Tabs to Active Workspace */}
         <div className="mt-3">
           <button
             type="button"
             data-testid="export-open-tabs-btn"
-            disabled={openTabs.length === 0}
+            disabled={openTabs.length === 0 || isActiveLocked}
             onClick={() => void handleExportAllTabsToDesktop()}
-            className="macos-accent-bg w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold shadow-sm cursor-pointer disabled:opacity-50"
+            className="macos-accent-bg w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <FolderInput className="w-4 h-4 shrink-0" />
             <span>{t.tabs.exportAllToDesktop}</span>
@@ -344,9 +365,10 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
+                          disabled={isActiveLocked}
                           onClick={() => handleAddTabToSpeedDial(tab)}
                           aria-label={`${t.tabs.addToSpeedDial}: ${tab.title}`}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
                             isAdded
                               ? 'bg-emerald-600 text-white'
                               : 'macos-input-surface hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]'

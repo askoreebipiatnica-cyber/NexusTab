@@ -4179,5 +4179,319 @@ test('all 10 themes expose distinct offline SVG abstract textures, solid mode st
   }
 });
 
+import {
+  AUTO_LOCK_IDLE_MS,
+  base64ToBytes,
+  bytesToBase64,
+  decryptWorkspaceItems,
+  encryptWorkspaceItems,
+  InvalidPinError,
+  isValidEncryptedPayload,
+  IV_BYTE_LENGTH,
+  MIN_PIN_LENGTH,
+  PBKDF2_ITERATIONS,
+  SALT_BYTE_LENGTH,
+} from '../utils/workspaceCrypto';
+import { isWorkspaceLocked, isWorkspaceProtected } from './domain';
+import { stripProtectedWorkspaceItemsForStorage } from '../platform/storage';
+import {
+  importParsedBookmarksDirectToActiveWorkspace,
+  ParsedImportBundle,
+} from '../import/importers';
+
+test('Web Crypto workspace PIN protection: PBKDF2 210k AES-256-GCM roundtrip, wrong PIN rejection, tamper rejection, storage stripping, and lock guards', async () => {
+  // 1. Crypto constants match zero-knowledge specification
+  assert.equal(PBKDF2_ITERATIONS, 210_000);
+  assert.equal(SALT_BYTE_LENGTH, 16);
+  assert.equal(IV_BYTE_LENGTH, 12);
+  assert.equal(MIN_PIN_LENGTH, 4);
+  assert.equal(AUTO_LOCK_IDLE_MS, 10 * 60 * 1000);
+
+  // 2. Chunk-safe Base64 roundtrip on >40KB arbitrary bytes without call stack overflow
+  const largeBytes = new Uint8Array(40_960);
+  for (let i = 0; i < largeBytes.length; i += 1) {
+    largeBytes[i] = (i * 31) % 256;
+  }
+  const encodedLarge = bytesToBase64(largeBytes);
+  const decodedLarge = base64ToBytes(encodedLarge);
+  assert.equal(decodedLarge.byteLength, largeBytes.byteLength);
+  assert.equal(decodedLarge[0], largeBytes[0]);
+  assert.equal(decodedLarge[40_959], largeBytes[40_959]);
+
+  // 3. Reject short PIN (<4 chars)
+  await assert.rejects(
+    () => encryptWorkspaceItems([], '123'),
+    (err: unknown) => err instanceof InvalidPinError
+  );
+
+  // 4. Encrypt & decrypt bookmarks + nested folders + Unicode cleanly, with distinct salt/IV per encryption
+  const secretItems: SpeedDialItem[] = [
+    {
+      id: 'bm-priv-1',
+      type: 'bookmark',
+      title: 'Личный Банк 🔒',
+      url: 'https://bank.example.org/app',
+    },
+    {
+      id: 'fld-priv-1',
+      type: 'folder',
+      title: 'Секретные проекты',
+      children: [
+        {
+          id: 'bm-priv-2',
+          type: 'bookmark',
+          title: 'Private Repo',
+          url: 'https://git.internal.example/repo',
+        },
+      ],
+    },
+  ];
+
+  const payloadA = await encryptWorkspaceItems(secretItems, '7492');
+  const payloadB = await encryptWorkspaceItems(secretItems, '7492');
+  assert.equal(isValidEncryptedPayload(payloadA), true);
+  assert.equal(base64ToBytes(payloadA.salt).byteLength, SALT_BYTE_LENGTH);
+  assert.equal(base64ToBytes(payloadA.iv).byteLength, IV_BYTE_LENGTH);
+  assert.notEqual(payloadA.salt, payloadB.salt);
+  assert.notEqual(payloadA.iv, payloadB.iv);
+  assert.notEqual(payloadA.ciphertext, payloadB.ciphertext);
+
+  const decrypted = await decryptWorkspaceItems(payloadA, '7492');
+  assert.equal(decrypted.length, 2);
+  assert.equal(decrypted[0].title, 'Личный Банк 🔒');
+  assert.equal(decrypted[1].type, 'folder');
+  if (decrypted[1].type === 'folder') {
+    assert.equal(decrypted[1].children[0].url, 'https://git.internal.example/repo');
+  }
+
+  // 5. Wrong PIN throws InvalidPinError (AES-GCM authentication failure)
+  await assert.rejects(
+    () => decryptWorkspaceItems(payloadA, '0000'),
+    (err: unknown) => err instanceof InvalidPinError
+  );
+
+  // 6. Tampered ciphertext throws InvalidPinError
+  const cipherBytes = base64ToBytes(payloadA.ciphertext);
+  cipherBytes[0] = cipherBytes[0] ^ 0xff;
+  await assert.rejects(
+    () =>
+      decryptWorkspaceItems(
+        {
+          ...payloadA,
+          ciphertext: bytesToBase64(cipherBytes),
+        },
+        '7492'
+      ),
+    (err: unknown) => err instanceof InvalidPinError
+  );
+
+  // 7. Storage, fast cache, sync & JSON parser strip decrypted items from protected workspaces
+  const baseState = createDefaultAppState();
+  const protectedWsId = 'ws-secret';
+  const unstrippedState: NexusAppState = {
+    ...baseState,
+    activeWorkspaceId: protectedWsId,
+    workspaces: [
+      ...baseState.workspaces.filter((w) => w.id !== TRASH_WORKSPACE_ID),
+      {
+        id: protectedWsId,
+        name: 'Vault',
+        icon: 'lock',
+        isProtected: true,
+        encryptedPayload: payloadA,
+        items: secretItems,
+      },
+      {
+        id: TRASH_WORKSPACE_ID,
+        name: 'Корзина',
+        icon: 'trash',
+        isProtected: true, // trash can never become protected
+        items: [],
+      },
+    ],
+  };
+
+  const stripped = stripProtectedWorkspaceItemsForStorage(unstrippedState);
+  const strippedVault = stripped.workspaces.find((w) => w.id === protectedWsId);
+  assert.ok(strippedVault);
+  assert.equal(strippedVault.isProtected, true);
+  assert.deepEqual(strippedVault.items, []);
+  assert.deepEqual(strippedVault.encryptedPayload, payloadA);
+  assert.equal(strippedVault.isProtected && JSON.stringify(stripped).includes('bank.example.org'), false);
+
+  const strippedTrash = stripped.workspaces.find((w) => w.id === TRASH_WORKSPACE_ID);
+  assert.equal(strippedTrash?.isProtected, undefined);
+
+  const syncStripped = stripHeavyAssetsForSync(unstrippedState);
+  const syncVault = syncStripped.workspaces.find((w) => w.id === protectedWsId);
+  assert.deepEqual(syncVault?.items, []);
+  assert.equal(syncVault?.isProtected, true);
+  assert.deepEqual(syncVault?.encryptedPayload, payloadA);
+
+  const parsedBackup = parseAndSanitizeAppState(JSON.stringify(unstrippedState));
+  assert.ok(parsedBackup !== null);
+  const parsedVault = parsedBackup.workspaces.find((w) => w.id === protectedWsId);
+  assert.equal(parsedVault?.isProtected, true);
+  assert.deepEqual(parsedVault?.items, []);
+  assert.deepEqual(parsedVault?.encryptedPayload, payloadA);
+
+  // Corrupted/missing encryptedPayload drops protection cleanly instead of leaving broken lock state
+  const brokenProtectedJson = JSON.stringify({
+    workspaces: [
+      {
+        id: 'ws-broken',
+        name: 'Broken',
+        icon: 'compass',
+        isProtected: true,
+        items: [{ id: 'bm-1', type: 'bookmark', title: 'Site', url: 'https://example.com' }],
+      },
+    ],
+  });
+  const parsedBroken = parseAndSanitizeAppState(brokenProtectedJson);
+  assert.equal(parsedBroken?.workspaces[0].isProtected, undefined);
+
+  // 8. SaveAppState + fast_cache isolate protected items from localStorage & chrome.storage.local
+  const g = globalThis as unknown as { window?: unknown; chrome?: unknown };
+  const prevWindow = g.window;
+  const prevChrome = g.chrome;
+  try {
+    const mockMap = new Map<string, string>();
+    const chromeData: Record<string, unknown> = {};
+    g.window = {
+      localStorage: {
+        getItem: (k: string) => (mockMap.has(k) ? mockMap.get(k)! : null),
+        setItem: (k: string, v: string) => mockMap.set(k, String(v)),
+        removeItem: (k: string) => mockMap.delete(k),
+      },
+    };
+    g.chrome = {
+      storage: {
+        local: {
+          get: (_k: string[], cb: (r: Record<string, unknown>) => void) => cb({}),
+          set: (items: Record<string, unknown>, cb?: () => void) => {
+            Object.assign(chromeData, items);
+            cb?.();
+          },
+        },
+      },
+    };
+
+    await saveAppState(unstrippedState);
+    const fastCached = readFastCacheState();
+    assert.ok(fastCached);
+    assert.deepEqual(
+      fastCached.workspaces.find((w) => w.id === protectedWsId)?.items,
+      []
+    );
+    assert.equal(
+      (mockMap.get(FAST_CACHE_KEY) || '').includes('bank.example.org'),
+      false
+    );
+    assert.equal(
+      JSON.stringify(chromeData[STORAGE_KEY] || '').includes('bank.example.org'),
+      false
+    );
+  } finally {
+    if (prevWindow === undefined) delete g.window;
+    else g.window = prevWindow;
+    if (prevChrome === undefined) delete g.chrome;
+    else g.chrome = prevChrome;
+  }
+
+  // 9. Lock helpers, move guards, popup guard, and direct import guards
+  const vaultLockedWs = strippedVault;
+  assert.equal(isWorkspaceProtected(vaultLockedWs), true);
+  assert.equal(isWorkspaceLocked(vaultLockedWs, new Set()), true);
+  assert.equal(isWorkspaceLocked(vaultLockedWs, new Set([protectedWsId])), false);
+
+  const sourceId = baseState.workspaces[0].id;
+  const itemToMove = baseState.workspaces[0].items[0].id;
+  const blockedMove = moveSpeedDialItemToWorkspace(
+    stripped.workspaces,
+    itemToMove,
+    sourceId,
+    protectedWsId,
+    new Set()
+  );
+  assert.equal(blockedMove.moved, false);
+  assert.equal(blockedMove.blockedReason, 'locked-target');
+
+  const allowedMove = moveSpeedDialItemToWorkspace(
+    unstrippedState.workspaces,
+    itemToMove,
+    sourceId,
+    protectedWsId,
+    new Set([protectedWsId])
+  );
+  assert.equal(allowedMove.moved, true);
+  assert.equal(allowedMove.blockedReason, undefined);
+
+  // Popup addBookmarkToAppState blocks writing to protected workspaces
+  assert.equal(
+    addBookmarkToAppState(unstrippedState, {
+      title: 'Blocked Popup',
+      url: 'https://blocked.example.com',
+      workspaceId: protectedWsId,
+    }),
+    null
+  );
+
+  // Open tabs & browser bookmarks direct imports skip when active workspace is locked, allow when unlocked
+  const lockedTabsImport = importOpenTabsToActiveWorkspace(
+    [{ title: 'New Tab', url: 'https://newtab.example.com' }],
+    stripped,
+    undefined,
+    new Set()
+  );
+  assert.equal(lockedTabsImport.addedCount, 0);
+
+  const unlockedTabsImport = importOpenTabsToActiveWorkspace(
+    [{ title: 'New Tab', url: 'https://newtab.example.com' }],
+    unstrippedState,
+    undefined,
+    new Set([protectedWsId])
+  );
+  assert.equal(unlockedTabsImport.addedCount, 1);
+
+  const sampleBundle: ParsedImportBundle = {
+    format: 'chrome-bookmarks',
+    folders: [
+      {
+        id: 'imp-1',
+        title: 'Bar',
+        isSpeedDial: false,
+        bookmarks: [{ title: 'Imported', url: 'https://imported.example.com' }],
+        children: [],
+      },
+    ],
+  };
+  const lockedBookmarksImport = importParsedBookmarksDirectToActiveWorkspace(
+    sampleBundle,
+    stripped,
+    new Set()
+  );
+  assert.equal(lockedBookmarksImport.bookmarksAdded, 0);
+  assert.equal(lockedBookmarksImport.foldersAdded, 0);
+
+  // 10. All 7 i18n dictionaries define full workspaceLock & popup keys without 3rd-party brand strings
+  const forbiddenBrands = /\b(toby|speed\s*dial\s*2|fvd|itab|infinity|momentum|tabliss|raindrop|pocket)\b/i;
+  for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
+    const dict = getDictionary(lang);
+    const lockDict = dict.workspaceLock;
+    assert.ok(lockDict.lockedTitle.length > 0);
+    assert.ok(lockDict.wrongPinError.length > 0);
+    assert.ok(lockDict.zeroDiskHint.length > 0);
+    assert.ok(lockDict.protectWithPin.length > 0);
+    assert.ok(lockDict.changePin.length > 0);
+    assert.ok(lockDict.removePin.length > 0);
+    assert.ok(lockDict.unlockBeforeDeleteNotice.length > 0);
+    assert.ok(lockDict.dropBlockedToast.length > 0);
+    assert.ok(dict.popup.lockedWorkspaceNotice.length > 0);
+    assert.ok(dict.popup.allWorkspacesLockedNotice.length > 0);
+    assert.equal(forbiddenBrands.test(JSON.stringify(lockDict)), false);
+  }
+});
+
+
 
 

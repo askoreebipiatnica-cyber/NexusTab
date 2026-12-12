@@ -41,8 +41,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onOpenTabsDrawer,
   onOpenSettings,
 }) => {
-  const { t, activeWorkspace, restoreFromTrash } = useApp();
+  const { t, activeWorkspace, isWorkspaceCurrentlyLocked, restoreFromTrash } = useApp();
   const isTrashWorkspace = activeWorkspace.id === TRASH_WORKSPACE_ID;
+  const isActiveLocked = isWorkspaceCurrentlyLocked(activeWorkspace.id);
 
   useEffect(() => {
     if (!menu) return;
@@ -142,29 +143,33 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         </>
       ) : (
         <>
-          <button
-            type="button"
-            onClick={() => {
-              onAddBookmark();
-              onClose();
-            }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t.contextMenu.addBookmark}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onAddFolder();
-              onClose();
-            }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors cursor-pointer"
-          >
-            <FolderPlus className="w-3.5 h-3.5" />
-            <span>{t.contextMenu.addFolder}</span>
-          </button>
-          <div className="my-1 border-t macos-border-subtle" />
+          {!isActiveLocked && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onAddBookmark();
+                  onClose();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t.contextMenu.addBookmark}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onAddFolder();
+                  onClose();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors cursor-pointer"
+              >
+                <FolderPlus className="w-3.5 h-3.5" />
+                <span>{t.contextMenu.addFolder}</span>
+              </button>
+              <div className="my-1 border-t macos-border-subtle" />
+            </>
+          )}
           <button
             type="button"
             onClick={() => {

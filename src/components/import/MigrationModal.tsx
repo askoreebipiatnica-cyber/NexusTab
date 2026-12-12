@@ -55,7 +55,14 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
   initialBundle = null,
   onClose,
 }) => {
-  const { state, t, applyImportedState, importBrowserBookmarksToDesktop } = useApp();
+  const {
+    state,
+    t,
+    activeWorkspace,
+    applyImportedState,
+    importBrowserBookmarksToDesktop,
+  } = useApp();
+  const isCurrentWorkspaceProtected = Boolean(activeWorkspace.isProtected);
 
   const [step, setStep] = useState<WizardStep>('source');
   const [bundle, setBundle] = useState<ParsedImportBundle | null>(null);
@@ -523,19 +530,24 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                           {
                             id: 'workspaces' as const,
                             label: t.migration.placementWorkspaces,
+                            disabled: false,
                           },
                           {
                             id: 'folders-in-current' as const,
                             label: t.migration.placementFolders,
+                            disabled: isCurrentWorkspaceProtected,
                           },
                         ] as const
                       ).map((opt) => (
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => setPlacementMode(opt.id)}
+                          disabled={opt.disabled}
+                          onClick={() => {
+                            if (!opt.disabled) setPlacementMode(opt.id);
+                          }}
                           data-testid={`migration-placement-${opt.id}`}
-                          className={`px-3 py-2 rounded-xl text-left text-xs font-medium border transition-colors cursor-pointer ${
+                          className={`px-3 py-2 rounded-xl text-left text-xs font-medium border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                             placementMode === opt.id
                               ? 'macos-accent-bg border-transparent'
                               : 'macos-input-surface macos-border-subtle macos-text-secondary macos-row-hover'

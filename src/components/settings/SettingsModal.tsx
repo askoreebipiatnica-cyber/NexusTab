@@ -69,6 +69,7 @@ import {
   ParsedImportBundle,
   parseImportFileContent,
 } from '../../import/importers';
+import { stripProtectedWorkspaceItemsForStorage } from '../../platform/storage';
 
 export type SettingsTabId =
   | 'appearance'
@@ -97,6 +98,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const {
     state,
+    persistedState,
     t,
     activeTheme,
     updateSettings,
@@ -221,7 +223,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleExportJson = () => {
-    const dataStr = JSON.stringify(state, null, 2);
+    const safeBackupState = stripProtectedWorkspaceItemsForStorage(persistedState);
+    const dataStr = JSON.stringify(safeBackupState, null, 2);
     const blob = new Blob([dataStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

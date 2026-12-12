@@ -3,6 +3,7 @@ import React, {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useCallback,
@@ -34,15 +35,16 @@ import {
   parseAndSanitizeAppState,
   readFastCacheState,
   saveAppState,
+  stripProtectedWorkspaceItemsForStorage,
 } from '../platform/storage';
-import { getDictionary, TranslationDict } from '../i18n';
+import { formatText, getDictionary, TranslationDict } from '../i18n';
 import {
   applySpeedDialItemsOrder,
   deleteOrTrashSpeedDialItem,
   emptyTrashWorkspace,
   ensureTrashWorkspace,
   extractBookmarkFromFolder,
-  WALLPAPER_PRESETS,
+  isWorkspaceLocked,
   mergeItemsIntoFolder,
   moveSpeedDialItemToWorkspace,
   reorderSpeedDialItems,
@@ -83,8 +85,14 @@ import {
   importParsedBookmarksDirectToActiveWorkspace,
   requestAndReadBrowserBookmarks,
 } from '../import/importers';
-import { formatText } from '../i18n';
 import { generateUniqueId } from '../utils/id';
+import {
+  AUTO_LOCK_IDLE_MS,
+  decryptWorkspaceItems,
+  encryptWorkspaceItems,
+  InvalidPinError,
+  MIN_PIN_LENGTH,
+} from '../utils/workspaceCrypto';
 
 export const computeUpdatedSettings = applyAtomicThemeSettings;
 
@@ -96,6 +104,7 @@ export interface ChromeSyncStatusInfo {
 
 interface AppContextValue {
   state: NexusAppState;
+  persistedState: NexusAppState;
   t: TranslationDict;
   isHydrated: boolean;
   hasFastCache: boolean;
@@ -103,12 +112,35 @@ interface AppContextValue {
   clearStorageQuotaWarning: () => void;
   activeWorkspace: Workspace;
   activeTheme: ThemeDefinition;
+  unlockedWorkspaceIds: ReadonlySet<string>;
+  isWorkspaceCurrentlyLocked: (workspaceId: string) => boolean;
+  unlockWorkspace: (workspaceId: string, pin: string) => Promise<boolean>;
+  lockWorkspace: (workspaceId: string) => void;
+  lockAllProtectedWorkspaces: () => void;
+  protectWorkspace: (workspaceId: string, pin: string) => Promise<boolean>;
+  changeWorkspacePin: (
+    workspaceId: string,
+    currentPin: string,
+    newPin: string
+  ) => Promise<boolean>;
+  removeWorkspaceProtection: (
+    workspaceId: string,
+    currentPin: string
+  ) => Promise<boolean>;
+  workspaceSecurityNotice: { message: string; id: number } | null;
+  dismissWorkspaceSecurityNotice: () => void;
+  showWorkspaceSecurityNotice: (message: string) => void;
   updateSettings: (partial: Partial<AppSettings>) => void;
   setActiveWorkspace: (workspaceId: string) => void;
   addWorkspace: (name: string) => void;
   renameWorkspace: (workspaceId: string, name: string) => void;
-  deleteWorkspace: (workspaceId: string) => void;
-  addBookmark: (title: string, url: string, customIcon?: string, workspaceId?: string) => void;
+  deleteWorkspace: (workspaceId: string) => boolean;
+  addBookmark: (
+    title: string,
+    url: string,
+    customIcon?: string,
+    workspaceId?: string
+  ) => void;
   updateBookmark: (
     bookmarkId: string,
     updates: { title: string; url: string; customIcon?: string },
@@ -186,18 +218,38 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const [initialBoot] = useState<{ fastState: NexusAppState | null }>(() => ({
     fastState: readFastCacheState(),
   }));
   const hasFastCache = initialBoot.fastState !== null;
-  const [state, setState] = useState<NexusAppState>(
-    () => initialBoot.fastState ?? createEmptySkeletonAppState()
+
+  // Disk-safe state: protected workspaces ALWAYS keep items: [] and encryptedPayload here
+  const [rawState, setRawState] = useState<NexusAppState>(() =>
+    stripProtectedWorkspaceItemsForStorage(
+      initialBoot.fastState ?? createEmptySkeletonAppState()
+    )
   );
+  const rawStateRef = useRef<NexusAppState>(rawState);
+  rawStateRef.current = rawState;
+
+  // Volatile RAM-only unlocked data and PINs (cleared on close/reload/lock/10-min idle)
+  const [sessionUnlockedItems, setSessionUnlockedItems] = useState<
+    Record<string, SpeedDialItem[]>
+  >({});
+  const sessionUnlockedItemsRef = useRef<Record<string, SpeedDialItem[]>>({});
+  const sessionPinsRef = useRef<Map<string, string>>(new Map());
+  const encryptSeqRef = useRef<Record<string, number>>({});
+  const lastActivityAtRef = useRef<number>(Date.now());
+
   const [isHydrated, setIsHydrated] = useState<boolean>(false);
   const [storageQuotaWarning, setStorageQuotaWarning] = useState<boolean>(false);
   const [syncRestoredNotice, setSyncRestoredNotice] = useState<boolean>(false);
-  const [draggingSpeedDialItemId, setDraggingSpeedDialItemIdState] = useState<string | null>(null);
+  const [draggingSpeedDialItemId, setDraggingSpeedDialItemIdState] = useState<
+    string | null
+  >(null);
   const draggingSpeedDialItemIdRef = useRef<string | null>(null);
   const setDraggingSpeedDialItemId = useCallback((itemId: string | null) => {
     draggingSpeedDialItemIdRef.current = itemId;
@@ -207,30 +259,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => draggingSpeedDialItemIdRef.current,
     []
   );
-  const [hoveredWorkspaceDropId, setHoveredWorkspaceDropId] = useState<string | null>(null);
+  const [hoveredWorkspaceDropId, setHoveredWorkspaceDropId] = useState<
+    string | null
+  >(null);
   const [workspaceMoveNotice, setWorkspaceMoveNotice] = useState<{
     targetWorkspaceName: string;
     id: number;
   } | null>(null);
   const workspaceMoveTimerRef = useRef<number | null>(null);
+  const [workspaceSecurityNotice, setWorkspaceSecurityNotice] = useState<{
+    message: string;
+    id: number;
+  } | null>(null);
+  const workspaceSecurityTimerRef = useRef<number | null>(null);
   const [directImportNotice, setDirectImportNotice] = useState<{
     message: string;
     id: number;
   } | null>(null);
   const directImportTimerRef = useRef<number | null>(null);
-  const stateRef = useRef<NexusAppState>(state);
-  stateRef.current = state;
 
   useEffect(() => {
     return () => {
       if (workspaceMoveTimerRef.current !== null) {
         window.clearTimeout(workspaceMoveTimerRef.current);
       }
+      if (workspaceSecurityTimerRef.current !== null) {
+        window.clearTimeout(workspaceSecurityTimerRef.current);
+      }
       if (directImportTimerRef.current !== null) {
         window.clearTimeout(directImportTimerRef.current);
       }
+      sessionPinsRef.current.clear();
     };
   }, []);
+
   const [autoBackupInfo, setAutoBackupInfo] = useState<AutoBackupStateInfo>(() => ({
     status: isFileSystemBackupSupported() ? 'unconfigured' : 'unsupported',
     fileName: null,
@@ -244,14 +306,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [updateStatus, setUpdateStatus] = useState<UpdateCheckResult | null>(null);
   const [isCheckingUpdates, setIsCheckingUpdates] = useState<boolean>(false);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function'
+    ) {
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
     return true;
   });
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return;
+    }
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     setSystemPrefersDark(media.matches);
     const listener = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
@@ -259,23 +329,139 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => media.removeEventListener('change', listener);
   }, []);
 
+  // Derive volatile unlocked IDs + UI merged state cleanly
+  const unlockedWorkspaceIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const key of Object.keys(sessionUnlockedItems)) {
+      if (sessionPinsRef.current.has(key)) {
+        ids.add(key);
+      }
+    }
+    return ids;
+  }, [sessionUnlockedItems]);
+
+  const viewState = useMemo<NexusAppState>(() => {
+    const hasAnyUnlocked = unlockedWorkspaceIds.size > 0;
+    const mergedWorkspaces = rawState.workspaces.map((ws) => {
+      if (!ws.isProtected || ws.id === TRASH_WORKSPACE_ID) return ws;
+      if (
+        hasAnyUnlocked &&
+        unlockedWorkspaceIds.has(ws.id) &&
+        Object.prototype.hasOwnProperty.call(sessionUnlockedItems, ws.id)
+      ) {
+        return {
+          ...ws,
+          items: sessionUnlockedItems[ws.id],
+        };
+      }
+      return ws.items.length === 0 ? ws : { ...ws, items: [] };
+    });
+    return {
+      ...rawState,
+      workspaces: mergedWorkspaces,
+    };
+  }, [rawState, sessionUnlockedItems, unlockedWorkspaceIds]);
+
+  const viewStateRef = useRef<NexusAppState>(viewState);
+  viewStateRef.current = viewState;
+
+  const touchSessionActivity = useCallback(() => {
+    lastActivityAtRef.current = Date.now();
+  }, []);
+
+  const lockWorkspace = useCallback((workspaceId: string) => {
+    sessionPinsRef.current.delete(workspaceId);
+    if (
+      Object.prototype.hasOwnProperty.call(
+        sessionUnlockedItemsRef.current,
+        workspaceId
+      )
+    ) {
+      const next = { ...sessionUnlockedItemsRef.current };
+      delete next[workspaceId];
+      sessionUnlockedItemsRef.current = next;
+      setSessionUnlockedItems(next);
+    }
+  }, []);
+
+  const lockAllProtectedWorkspaces = useCallback(() => {
+    sessionPinsRef.current.clear();
+    if (Object.keys(sessionUnlockedItemsRef.current).length > 0) {
+      sessionUnlockedItemsRef.current = {};
+      setSessionUnlockedItems({});
+    }
+  }, []);
+
+  // 10-minute inactivity auto-lock watchdog
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let lastMouseTouch = 0;
+
+    const handleUserActivity = () => {
+      lastActivityAtRef.current = Date.now();
+    };
+
+    const handleMouseActivity = () => {
+      const now = Date.now();
+      if (now - lastMouseTouch > 5000) {
+        lastMouseTouch = now;
+        lastActivityAtRef.current = now;
+      }
+    };
+
+    const checkIdleExpiry = () => {
+      if (sessionPinsRef.current.size === 0) return;
+      if (Date.now() - lastActivityAtRef.current >= AUTO_LOCK_IDLE_MS) {
+        lockAllProtectedWorkspaces();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkIdleExpiry();
+      }
+    };
+
+    window.addEventListener('pointerdown', handleUserActivity, { passive: true });
+    window.addEventListener('keydown', handleUserActivity, { passive: true });
+    window.addEventListener('wheel', handleUserActivity, { passive: true });
+    window.addEventListener('mousemove', handleMouseActivity, { passive: true });
+    window.addEventListener('focus', checkIdleExpiry);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const intervalId = window.setInterval(checkIdleExpiry, 15000);
+    return () => {
+      window.removeEventListener('pointerdown', handleUserActivity);
+      window.removeEventListener('keydown', handleUserActivity);
+      window.removeEventListener('wheel', handleUserActivity);
+      window.removeEventListener('mousemove', handleMouseActivity);
+      window.removeEventListener('focus', checkIdleExpiry);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.clearInterval(intervalId);
+    };
+  }, [lockAllProtectedWorkspaces]);
+
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const loaded = await loadAppState();
+      const loaded = stripProtectedWorkspaceItemsForStorage(await loadAppState());
       if (!mounted) return;
 
       const loadedUpdatedAt = loaded.updatedAt ?? 0;
-      const currentUpdatedAt = hasFastCache ? stateRef.current.updatedAt ?? 0 : 0;
+      const currentUpdatedAt = hasFastCache
+        ? rawStateRef.current.updatedAt ?? 0
+        : 0;
       const effectiveLocalUpdatedAt = Math.max(loadedUpdatedAt, currentUpdatedAt);
 
-      const syncResult = await pullFresherStateFromChromeSync(effectiveLocalUpdatedAt);
+      const syncResult = await pullFresherStateFromChromeSync(
+        effectiveLocalUpdatedAt
+      );
       if (!mounted) return;
 
       if (syncResult.restored && syncResult.state) {
         const baseLocal =
-          currentUpdatedAt > loadedUpdatedAt ? stateRef.current : loaded;
-        const mergedState: NexusAppState = {
+          currentUpdatedAt > loadedUpdatedAt ? rawStateRef.current : loaded;
+        const mergedState = stripProtectedWorkspaceItemsForStorage({
           ...syncResult.state,
           workspaces: ensureTrashWorkspace(syncResult.state.workspaces),
           settings: {
@@ -289,15 +475,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 }
               : {}),
           },
-        };
-        setState(mergedState);
+        });
+        setRawState(mergedState);
         setSyncRestoredNotice(true);
         void saveAppState(mergedState);
       } else if (currentUpdatedAt <= loadedUpdatedAt) {
-        setState({
-          ...loaded,
-          workspaces: ensureTrashWorkspace(loaded.workspaces),
-        });
+        setRawState(
+          stripProtectedWorkspaceItemsForStorage({
+            ...loaded,
+            workspaces: ensureTrashWorkspace(loaded.workspaces),
+          })
+        );
       }
 
       const backupStatus = await getAutoBackupInfo();
@@ -315,7 +503,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!isHydrated) return;
     let mounted = true;
-    if (state.settings.strictOfflineMode) {
+    if (rawState.settings.strictOfflineMode) {
       void loadUpdateCache().then((cache) => {
         if (!mounted) return;
         setUpdateStatus({
@@ -341,23 +529,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       mounted = false;
     };
-  }, [isHydrated, state.settings.strictOfflineMode]);
+  }, [isHydrated, rawState.settings.strictOfflineMode]);
 
   useEffect(() => {
     if (!isHydrated) return;
 
-    saveAppState(state).then((res) => {
+    const safeState = stripProtectedWorkspaceItemsForStorage(rawState);
+    saveAppState(safeState).then((res) => {
       if (res.quotaExceeded) {
         setStorageQuotaWarning(true);
       }
     });
 
-    if (!state.updatedAt || state.updatedAt <= 0) {
+    if (!safeState.updatedAt || safeState.updatedAt <= 0) {
       return;
     }
 
     const timer = window.setTimeout(() => {
-      void writeAutoBackupSilent(state).then((info) => {
+      void writeAutoBackupSilent(safeState).then((info) => {
         setAutoBackupInfo((prev) => {
           if (info.status === 'active') return info;
           if (info.status === 'needs-permission' || info.status === 'error') {
@@ -368,7 +557,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       if (hasChromeSyncStorage()) {
-        void pushStateToChromeSync(state, state.updatedAt).then((res) => {
+        void pushStateToChromeSync(safeState, safeState.updatedAt).then((res) => {
           if (res.ok) {
             setChromeSyncInfo({
               supported: true,
@@ -389,16 +578,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       window.clearTimeout(timer);
     };
-  }, [state, isHydrated]);
+  }, [rawState, isHydrated]);
 
-  const mutateState = useCallback(
+  const mutateRawState = useCallback(
     (updater: (prev: NexusAppState) => NexusAppState) => {
-      setState((prev) => ({
-        ...updater(prev),
-        updatedAt: Date.now(),
-      }));
+      touchSessionActivity();
+      setRawState((prev) =>
+        stripProtectedWorkspaceItemsForStorage({
+          ...updater(prev),
+          updatedAt: Date.now(),
+        })
+      );
     },
-    []
+    [touchSessionActivity]
+  );
+
+  const scheduleReencryptWorkspace = useCallback(
+    (workspaceId: string, items: SpeedDialItem[], pinOverride?: string) => {
+      const activePin = pinOverride ?? sessionPinsRef.current.get(workspaceId);
+      if (!activePin) return;
+
+      const seq = (encryptSeqRef.current[workspaceId] || 0) + 1;
+      encryptSeqRef.current[workspaceId] = seq;
+
+      void encryptWorkspaceItems(items, activePin)
+        .then((encryptedPayload) => {
+          if (encryptSeqRef.current[workspaceId] !== seq) {
+            return;
+          }
+          mutateRawState((prev) => ({
+            ...prev,
+            workspaces: prev.workspaces.map((ws) =>
+              ws.id === workspaceId && ws.isProtected
+                ? {
+                    ...ws,
+                    items: [],
+                    isProtected: true,
+                    encryptedPayload,
+                  }
+                : ws
+            ),
+          }));
+        })
+        .catch(() => {
+          // Encryption error should never write plaintext to disk
+        });
+    },
+    [mutateRawState]
   );
 
   const clearStorageQuotaWarning = useCallback(() => {
@@ -409,44 +635,268 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSyncRestoredNotice(false);
   }, []);
 
-  const activeTheme = resolveConcreteTheme(state.settings.theme, systemPrefersDark);
+  const dismissWorkspaceSecurityNotice = useCallback(() => {
+    if (workspaceSecurityTimerRef.current !== null) {
+      window.clearTimeout(workspaceSecurityTimerRef.current);
+      workspaceSecurityTimerRef.current = null;
+    }
+    setWorkspaceSecurityNotice(null);
+  }, []);
+
+  const showWorkspaceSecurityNotice = useCallback((message: string) => {
+    if (workspaceSecurityTimerRef.current !== null) {
+      window.clearTimeout(workspaceSecurityTimerRef.current);
+    }
+    setWorkspaceSecurityNotice({ message, id: Date.now() });
+    workspaceSecurityTimerRef.current = window.setTimeout(() => {
+      setWorkspaceSecurityNotice(null);
+      workspaceSecurityTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  const isWorkspaceCurrentlyLocked = useCallback(
+    (workspaceId: string): boolean => {
+      const ws = rawStateRef.current.workspaces.find((w) => w.id === workspaceId);
+      return isWorkspaceLocked(ws, unlockedWorkspaceIds);
+    },
+    [unlockedWorkspaceIds]
+  );
+
+  const unlockWorkspace = useCallback(
+    async (workspaceId: string, pin: string): Promise<boolean> => {
+      const ws = rawStateRef.current.workspaces.find((w) => w.id === workspaceId);
+      if (!ws) return false;
+      if (!ws.isProtected || ws.id === TRASH_WORKSPACE_ID) return true;
+      if (!ws.encryptedPayload) {
+        throw new InvalidPinError();
+      }
+
+      const decryptedItems = await decryptWorkspaceItems(ws.encryptedPayload, pin);
+      touchSessionActivity();
+      sessionPinsRef.current.set(workspaceId, pin);
+      const nextMap = {
+        ...sessionUnlockedItemsRef.current,
+        [workspaceId]: decryptedItems,
+      };
+      sessionUnlockedItemsRef.current = nextMap;
+      setSessionUnlockedItems(nextMap);
+      return true;
+    },
+    [touchSessionActivity]
+  );
+
+  const protectWorkspace = useCallback(
+    async (workspaceId: string, pin: string): Promise<boolean> => {
+      if (workspaceId === TRASH_WORKSPACE_ID || pin.length < MIN_PIN_LENGTH) {
+        return false;
+      }
+      const ws = viewStateRef.current.workspaces.find((w) => w.id === workspaceId);
+      if (!ws) return false;
+
+      const itemsToProtect = [...ws.items];
+      const encryptedPayload = await encryptWorkspaceItems(itemsToProtect, pin);
+
+      touchSessionActivity();
+      sessionPinsRef.current.set(workspaceId, pin);
+      const nextMap = {
+        ...sessionUnlockedItemsRef.current,
+        [workspaceId]: itemsToProtect,
+      };
+      sessionUnlockedItemsRef.current = nextMap;
+      setSessionUnlockedItems(nextMap);
+
+      mutateRawState((prev) => ({
+        ...prev,
+        workspaces: prev.workspaces.map((w) =>
+          w.id === workspaceId
+            ? {
+                ...w,
+                items: [],
+                isProtected: true,
+                encryptedPayload,
+              }
+            : w
+        ),
+      }));
+      return true;
+    },
+    [mutateRawState, touchSessionActivity]
+  );
+
+  const changeWorkspacePin = useCallback(
+    async (
+      workspaceId: string,
+      currentPin: string,
+      newPin: string
+    ): Promise<boolean> => {
+      if (workspaceId === TRASH_WORKSPACE_ID || newPin.length < MIN_PIN_LENGTH) {
+        return false;
+      }
+      const ws = rawStateRef.current.workspaces.find((w) => w.id === workspaceId);
+      if (!ws || !ws.isProtected || !ws.encryptedPayload) return false;
+
+      const memoryPin = sessionPinsRef.current.get(workspaceId);
+      let latestItems: SpeedDialItem[];
+      if (
+        memoryPin !== undefined &&
+        Object.prototype.hasOwnProperty.call(
+          sessionUnlockedItemsRef.current,
+          workspaceId
+        )
+      ) {
+        if (memoryPin !== currentPin) {
+          throw new InvalidPinError();
+        }
+        latestItems = sessionUnlockedItemsRef.current[workspaceId];
+      } else {
+        latestItems = await decryptWorkspaceItems(ws.encryptedPayload, currentPin);
+      }
+
+      const encryptedPayload = await encryptWorkspaceItems(latestItems, newPin);
+      touchSessionActivity();
+      sessionPinsRef.current.set(workspaceId, newPin);
+      const nextMap = {
+        ...sessionUnlockedItemsRef.current,
+        [workspaceId]: latestItems,
+      };
+      sessionUnlockedItemsRef.current = nextMap;
+      setSessionUnlockedItems(nextMap);
+
+      mutateRawState((prev) => ({
+        ...prev,
+        workspaces: prev.workspaces.map((w) =>
+          w.id === workspaceId
+            ? {
+                ...w,
+                items: [],
+                isProtected: true,
+                encryptedPayload,
+              }
+            : w
+        ),
+      }));
+      return true;
+    },
+    [mutateRawState, touchSessionActivity]
+  );
+
+  const removeWorkspaceProtection = useCallback(
+    async (workspaceId: string, currentPin: string): Promise<boolean> => {
+      if (workspaceId === TRASH_WORKSPACE_ID) return false;
+      const ws = rawStateRef.current.workspaces.find((w) => w.id === workspaceId);
+      if (!ws || !ws.isProtected || !ws.encryptedPayload) return false;
+
+      const memoryPin = sessionPinsRef.current.get(workspaceId);
+      let restoredItems: SpeedDialItem[];
+      if (
+        memoryPin !== undefined &&
+        Object.prototype.hasOwnProperty.call(
+          sessionUnlockedItemsRef.current,
+          workspaceId
+        )
+      ) {
+        if (memoryPin !== currentPin) {
+          throw new InvalidPinError();
+        }
+        restoredItems = sessionUnlockedItemsRef.current[workspaceId];
+      } else {
+        restoredItems = await decryptWorkspaceItems(ws.encryptedPayload, currentPin);
+      }
+
+      lockWorkspace(workspaceId);
+      mutateRawState((prev) => ({
+        ...prev,
+        workspaces: prev.workspaces.map((w) => {
+          if (w.id !== workspaceId) return w;
+          const { isProtected: _p, encryptedPayload: _e, ...rest } = w;
+          return {
+            ...rest,
+            items: restoredItems,
+          };
+        }),
+      }));
+      return true;
+    },
+    [lockWorkspace, mutateRawState]
+  );
+
+  const activeTheme = resolveConcreteTheme(
+    rawState.settings.theme,
+    systemPrefersDark
+  );
 
   // Synchronously apply theme CSS tokens and <html lang> before browser paint
   useLayoutEffect(() => {
     if (!isHydrated && !hasFastCache) return;
-    applyThemeCssVariablesToDocument(activeTheme, state.settings);
+    applyThemeCssVariablesToDocument(activeTheme, rawState.settings);
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = state.settings.language;
+      document.documentElement.lang = rawState.settings.language;
     }
-  }, [activeTheme, state.settings, isHydrated, hasFastCache]);
+  }, [activeTheme, rawState.settings, isHydrated, hasFastCache]);
 
   const activeWorkspace =
-    state.workspaces.find((w) => w.id === state.activeWorkspaceId) || state.workspaces[0];
+    viewState.workspaces.find((w) => w.id === viewState.activeWorkspaceId) ||
+    viewState.workspaces[0];
 
   const updateActiveWorkspaceItems = useCallback(
     (updater: (items: SpeedDialItem[]) => SpeedDialItem[], targetWsId?: string) => {
-      mutateState((prev) => {
-        const wsId = targetWsId || prev.activeWorkspaceId;
-        return {
-          ...prev,
-          workspaces: prev.workspaces.map((ws) =>
-            ws.id === wsId ? { ...ws, items: updater(ws.items) } : ws
-          ),
+      const wsId = targetWsId || rawStateRef.current.activeWorkspaceId;
+      const ws = rawStateRef.current.workspaces.find((w) => w.id === wsId);
+      if (!ws) return;
+
+      if (ws.isProtected && ws.id !== TRASH_WORKSPACE_ID) {
+        const pin = sessionPinsRef.current.get(wsId);
+        if (
+          !pin ||
+          !Object.prototype.hasOwnProperty.call(
+            sessionUnlockedItemsRef.current,
+            wsId
+          )
+        ) {
+          const dict = getDictionary(rawStateRef.current.settings.language);
+          showWorkspaceSecurityNotice(dict.workspaceLock.unlockRequiredNotice);
+          return;
+        }
+        const currentItems = sessionUnlockedItemsRef.current[wsId] || [];
+        const nextItems = updater(currentItems);
+        touchSessionActivity();
+        const nextMap = {
+          ...sessionUnlockedItemsRef.current,
+          [wsId]: nextItems,
         };
-      });
+        sessionUnlockedItemsRef.current = nextMap;
+        setSessionUnlockedItems(nextMap);
+        scheduleReencryptWorkspace(wsId, nextItems, pin);
+        return;
+      }
+
+      mutateRawState((prev) => ({
+        ...prev,
+        workspaces: prev.workspaces.map((itemWs) =>
+          itemWs.id === wsId ? { ...itemWs, items: updater(itemWs.items) } : itemWs
+        ),
+      }));
     },
-    [mutateState]
+    [
+      mutateRawState,
+      scheduleReencryptWorkspace,
+      showWorkspaceSecurityNotice,
+      touchSessionActivity,
+    ]
   );
 
   const updateSettings = useCallback(
     (partial: Partial<AppSettings>) => {
-      mutateState((prev) => {
+      mutateRawState((prev) => {
         const nextSettings = computeUpdatedSettings(
           prev.settings,
           partial,
           systemPrefersDark
         );
-        const nextTheme = resolveConcreteTheme(nextSettings.theme, systemPrefersDark);
+        const nextTheme = resolveConcreteTheme(
+          nextSettings.theme,
+          systemPrefersDark
+        );
         applyThemeCssVariablesToDocument(nextTheme, nextSettings);
         return {
           ...prev,
@@ -454,17 +904,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       });
     },
-    [mutateState, systemPrefersDark]
+    [mutateRawState, systemPrefersDark]
   );
 
   const setActiveWorkspace = useCallback(
     (workspaceId: string) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         activeWorkspaceId: workspaceId,
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const addWorkspace = useCallback(
@@ -477,13 +927,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         icon: 'folder',
         items: [],
       };
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         workspaces: [...prev.workspaces, newWs],
         activeWorkspaceId: newWs.id,
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const renameWorkspace = useCallback(
@@ -491,33 +941,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (workspaceId === TRASH_WORKSPACE_ID) return;
       const clean = name.trim();
       if (!clean) return;
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         workspaces: prev.workspaces.map((ws) =>
           ws.id === workspaceId ? { ...ws, name: clean } : ws
         ),
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const deleteWorkspace = useCallback(
-    (workspaceId: string) => {
-      if (workspaceId === TRASH_WORKSPACE_ID) return;
-      mutateState((prev) => {
-        const nonTrash = prev.workspaces.filter((ws) => ws.id !== TRASH_WORKSPACE_ID);
-        if (nonTrash.length <= 1) return prev;
+    (workspaceId: string): boolean => {
+      if (workspaceId === TRASH_WORKSPACE_ID) return false;
+      const target = rawStateRef.current.workspaces.find(
+        (ws) => ws.id === workspaceId
+      );
+      if (!target) return false;
+
+      if (
+        target.isProtected &&
+        (!sessionPinsRef.current.has(workspaceId) ||
+          !Object.prototype.hasOwnProperty.call(
+            sessionUnlockedItemsRef.current,
+            workspaceId
+          ))
+      ) {
+        const dict = getDictionary(rawStateRef.current.settings.language);
+        showWorkspaceSecurityNotice(dict.workspaceLock.unlockBeforeDeleteNotice);
+        return false;
+      }
+
+      const nonTrash = rawStateRef.current.workspaces.filter(
+        (ws) => ws.id !== TRASH_WORKSPACE_ID
+      );
+      if (nonTrash.length <= 1) return false;
+
+      lockWorkspace(workspaceId);
+      mutateRawState((prev) => {
+        const prevNonTrash = prev.workspaces.filter(
+          (ws) => ws.id !== TRASH_WORKSPACE_ID
+        );
+        if (prevNonTrash.length <= 1) return prev;
         const filtered = prev.workspaces.filter((ws) => ws.id !== workspaceId);
         const nextActive =
-          prev.activeWorkspaceId === workspaceId ? filtered[0].id : prev.activeWorkspaceId;
+          prev.activeWorkspaceId === workspaceId
+            ? filtered[0].id
+            : prev.activeWorkspaceId;
         return {
           ...prev,
           workspaces: filtered,
           activeWorkspaceId: nextActive,
         };
       });
+      return true;
     },
-    [mutateState]
+    [lockWorkspace, mutateRawState, showWorkspaceSecurityNotice]
   );
 
   const addBookmark = useCallback(
@@ -581,7 +1060,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteSpeedDialItem = useCallback(
     (itemId: string, folderId?: string) => {
-      mutateState((prev) => ({
+      const activeWs = rawStateRef.current.workspaces.find(
+        (w) => w.id === rawStateRef.current.activeWorkspaceId
+      );
+      if (!activeWs) return;
+
+      if (activeWs.isProtected && activeWs.id !== TRASH_WORKSPACE_ID) {
+        const pin = sessionPinsRef.current.get(activeWs.id);
+        if (
+          !pin ||
+          !Object.prototype.hasOwnProperty.call(
+            sessionUnlockedItemsRef.current,
+            activeWs.id
+          )
+        ) {
+          return;
+        }
+        const currentViewWorkspaces = viewStateRef.current.workspaces;
+        const nextViewWorkspaces = deleteOrTrashSpeedDialItem(
+          currentViewWorkspaces,
+          activeWs.id,
+          itemId,
+          folderId
+        );
+        const updatedActiveItems =
+          nextViewWorkspaces.find((w) => w.id === activeWs.id)?.items || [];
+        const updatedTrashItems =
+          nextViewWorkspaces.find((w) => w.id === TRASH_WORKSPACE_ID)?.items || [];
+
+        touchSessionActivity();
+        const nextMap = {
+          ...sessionUnlockedItemsRef.current,
+          [activeWs.id]: updatedActiveItems,
+        };
+        sessionUnlockedItemsRef.current = nextMap;
+        setSessionUnlockedItems(nextMap);
+
+        mutateRawState((prev) => ({
+          ...prev,
+          workspaces: prev.workspaces.map((ws) =>
+            ws.id === TRASH_WORKSPACE_ID ? { ...ws, items: updatedTrashItems } : ws
+          ),
+        }));
+        scheduleReencryptWorkspace(activeWs.id, updatedActiveItems, pin);
+        return;
+      }
+
+      mutateRawState((prev) => ({
         ...prev,
         workspaces: deleteOrTrashSpeedDialItem(
           prev.workspaces,
@@ -591,37 +1116,104 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ),
       }));
     },
-    [mutateState]
+    [mutateRawState, scheduleReencryptWorkspace, touchSessionActivity]
   );
 
   const restoreFromTrash = useCallback(
     (itemId: string, targetWorkspaceId?: string) => {
-      mutateState((prev) => ({
+      const fallbackTarget = rawStateRef.current.workspaces.find(
+        (ws) => ws.id !== TRASH_WORKSPACE_ID
+      );
+      const resolvedTargetId =
+        targetWorkspaceId &&
+        targetWorkspaceId !== TRASH_WORKSPACE_ID &&
+        rawStateRef.current.workspaces.some((ws) => ws.id === targetWorkspaceId)
+          ? targetWorkspaceId
+          : fallbackTarget?.id;
+      if (!resolvedTargetId) return;
+
+      const targetWs = rawStateRef.current.workspaces.find(
+        (ws) => ws.id === resolvedTargetId
+      );
+      if (targetWs?.isProtected) {
+        const pin = sessionPinsRef.current.get(targetWs.id);
+        if (
+          !pin ||
+          !Object.prototype.hasOwnProperty.call(
+            sessionUnlockedItemsRef.current,
+            targetWs.id
+          )
+        ) {
+          const dict = getDictionary(rawStateRef.current.settings.language);
+          showWorkspaceSecurityNotice(dict.workspaceLock.unlockRequiredNotice);
+          return;
+        }
+        const nextViewWorkspaces = restoreItemFromTrash(
+          viewStateRef.current.workspaces,
+          itemId,
+          targetWs.id
+        );
+        const nextTargetItems =
+          nextViewWorkspaces.find((w) => w.id === targetWs.id)?.items || [];
+        const nextTrashItems =
+          nextViewWorkspaces.find((w) => w.id === TRASH_WORKSPACE_ID)?.items || [];
+
+        touchSessionActivity();
+        const nextMap = {
+          ...sessionUnlockedItemsRef.current,
+          [targetWs.id]: nextTargetItems,
+        };
+        sessionUnlockedItemsRef.current = nextMap;
+        setSessionUnlockedItems(nextMap);
+
+        mutateRawState((prev) => ({
+          ...prev,
+          workspaces: prev.workspaces.map((ws) =>
+            ws.id === TRASH_WORKSPACE_ID ? { ...ws, items: nextTrashItems } : ws
+          ),
+        }));
+        scheduleReencryptWorkspace(targetWs.id, nextTargetItems, pin);
+        return;
+      }
+
+      mutateRawState((prev) => ({
         ...prev,
-        workspaces: restoreItemFromTrash(prev.workspaces, itemId, targetWorkspaceId),
+        workspaces: restoreItemFromTrash(
+          prev.workspaces,
+          itemId,
+          targetWorkspaceId
+        ),
       }));
     },
-    [mutateState]
+    [
+      mutateRawState,
+      scheduleReencryptWorkspace,
+      showWorkspaceSecurityNotice,
+      touchSessionActivity,
+    ]
   );
 
   const emptyTrash = useCallback(() => {
-    mutateState((prev) => ({
+    mutateRawState((prev) => ({
       ...prev,
       workspaces: emptyTrashWorkspace(prev.workspaces),
     }));
-  }, [mutateState]);
+  }, [mutateRawState]);
 
   const createFolder = useCallback(
     (title: string, initialBookmarks: BookmarkTile[] = []) => {
       const folder: FolderTile = {
         id: generateUniqueId('folder'),
         type: 'folder',
-        title: title.trim() || getDictionary(state.settings.language).speedDial.createFolderTitle,
+        title:
+          title.trim() ||
+          getDictionary(rawStateRef.current.settings.language).speedDial
+            .createFolderTitle,
         children: initialBookmarks,
       };
       updateActiveWorkspaceItems((items) => [...items, folder]);
     },
-    [updateActiveWorkspaceItems, state.settings.language]
+    [updateActiveWorkspaceItems]
   );
 
   const renameFolder = useCallback(
@@ -630,7 +1222,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!clean) return;
       updateActiveWorkspaceItems((items) =>
         items.map((item) =>
-          item.id === folderId && item.type === 'folder' ? { ...item, title: clean } : item
+          item.id === folderId && item.type === 'folder'
+            ? { ...item, title: clean }
+            : item
         )
       );
     },
@@ -639,38 +1233,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const reorderItems = useCallback(
     (sourceId: string, targetId: string) => {
-      updateActiveWorkspaceItems((items) => reorderSpeedDialItems(items, sourceId, targetId));
+      updateActiveWorkspaceItems((items) =>
+        reorderSpeedDialItems(items, sourceId, targetId)
+      );
     },
     [updateActiveWorkspaceItems]
   );
 
   const commitWorkspaceItemsOrder = useCallback(
     (orderedIds: ReadonlyArray<string>) => {
-      mutateState((prev) => {
-        const wsId = prev.activeWorkspaceId;
-        const currentWs = prev.workspaces.find((ws) => ws.id === wsId);
-        if (!currentWs) return prev;
-        const nextItems = applySpeedDialItemsOrder(currentWs.items, orderedIds);
-        if (nextItems === currentWs.items) return prev;
-        return {
-          ...prev,
-          workspaces: prev.workspaces.map((ws) =>
-            ws.id === wsId ? { ...ws, items: nextItems } : ws
-          ),
-        };
-      });
+      const wsId = rawStateRef.current.activeWorkspaceId;
+      const currentWs = viewStateRef.current.workspaces.find(
+        (ws) => ws.id === wsId
+      );
+      if (!currentWs) return;
+      const nextItems = applySpeedDialItemsOrder(currentWs.items, orderedIds);
+      if (nextItems === currentWs.items) return;
+
+      updateActiveWorkspaceItems(() => nextItems, wsId);
     },
-    [mutateState]
+    [updateActiveWorkspaceItems]
   );
 
   const groupItemsIntoFolder = useCallback(
     (sourceId: string, targetId: string) => {
-      const defaultName = getDictionary(state.settings.language).speedDial.createFolderTitle;
+      const defaultName = getDictionary(
+        rawStateRef.current.settings.language
+      ).speedDial.createFolderTitle;
       updateActiveWorkspaceItems((items) =>
         mergeItemsIntoFolder(items, sourceId, targetId, defaultName)
       );
     },
-    [updateActiveWorkspaceItems, state.settings.language]
+    [updateActiveWorkspaceItems]
   );
 
   const removeBookmarkFromFolder = useCallback(
@@ -692,34 +1286,84 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const moveItemToWorkspace = useCallback(
     (itemId: string, targetWorkspaceId: string): boolean => {
-      const preview = moveSpeedDialItemToWorkspace(
-        state.workspaces,
-        state.activeWorkspaceId,
-        targetWorkspaceId,
-        itemId
+      const currentView = viewStateRef.current;
+      const unlockedSet = new Set<string>(
+        Array.from(sessionPinsRef.current.keys()).filter((k) =>
+          Object.prototype.hasOwnProperty.call(sessionUnlockedItemsRef.current, k)
+        )
       );
+      const preview = moveSpeedDialItemToWorkspace(
+        currentView.workspaces,
+        currentView.activeWorkspaceId,
+        targetWorkspaceId,
+        itemId,
+        unlockedSet
+      );
+
+      if (preview.blockedReason === 'locked-target') {
+        const dict = getDictionary(currentView.settings.language);
+        showWorkspaceSecurityNotice(dict.workspaceLock.dropBlockedToast);
+        return false;
+      }
+
       if (!preview.moved || !preview.targetWorkspace) {
         return false;
       }
 
-      mutateState((prev) => {
-        const result = moveSpeedDialItemToWorkspace(
-          prev.workspaces,
-          prev.activeWorkspaceId,
-          targetWorkspaceId,
-          itemId
-        );
-        if (!result.moved) return prev;
-        return {
+      const sourceWsId = currentView.activeWorkspaceId;
+      const sourceWs = currentView.workspaces.find((w) => w.id === sourceWsId);
+      const targetWs = currentView.workspaces.find((w) => w.id === targetWorkspaceId);
+      if (!sourceWs || !targetWs) return false;
+
+      const updatedSourceItems =
+        preview.workspaces.find((w) => w.id === sourceWsId)?.items || [];
+      const updatedTargetItems =
+        preview.workspaces.find((w) => w.id === targetWorkspaceId)?.items || [];
+
+      touchSessionActivity();
+
+      // Synchronously update volatile RAM for any protected unlocked side
+      const nextSessionMap = { ...sessionUnlockedItemsRef.current };
+      let ramChanged = false;
+      if (sourceWs.isProtected) {
+        nextSessionMap[sourceWsId] = updatedSourceItems;
+        ramChanged = true;
+      }
+      if (targetWs.isProtected) {
+        nextSessionMap[targetWorkspaceId] = updatedTargetItems;
+        ramChanged = true;
+      }
+      if (ramChanged) {
+        sessionUnlockedItemsRef.current = nextSessionMap;
+        setSessionUnlockedItems(nextSessionMap);
+      }
+
+      // Persist unprotected workspaces cleanly & re-encrypt any protected side
+      if (!sourceWs.isProtected || !targetWs.isProtected) {
+        mutateRawState((prev) => ({
           ...prev,
-          workspaces: result.workspaces,
-        };
-      });
+          workspaces: prev.workspaces.map((ws) => {
+            if (ws.id === sourceWsId && !ws.isProtected) {
+              return { ...ws, items: updatedSourceItems };
+            }
+            if (ws.id === targetWorkspaceId && !ws.isProtected) {
+              return { ...ws, items: updatedTargetItems };
+            }
+            return ws;
+          }),
+        }));
+      }
+      if (sourceWs.isProtected) {
+        scheduleReencryptWorkspace(sourceWsId, updatedSourceItems);
+      }
+      if (targetWs.isProtected) {
+        scheduleReencryptWorkspace(targetWorkspaceId, updatedTargetItems);
+      }
 
       if (workspaceMoveTimerRef.current !== null) {
         window.clearTimeout(workspaceMoveTimerRef.current);
       }
-      const dict = getDictionary(state.settings.language);
+      const dict = getDictionary(currentView.settings.language);
       setWorkspaceMoveNotice({
         targetWorkspaceName:
           preview.targetWorkspace.id === TRASH_WORKSPACE_ID
@@ -734,29 +1378,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return true;
     },
-    [state.workspaces, state.activeWorkspaceId, mutateState]
+    [
+      mutateRawState,
+      scheduleReencryptWorkspace,
+      showWorkspaceSecurityNotice,
+      touchSessionActivity,
+    ]
   );
 
   const toggleWidget = useCallback(
     (widgetId: WidgetId, forceState?: boolean) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         widgets: {
           ...prev.widgets,
           enabled: {
             ...prev.widgets.enabled,
             [widgetId]:
-              typeof forceState === 'boolean' ? forceState : !prev.widgets.enabled[widgetId],
+              typeof forceState === 'boolean'
+                ? forceState
+                : !prev.widgets.enabled[widgetId],
           },
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const updateWidgetOpacity = useCallback(
     (opacity: number) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         widgets: {
           ...prev.widgets,
@@ -764,12 +1415,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const updateWeatherConfig = useCallback(
     (partial: Partial<WeatherWidgetConfig>) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         widgets: {
           ...prev.widgets,
@@ -780,12 +1431,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const updateNotes = useCallback(
     (notes: NoteItem[]) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         widgets: {
           ...prev.widgets,
@@ -793,12 +1444,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const updateCalculatorHistory = useCallback(
     (history: string[]) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         widgets: {
           ...prev.widgets,
@@ -806,12 +1457,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const updateCurrencyConfig = useCallback(
     (partial: Partial<CurrencyWidgetConfig>) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         widgets: {
           ...prev.widgets,
@@ -822,12 +1473,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const updateElementPosition = useCallback(
     (id: FloatingElementId, pos: WeatherFloatingPosition | null) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         widgets: {
           ...prev.widgets,
@@ -842,11 +1493,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const resetAllElementPositions = useCallback(() => {
-    mutateState((prev) => ({
+    mutateRawState((prev) => ({
       ...prev,
       widgets: {
         ...prev.widgets,
@@ -857,11 +1508,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         positions: {},
       },
     }));
-  }, [mutateState]);
+  }, [mutateRawState]);
 
   const updateMessengerDock = useCallback(
     (partial: Partial<Pick<MessengerDockConfig, 'showDock' | 'dockSize'>>) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         messengerDock: {
           ...prev.messengerDock,
@@ -869,12 +1520,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const updateMessengerItem = useCallback(
     (id: string, updates: Partial<MessengerDockItem>) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         messengerDock: {
           ...prev.messengerDock,
@@ -898,7 +1549,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const addMessengerItem = useCallback(
@@ -912,7 +1563,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         title: item.title.trim() || safeUrl,
         url: safeUrl,
       };
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         messengerDock: {
           ...prev.messengerDock,
@@ -921,12 +1572,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
       return newId;
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const deleteMessengerItem = useCallback(
     (id: string) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         messengerDock: {
           ...prev.messengerDock,
@@ -934,12 +1585,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const moveMessengerItem = useCallback(
     (id: string, direction: 'left' | 'right') => {
-      mutateState((prev) => {
+      mutateRawState((prev) => {
         const items = [...prev.messengerDock.items];
         const idx = items.findIndex((i) => i.id === id);
         if (idx === -1) return prev;
@@ -956,13 +1607,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       });
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const reorderMessengerItems = useCallback(
     (sourceId: string, targetId: string) => {
       if (sourceId === targetId) return;
-      mutateState((prev) => {
+      mutateRawState((prev) => {
         const items = [...prev.messengerDock.items];
         const srcIdx = items.findIndex((i) => i.id === sourceId);
         const tgtIdx = items.findIndex((i) => i.id === targetId);
@@ -978,12 +1629,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       });
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const resetMessengerItemToDefault = useCallback(
     (id: string) => {
-      mutateState((prev) => ({
+      mutateRawState((prev) => ({
         ...prev,
         messengerDock: {
           ...prev.messengerDock,
@@ -1006,54 +1657,71 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }));
     },
-    [mutateState]
+    [mutateRawState]
   );
 
   const resetMessengerDockToDefaults = useCallback(() => {
-    mutateState((prev) => ({
+    mutateRawState((prev) => ({
       ...prev,
       messengerDock: createDefaultMessengerDockConfig(),
     }));
-  }, [mutateState]);
+  }, [mutateRawState]);
 
-  const applyImportedState = useCallback((nextState: NexusAppState) => {
-    setState({
-      ...nextState,
-      updatedAt: Date.now(),
-    });
-  }, []);
+  const applyImportedState = useCallback(
+    (nextState: NexusAppState) => {
+      lockAllProtectedWorkspaces();
+      setRawState(
+        stripProtectedWorkspaceItemsForStorage({
+          ...nextState,
+          updatedAt: Date.now(),
+        })
+      );
+    },
+    [lockAllProtectedWorkspaces]
+  );
 
-  const importFullState = useCallback((jsonString: string): boolean => {
-    const sanitized = parseAndSanitizeAppState(jsonString);
-    if (!sanitized) {
-      return false;
-    }
-    setState({
-      ...sanitized,
-      updatedAt: Date.now(),
-    });
-    return true;
-  }, []);
+  const importFullState = useCallback(
+    (jsonString: string): boolean => {
+      const sanitized = parseAndSanitizeAppState(jsonString);
+      if (!sanitized) {
+        return false;
+      }
+      lockAllProtectedWorkspaces();
+      setRawState(
+        stripProtectedWorkspaceItemsForStorage({
+          ...sanitized,
+          updatedAt: Date.now(),
+        })
+      );
+      return true;
+    },
+    [lockAllProtectedWorkspaces]
+  );
 
   const resetToFactoryDefaults = useCallback(() => {
+    lockAllProtectedWorkspaces();
     const fresh = createDefaultAppState();
-    setState({
+    setRawState({
       ...fresh,
       updatedAt: Date.now(),
     });
-  }, []);
+  }, [lockAllProtectedWorkspaces]);
 
   const pickAutoBackupFile = useCallback(async () => {
-    const result = await pickAutoBackupFileAndWrite(state);
+    const result = await pickAutoBackupFileAndWrite(
+      stripProtectedWorkspaceItemsForStorage(rawStateRef.current)
+    );
     if (result) {
       setAutoBackupInfo(result);
     }
-  }, [state]);
+  }, []);
 
   const resumeAutoBackup = useCallback(async () => {
-    const result = await resumeAutoBackupPermissionAndWrite(state);
+    const result = await resumeAutoBackupPermissionAndWrite(
+      stripProtectedWorkspaceItemsForStorage(rawStateRef.current)
+    );
     setAutoBackupInfo(result);
-  }, [state]);
+  }, []);
 
   const disconnectAutoBackupFile = useCallback(async () => {
     const result = await disconnectAutoBackup();
@@ -1064,14 +1732,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsCheckingUpdates(true);
     try {
       const result = await checkForUpdates(true, {
-        strictOfflineMode: Boolean(state.settings.strictOfflineMode),
+        strictOfflineMode: Boolean(rawStateRef.current.settings.strictOfflineMode),
       });
       setUpdateStatus(result);
       return result;
     } finally {
       setIsCheckingUpdates(false);
     }
-  }, [state.settings.strictOfflineMode]);
+  }, []);
 
   const dismissAvailableUpdate = useCallback(async (version: string) => {
     const nextCache = await dismissUpdateVersion(version);
@@ -1106,19 +1774,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const exportOpenTabsToDesktop = useCallback(
     (tabs: ReadonlyArray<{ title: string; url: string }>) => {
-      const current = stateRef.current;
+      const currentView = viewStateRef.current;
+      const activeWs =
+        currentView.workspaces.find(
+          (w) => w.id === currentView.activeWorkspaceId
+        ) || currentView.workspaces[0];
+      const unlockedSet = new Set<string>(
+        Array.from(sessionPinsRef.current.keys()).filter((k) =>
+          Object.prototype.hasOwnProperty.call(sessionUnlockedItemsRef.current, k)
+        )
+      );
+
+      if (activeWs && isWorkspaceLocked(activeWs, unlockedSet)) {
+        const dict = getDictionary(currentView.settings.language);
+        showWorkspaceSecurityNotice(dict.workspaceLock.unlockRequiredNotice);
+        return {
+          addedCount: 0,
+          skippedDuplicatesCount: 0,
+          skippedSystemCount: 0,
+        };
+      }
+
       const extOrigin =
         typeof window !== 'undefined' &&
         (window.location.protocol === 'chrome-extension:' ||
           window.location.protocol === 'moz-extension:')
           ? window.location.origin
           : undefined;
-      const result = importOpenTabsToActiveWorkspace(tabs, current, extOrigin);
-      if (result.addedCount > 0) {
-        stateRef.current = result.nextState;
-        setState(result.nextState);
+
+      const result = importOpenTabsToActiveWorkspace(
+        tabs,
+        currentView,
+        extOrigin,
+        unlockedSet
+      );
+
+      if (result.addedCount > 0 && activeWs) {
+        const updatedWs = result.nextState.workspaces.find(
+          (w) => w.id === activeWs.id
+        );
+        const nextItems = updatedWs ? updatedWs.items : [];
+        if (activeWs.isProtected) {
+          touchSessionActivity();
+          const nextMap = {
+            ...sessionUnlockedItemsRef.current,
+            [activeWs.id]: nextItems,
+          };
+          sessionUnlockedItemsRef.current = nextMap;
+          setSessionUnlockedItems(nextMap);
+          scheduleReencryptWorkspace(activeWs.id, nextItems);
+        } else {
+          setRawState(stripProtectedWorkspaceItemsForStorage(result.nextState));
+        }
       }
-      const dict = getDictionary(current.settings.language);
+
+      const dict = getDictionary(currentView.settings.language);
       showDirectImportNotice(
         result.addedCount > 0
           ? formatText(dict.tabs.exportAllResultNotice, { count: result.addedCount })
@@ -1130,12 +1840,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         skippedSystemCount: result.skippedSystemCount,
       };
     },
-    [showDirectImportNotice]
+    [
+      scheduleReencryptWorkspace,
+      showDirectImportNotice,
+      showWorkspaceSecurityNotice,
+      touchSessionActivity,
+    ]
   );
 
   const importBrowserBookmarksToDesktop = useCallback(async () => {
-    const currentBefore = stateRef.current;
+    const currentBefore = viewStateRef.current;
     const dictBefore = getDictionary(currentBefore.settings.language);
+    const activeWsBefore =
+      currentBefore.workspaces.find(
+        (w) => w.id === currentBefore.activeWorkspaceId
+      ) || currentBefore.workspaces[0];
+    const unlockedSetBefore = new Set<string>(
+      Array.from(sessionPinsRef.current.keys()).filter((k) =>
+        Object.prototype.hasOwnProperty.call(sessionUnlockedItemsRef.current, k)
+      )
+    );
+
+    if (activeWsBefore && isWorkspaceLocked(activeWsBefore, unlockedSetBefore)) {
+      showWorkspaceSecurityNotice(dictBefore.workspaceLock.unlockRequiredNotice);
+      return {
+        status: 'error' as const,
+        bookmarksAdded: 0,
+        foldersAdded: 0,
+        duplicatesSkipped: 0,
+      };
+    }
+
     const readResult = await requestAndReadBrowserBookmarks();
     if (readResult.status !== 'ok') {
       const noticeMsg =
@@ -1154,14 +1889,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    const current = stateRef.current;
+    const current = viewStateRef.current;
+    const activeWs =
+      current.workspaces.find((w) => w.id === current.activeWorkspaceId) ||
+      current.workspaces[0];
+    const unlockedSet = new Set<string>(
+      Array.from(sessionPinsRef.current.keys()).filter((k) =>
+        Object.prototype.hasOwnProperty.call(sessionUnlockedItemsRef.current, k)
+      )
+    );
     const applied = importParsedBookmarksDirectToActiveWorkspace(
       readResult.bundle,
-      current
+      current,
+      unlockedSet
     );
-    if (applied.bookmarksAdded > 0 || applied.foldersAdded > 0) {
-      stateRef.current = applied.nextState;
-      setState(applied.nextState);
+    if (
+      (applied.bookmarksAdded > 0 || applied.foldersAdded > 0) &&
+      activeWs
+    ) {
+      const updatedWs = applied.nextState.workspaces.find(
+        (w) => w.id === activeWs.id
+      );
+      const nextItems = updatedWs ? updatedWs.items : [];
+      if (activeWs.isProtected) {
+        touchSessionActivity();
+        const nextMap = {
+          ...sessionUnlockedItemsRef.current,
+          [activeWs.id]: nextItems,
+        };
+        sessionUnlockedItemsRef.current = nextMap;
+        setSessionUnlockedItems(nextMap);
+        scheduleReencryptWorkspace(activeWs.id, nextItems);
+      } else {
+        setRawState(stripProtectedWorkspaceItemsForStorage(applied.nextState));
+      }
     }
     const dict = getDictionary(current.settings.language);
     showDirectImportNotice(
@@ -1178,14 +1939,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       foldersAdded: applied.foldersAdded,
       duplicatesSkipped: applied.duplicatesSkipped,
     };
-  }, [showDirectImportNotice]);
+  }, [
+    scheduleReencryptWorkspace,
+    showDirectImportNotice,
+    showWorkspaceSecurityNotice,
+    touchSessionActivity,
+  ]);
 
-  const t = getDictionary(state.settings.language);
+  const t = getDictionary(rawState.settings.language);
 
   return (
     <AppContext.Provider
       value={{
-        state,
+        state: viewState,
+        persistedState: rawState,
         t,
         isHydrated,
         hasFastCache,
@@ -1193,6 +1960,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         clearStorageQuotaWarning,
         activeWorkspace,
         activeTheme,
+        unlockedWorkspaceIds,
+        isWorkspaceCurrentlyLocked,
+        unlockWorkspace,
+        lockWorkspace,
+        lockAllProtectedWorkspaces,
+        protectWorkspace,
+        changeWorkspacePin,
+        removeWorkspaceProtection,
+        workspaceSecurityNotice,
+        dismissWorkspaceSecurityNotice,
+        showWorkspaceSecurityNotice,
         updateSettings,
         setActiveWorkspace,
         addWorkspace,

@@ -41,7 +41,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   onSearchQueryChange,
   onTopReserveBottomChange,
 }) => {
-  const { state, t, updateSettings } = useApp();
+  const { state, t, updateSettings, isWorkspaceCurrentlyLocked } = useApp();
   const [engineMenuOpen, setEngineMenuOpen] = useState(false);
   const [openTabs, setOpenTabs] = useState<BrowserTabItem[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
@@ -125,8 +125,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  // Gather all bookmarks from all workspaces for instant Spotlight suggestions
-  const allWorkspaceItems = state.workspaces.flatMap((ws) => ws.items);
+  // Gather all bookmarks from unlocked workspaces for instant Spotlight suggestions
+  const allWorkspaceItems = state.workspaces
+    .filter((ws) => !isWorkspaceCurrentlyLocked(ws.id))
+    .flatMap((ws) => ws.items);
   const matchedBookmarks = filterBookmarksByQuery(
     allWorkspaceItems,
     searchQuery

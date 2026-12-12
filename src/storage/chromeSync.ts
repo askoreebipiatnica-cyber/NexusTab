@@ -1,4 +1,7 @@
-import { parseAndSanitizeAppState } from '../platform/storage';
+import {
+  parseAndSanitizeAppState,
+  stripProtectedWorkspaceItemsForStorage,
+} from '../platform/storage';
 import { NexusAppState } from '../state/types';
 
 export const SYNC_META_KEY = 'nexus_sync_meta';
@@ -56,17 +59,18 @@ export function hasChromeSyncStorage(): boolean {
  * before writing to `chrome.storage.sync` so MV3 sync quotas are strictly respected.
  */
 export function stripHeavyAssetsForSync(state: NexusAppState): NexusAppState {
+  const storageSafe = stripProtectedWorkspaceItemsForStorage(state);
   return {
-    ...state,
+    ...storageSafe,
     settings: {
-      ...state.settings,
+      ...storageSafe.settings,
       wallpaperType:
-        state.settings.wallpaperType === 'custom'
+        storageSafe.settings.wallpaperType === 'custom'
           ? 'gradient'
-          : state.settings.wallpaperType,
+          : storageSafe.settings.wallpaperType,
       customWallpaperDataUrl: undefined,
     },
-    workspaces: state.workspaces.map((ws) => ({
+    workspaces: storageSafe.workspaces.map((ws) => ({
       ...ws,
       items: ws.items.map((item) => {
         if (item.type === 'bookmark') {

@@ -462,6 +462,28 @@ select option {
   animation: aws-fog-drift-b 5.4s ease-in-out infinite;
 }
 
+@keyframes pin-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-7px, 0, 0);
+  }
+  40% {
+    transform: translate3d(7px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  80% {
+    transform: translate3d(5px, 0, 0);
+  }
+}
+
+.animate-pin-shake {
+  animation: pin-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
 /* Respect reduced motion or user disabled animations */
 @media (prefers-reduced-motion: reduce) {
   .aws-anim-sun-spin,
@@ -480,6 +502,7 @@ select option {
   .aws-anim-underlight,
   .aws-anim-fog-1,
   .aws-anim-fog-2,
+  .animate-pin-shake,
   * {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;

@@ -15,14 +15,21 @@ import {
   FolderInput,
   Trash2,
   Check,
+  Lock,
+  ShieldAlert,
 } from 'lucide-react';
 import { AppProvider, useApp } from './state/AppContext';
 import { formatText, SUPPORTED_LANGUAGES } from './i18n';
 import { TRASH_WORKSPACE_ID } from './state/domain';
-import { BookmarkTile, FolderTile, SpeedDialItem } from './state/types';
+import { BookmarkTile, FolderTile, SpeedDialItem, Workspace } from './state/types';
 import { SearchBar } from './components/speeddial/SearchBar';
 import { WorkspaceBar } from './components/speeddial/WorkspaceBar';
 import { SpeedDialGrid } from './components/speeddial/SpeedDialGrid';
+import { WorkspaceLockScreen } from './components/workspaces/WorkspaceLockScreen';
+import {
+  WorkspacePinModal,
+  WorkspacePinModalMode,
+} from './components/workspaces/WorkspacePinModal';
 import { BookmarkModal } from './components/speeddial/BookmarkModal';
 import { FolderModal } from './components/speeddial/FolderModal';
 import { ContextMenu, ContextMenuState } from './components/speeddial/ContextMenu';
@@ -49,6 +56,7 @@ const NexusTabDesktop: React.FC = () => {
     hasFastCache,
     activeWorkspace,
     activeTheme,
+    isWorkspaceCurrentlyLocked,
     updateSettings,
     deleteSpeedDialItem,
     emptyTrash,
@@ -59,10 +67,14 @@ const NexusTabDesktop: React.FC = () => {
     dismissSyncRestoredNotice,
     workspaceMoveNotice,
     dismissWorkspaceMoveNotice,
+    workspaceSecurityNotice,
+    dismissWorkspaceSecurityNotice,
     directImportNotice,
     dismissDirectImportNotice,
   } = useApp();
   const { settings, messengerDock } = state;
+  const isActiveWorkspaceLocked = isWorkspaceCurrentlyLocked(activeWorkspace.id);
+  const isTrashWorkspace = activeWorkspace.id === TRASH_WORKSPACE_ID;
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [bookmarkModalState, setBookmarkModalState] = useState<{
@@ -99,9 +111,28 @@ const NexusTabDesktop: React.FC = () => {
 
   const [isLangMenuOpen, setIsLangMenuOpen] = useState<boolean>(false);
   const [isImportingBrowser, setIsImportingBrowser] = useState<boolean>(false);
+  const [pinModalState, setPinModalState] = useState<{
+    isOpen: boolean;
+    mode: WorkspacePinModalMode;
+    workspace: Workspace | null;
+  }>({
+    isOpen: false,
+    mode: 'protect',
+    workspace: null,
+  });
   const [topSearchReserveBottom, setTopSearchReserveBottom] = useState<
     number | null
   >(null);
+
+  useEffect(() => {
+    if (isActiveWorkspaceLocked) {
+      setActiveFolder(null);
+      setBookmarkModalState((prev) =>
+        prev.isOpen ? { ...prev, isOpen: false } : prev
+      );
+      setContextMenu(null);
+    }
+  }, [isActiveWorkspaceLocked, activeWorkspace.id]);
 
   // Register protected static top-corner zones for the anti-overlap collision engine
   const headerRef = useRef<HTMLElement | null>(null);
@@ -307,20 +338,22 @@ const NexusTabDesktop: React.FC = () => {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              setBookmarkModalState({
-                isOpen: true,
-                mode: 'folder',
-              })
-            }
-            aria-label={t.speedDial.createFolder}
-            title={t.speedDial.createFolder}
-            className="macos-glass macos-row-hover inline-flex items-center justify-center p-2.5 rounded-2xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
-          >
-            <FolderPlus className="w-4 h-4" />
-          </button>
+          {!isActiveWorkspaceLocked && !isTrashWorkspace && (
+            <button
+              type="button"
+              onClick={() =>
+                setBookmarkModalState({
+                  isOpen: true,
+                  mode: 'folder',
+                })
+              }
+              aria-label={t.speedDial.createFolder}
+              title={t.speedDial.createFolder}
+              className="macos-glass macos-row-hover inline-flex items-center justify-center p-2.5 rounded-2xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              <FolderPlus className="w-4 h-4" />
+            </button>
+          )}
 
           {settings.showTabManagerButton && (
             <button
@@ -385,7 +418,15 @@ const NexusTabDesktop: React.FC = () => {
       >
         {/* Workspaces / Bookmark Groups Switcher */}
         <div className="w-full px-4">
-          <WorkspaceBar />
+          <WorkspaceBar
+            onOpenPinModal={(mode, workspace) =>
+              setPinModalState({
+                isOpen: true,
+                mode,
+                workspace,
+              })
+            }
+          />
         </div>
 
         {/* Active Workspace Subheader Bar Above Grid */}
@@ -396,20 +437,25 @@ const NexusTabDesktop: React.FC = () => {
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
             <h2
               data-testid="workspace-subheader-title"
-              className="text-base sm:text-lg font-semibold tracking-tight macos-desktop-text macos-label-shadow truncate"
+              className="text-base sm:text-lg font-semibold tracking-tight macos-desktop-text macos-label-shadow truncate inline-flex items-center gap-2"
             >
-              {activeWorkspace.id === TRASH_WORKSPACE_ID
-                ? t.workspaces.trashName
-                : activeWorkspace.name}
+              {isActiveWorkspaceLocked && (
+                <Lock className="w-4 h-4 shrink-0 opacity-90" aria-hidden="true" />
+              )}
+              <span>
+                {isTrashWorkspace ? t.workspaces.trashName : activeWorkspace.name}
+              </span>
             </h2>
-            <span className="text-xs macos-desktop-text-muted hidden sm:inline">
-              {t.speedDial.workspaceSubheaderHint}
-            </span>
+            {!isActiveWorkspaceLocked && (
+              <span className="text-xs macos-desktop-text-muted hidden sm:inline">
+                {t.speedDial.workspaceSubheaderHint}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {activeWorkspace.id === TRASH_WORKSPACE_ID &&
-              activeWorkspace.items.length > 0 && (
+          {!isActiveWorkspaceLocked && (
+            <div className="flex items-center gap-2 shrink-0">
+              {isTrashWorkspace && activeWorkspace.items.length > 0 && (
                 <button
                   type="button"
                   data-testid="empty-trash-btn"
@@ -421,59 +467,64 @@ const NexusTabDesktop: React.FC = () => {
                 </button>
               )}
 
-            <button
-              type="button"
-              data-testid="subheader-import-browser-btn"
-              disabled={isImportingBrowser}
-              onClick={async () => {
-                setIsImportingBrowser(true);
-                try {
-                  await importBrowserBookmarksToDesktop();
-                } finally {
-                  setIsImportingBrowser(false);
-                }
-              }}
-              className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
-            >
-              <FolderInput className="w-3.5 h-3.5 macos-accent-text" />
-              <span>{t.speedDial.importFromBrowserBtn}</span>
-            </button>
+              <button
+                type="button"
+                data-testid="subheader-import-browser-btn"
+                disabled={isImportingBrowser}
+                onClick={async () => {
+                  setIsImportingBrowser(true);
+                  try {
+                    await importBrowserBookmarksToDesktop();
+                  } finally {
+                    setIsImportingBrowser(false);
+                  }
+                }}
+                className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                <FolderInput className="w-3.5 h-3.5 macos-accent-text" />
+                <span>{t.speedDial.importFromBrowserBtn}</span>
+              </button>
 
-            <button
-              type="button"
-              data-testid="subheader-add-bookmark-btn"
-              onClick={() =>
-                setBookmarkModalState({
-                  isOpen: true,
-                  mode: 'add',
-                })
-              }
-              className="macos-accent-bg inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-sm hover:brightness-110 transition-all cursor-pointer whitespace-nowrap"
-            >
-              <span>{t.speedDial.addBtn}</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                data-testid="subheader-add-bookmark-btn"
+                onClick={() =>
+                  setBookmarkModalState({
+                    isOpen: true,
+                    mode: 'add',
+                  })
+                }
+                className="macos-accent-bg inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-sm hover:brightness-110 transition-all cursor-pointer whitespace-nowrap"
+              >
+                <span>{t.speedDial.addBtn}</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Visual Bookmarks Grid (Speed Dial) */}
-        <SpeedDialGrid
-          searchQuery={searchQuery}
-          onAddClick={() =>
-            setBookmarkModalState({
-              isOpen: true,
-              mode: 'add',
-            })
-          }
-          onEditBookmark={(bm) =>
-            setBookmarkModalState({
-              isOpen: true,
-              mode: 'edit',
-              initialBookmark: bm,
-            })
-          }
-          onOpenFolder={(folder) => setActiveFolder(folder)}
-          onItemContextMenu={handleItemContextMenu}
-        />
+        {/* Locked Workspace Screen OR Visual Bookmarks Grid (Speed Dial) */}
+        {isActiveWorkspaceLocked ? (
+          <WorkspaceLockScreen workspace={activeWorkspace} />
+        ) : (
+          <SpeedDialGrid
+            searchQuery={searchQuery}
+            onAddClick={() =>
+              setBookmarkModalState({
+                isOpen: true,
+                mode: 'add',
+              })
+            }
+            onEditBookmark={(bm) =>
+              setBookmarkModalState({
+                isOpen: true,
+                mode: 'edit',
+                initialBookmark: bm,
+              })
+            }
+            onOpenFolder={(folder) => setActiveFolder(folder)}
+            onItemContextMenu={handleItemContextMenu}
+          />
+        )}
       </main>
 
       {/* Optional Draggable Desktop Widgets Layer (ALL OFF BY DEFAULT) */}
@@ -589,6 +640,29 @@ const NexusTabDesktop: React.FC = () => {
         </div>
       )}
 
+      {/* Workspace Security / Lock Guard Notification Toast */}
+      {workspaceSecurityNotice && (
+        <div
+          key={workspaceSecurityNotice.id}
+          role="alert"
+          data-testid="workspace-security-toast"
+          className={`fixed left-1/2 -translate-x-1/2 z-50 macos-glass-elevated px-4 py-2.5 rounded-2xl shadow-2xl border border-amber-500/45 flex items-center gap-2.5 text-xs font-medium ${
+            isMessengerDockVisible ? 'bottom-[164px]' : 'bottom-12'
+          }`}
+        >
+          <ShieldAlert className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
+          <span>{workspaceSecurityNotice.message}</span>
+          <button
+            type="button"
+            onClick={dismissWorkspaceSecurityNotice}
+            aria-label={t.app.closeNotification}
+            className="p-1 rounded-lg macos-row-hover cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Quiet OTA GitHub Update Notification Banner */}
       <UpdateBanner
         onOpenDetails={() => {
@@ -598,15 +672,25 @@ const NexusTabDesktop: React.FC = () => {
       />
 
       {/* Quiet Drag-and-Drop Folder Hint Footer */}
-      <footer
-        className={`w-full px-6 text-center text-[11px] macos-desktop-text-muted select-none ${
-          isMessengerDockVisible ? 'pb-24 pt-1' : 'py-3'
-        }`}
-      >
-        {t.speedDial.dropToFolderHint}
-      </footer>
+      {!isActiveWorkspaceLocked && (
+        <footer
+          className={`w-full px-6 text-center text-[11px] macos-desktop-text-muted select-none ${
+            isMessengerDockVisible ? 'pb-24 pt-1' : 'py-3'
+          }`}
+        >
+          {t.speedDial.dropToFolderHint}
+        </footer>
+      )}
 
       {/* Modals & Drawers */}
+      <WorkspacePinModal
+        isOpen={pinModalState.isOpen}
+        mode={pinModalState.mode}
+        workspace={pinModalState.workspace}
+        onClose={() =>
+          setPinModalState((prev) => ({ ...prev, isOpen: false }))
+        }
+      />
       <BookmarkModal
         isOpen={bookmarkModalState.isOpen}
         mode={bookmarkModalState.mode}

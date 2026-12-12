@@ -1,5 +1,5 @@
 import { safeJsonParse, sanitizeAppStateObject } from '../platform/storage';
-import { sanitizeHttpUrl } from '../state/domain';
+import { isWorkspaceLocked, sanitizeHttpUrl } from '../state/domain';
 import { generateUniqueId } from '../utils/id';
 import {
   BookmarkTile,
@@ -1393,13 +1393,14 @@ export interface DirectOpenTabsImportResult {
 export function importOpenTabsToActiveWorkspace(
   tabs: ReadonlyArray<{ title: string; url: string }>,
   currentState: NexusAppState,
-  extensionOrigin?: string
+  extensionOrigin?: string,
+  unlockedWorkspaceIds?: ReadonlySet<string>
 ): DirectOpenTabsImportResult {
   const activeWs =
     currentState.workspaces.find((ws) => ws.id === currentState.activeWorkspaceId) ||
     currentState.workspaces[0];
 
-  if (!activeWs) {
+  if (!activeWs || isWorkspaceLocked(activeWs, unlockedWorkspaceIds)) {
     return {
       nextState: currentState,
       addedCount: 0,
@@ -1480,13 +1481,14 @@ export interface DirectBrowserBookmarksImportResult {
  */
 export function importParsedBookmarksDirectToActiveWorkspace(
   bundle: ParsedImportBundle,
-  currentState: NexusAppState
+  currentState: NexusAppState,
+  unlockedWorkspaceIds?: ReadonlySet<string>
 ): DirectBrowserBookmarksImportResult {
   const activeWs =
     currentState.workspaces.find((ws) => ws.id === currentState.activeWorkspaceId) ||
     currentState.workspaces[0];
 
-  if (!activeWs) {
+  if (!activeWs || isWorkspaceLocked(activeWs, unlockedWorkspaceIds)) {
     return {
       nextState: currentState,
       bookmarksAdded: 0,
