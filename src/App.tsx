@@ -511,7 +511,6 @@ const NexusTabDesktop: React.FC = () => {
           <WorkspaceLockScreen workspace={activeWorkspace} />
         ) : (
           <SpeedDialGrid
-            searchQuery={searchQuery}
             onAddClick={() =>
               setBookmarkModalState({
                 isOpen: true,

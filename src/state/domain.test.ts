@@ -4664,6 +4664,17 @@ test('final audit regression guards: currency cross-conversion, SearchBar Trash 
     manifest.optional_host_permissions.includes('https://favicon.yandex.net/*'),
     false
   );
+
+  // 7. SpeedDialGrid never hides desktop tiles when typing in the search bar
+  const speedDialGridSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/speeddial/SpeedDialGrid.tsx'),
+    'utf-8'
+  );
+  assert.equal(
+    speedDialGridSrc.includes('searchQuery'),
+    false,
+    'SpeedDialGrid must not filter or hide desktop icons based on SearchBar query'
+  );
 });
 
 

@@ -17,7 +17,6 @@ import { formatCleanDomain } from '../../state/domain';
 import { SiteIcon } from './SiteIcon';
 
 interface SpeedDialGridProps {
-  searchQuery: string;
   onAddClick: () => void;
   onEditBookmark: (bm: BookmarkTile) => void;
   onOpenFolder: (folder: FolderTile) => void;
@@ -52,7 +51,6 @@ interface ActiveDragSession {
 const DRAG_ACTIVATION_THRESHOLD_PX = 6;
 
 export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
-  searchQuery,
   onAddClick,
   onEditBookmark,
   onOpenFolder,
@@ -99,7 +97,6 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
     animationsEnabled,
     showTileDomain,
   } = state.settings;
-  const q = searchQuery.trim().toLowerCase();
 
   const setTileElementRef = useCallback((id: string, el: HTMLDivElement | null) => {
     if (el) {
@@ -292,8 +289,7 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
         if (dist < DRAG_ACTIVATION_THRESHOLD_PX) return;
 
         // Capture stationary grid slot coordinates before hiding the dragged tile
-        const sourceItems = q ? activeWorkspace.items.filter(() => false) : activeWorkspace.items;
-        slotRectsRef.current = q ? [] : captureStaticGridSlotRects(sourceItems);
+        slotRectsRef.current = captureStaticGridSlotRects(activeWorkspace.items);
         initialItemsRef.current = activeWorkspace.items;
         previewOrderRef.current = activeWorkspace.items;
 
@@ -355,8 +351,8 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
 
       setHoveredWorkspaceDropId(null);
 
-      // 2. Live grid reordering & 350ms strict-center folder merge dwell (when unfiltered)
-      if (q || slotRectsRef.current.length <= 1) return;
+      // 2. Live grid reordering & 350ms strict-center folder merge dwell
+      if (slotRectsRef.current.length <= 1) return;
 
       const currentOrder = previewOrderRef.current;
       const currentSlotIndex = currentOrder.findIndex((i) => i.id === session.id);
@@ -450,7 +446,7 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
         return;
       }
 
-      if (!q && finalOrder.length > 0) {
+      if (finalOrder.length > 0) {
         commitWorkspaceItemsOrder(finalOrder.map((item) => item.id));
       }
     };
@@ -485,7 +481,6 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
   }, [
     activeWorkspace.id,
     activeWorkspace.items,
-    q,
     captureStaticGridSlotRects,
     getWorkspaceDropRects,
     clearDwellTimer,
@@ -544,21 +539,7 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
     };
   };
 
-  const baseItems = previewItems ?? activeWorkspace.items;
-  const visibleItems = baseItems.filter((item) => {
-    if (!q) return true;
-    if (item.type === 'bookmark') {
-      return (
-        item.title.toLowerCase().includes(q) || item.url.toLowerCase().includes(q)
-      );
-    }
-    return (
-      item.title.toLowerCase().includes(q) ||
-      item.children.some(
-        (c) => c.title.toLowerCase().includes(q) || c.url.toLowerCase().includes(q)
-      )
-    );
-  });
+  const visibleItems = previewItems ?? activeWorkspace.items;
 
   // Size mappings for rounded squircle tiles
   const squircleSizeMap = {
