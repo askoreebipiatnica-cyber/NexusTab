@@ -8,6 +8,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (optional, defaults to package.json version)'
+        required: false
+        type: string
 
 concurrency:
   group: release-${{ github.ref_name }}
@@ -24,6 +29,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            VER=$(node -p "require('./package.json').version")
+            if git ls-remote --exit-code --tags origin "refs/tags/${VER}" >/dev/null 2>&1; then
+              TAG="${VER}"
+            else
+              TAG="v${VER}"
+            fi
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
@@ -39,11 +61,16 @@ jobs:
       - name: Package dist directory into ZIP
         run: |
           cd dist
-          zip -r "../nexus-tab-${{ github.ref_name }}.zip" .
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            zip -r "../nexus-tab-${{ github.ref_name }}.zip" .
+          else
+            zip -r "../nexus-tab-${{ steps.meta.outputs.tag }}.zip" .
+          fi
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
           overwrite_files: true
-          files: nexus-tab-${{ github.ref_name }}.zip
+          files: nexus-tab-${{ steps.meta.outputs.tag }}.zip
