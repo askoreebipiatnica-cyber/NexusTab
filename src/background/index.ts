@@ -98,6 +98,7 @@ interface ChromeRuntimePortApi {
     };
   };
   runtime?: {
+    id?: string;
     lastError?: { message?: string };
     getURL?: (path: string) => string;
     onInstalled?: {
@@ -697,7 +698,17 @@ function registerBackgroundListeners(): void {
     }
   });
 
-  chromeApi.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+  chromeApi.runtime?.onMessage?.addListener((message, sender, sendResponse) => {
+    if (
+      sender &&
+      typeof sender === 'object' &&
+      'id' in sender &&
+      typeof (sender as { id?: unknown }).id === 'string' &&
+      chromeApi.runtime?.id &&
+      (sender as { id: string }).id !== chromeApi.runtime.id
+    ) {
+      return undefined;
+    }
     if (!message || typeof message !== 'object') return undefined;
     const msg = message as {
       type?: unknown;

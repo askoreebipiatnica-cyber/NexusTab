@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useApp } from '../state/AppContext';
-import { convertCurrencyAmount } from '../state/domain';
+import { convertCurrencyAmount, resolveCurrencyCrossRate } from '../state/domain';
 import { loadLocalCache, saveLocalCache } from '../platform/storage';
 import { formatText, getIntlLocaleForLanguage } from '../i18n';
 
@@ -10,6 +10,8 @@ interface CachedRatesPayload {
   rates: Record<string, number>;
   updatedAt: string;
 }
+
+const CURRENCY_FETCH_TIMEOUT_MS = 8000;
 
 const FALLBACK_USD_RATES: Record<string, number> = {
   USD: 1,
@@ -49,12 +51,16 @@ export const CurrencyWidget: React.FC = () => {
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const timeoutId = window.setTimeout(
+      () => controller.abort(),
+      CURRENCY_FETCH_TIMEOUT_MS
+    );
 
     setLoading(true);
     setIsCached(false);
     try {
       const fiatRes = await fetch(
-        `https://open.er-api.com/v6/latest/${currency.baseCurrency}`,
+        `https://open.er-api.com/v6/latest/${encodeURIComponent(currency.baseCurrency)}`,
         { signal: controller.signal }
       );
       if (!fiatRes.ok) throw new Error('Fiat API error');
@@ -62,14 +68,36 @@ export const CurrencyWidget: React.FC = () => {
         rates?: Record<string, number>;
       };
 
+      const liveFiatRates = fiatJson.rates || {};
+      const usdPerBase =
+        typeof liveFiatRates.USD === 'number' &&
+        Number.isFinite(liveFiatRates.USD) &&
+        liveFiatRates.USD > 0
+          ? liveFiatRates.USD
+          : resolveCurrencyCrossRate(
+              'USD',
+              FALLBACK_USD_RATES,
+              currency.baseCurrency,
+              'USD'
+            ) || 1;
+
+      const scaledFallbacks: Record<string, number> = {};
+      for (const [sym, usdRate] of Object.entries(FALLBACK_USD_RATES)) {
+        scaledFallbacks[sym] =
+          sym === currency.baseCurrency ? 1 : usdRate * usdPerBase;
+      }
+
       const mergedRates: Record<string, number> = {
-        ...FALLBACK_USD_RATES,
-        ...(fiatJson.rates || {}),
+        ...scaledFallbacks,
+        ...liveFiatRates,
+        [currency.baseCurrency]: 1,
       };
 
       try {
         const cryptoRes = await fetch(
-          `https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=${currency.baseCurrency.toLowerCase()}`,
+          `https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=${encodeURIComponent(
+            currency.baseCurrency.toLowerCase()
+          )}`,
           { signal: controller.signal }
         );
         if (cryptoRes.ok) {
@@ -85,7 +113,7 @@ export const CurrencyWidget: React.FC = () => {
           if (ethPrice && ethPrice > 0) mergedRates.ETH = 1 / ethPrice;
         }
       } catch {
-        // Keep fallback crypto ratios if CoinGecko rate-limits
+        // Keep base-scaled fallback crypto ratios if CoinGecko rate-limits
       }
 
       if (controller.signal.aborted) return;
@@ -106,6 +134,7 @@ export const CurrencyWidget: React.FC = () => {
         setIsCached(true);
       }
     } finally {
+      window.clearTimeout(timeoutId);
       if (!controller.signal.aborted) {
         setLoading(false);
       }
@@ -124,7 +153,8 @@ export const CurrencyWidget: React.FC = () => {
     };
   }, [fetchRates, refreshIntervalMinutes]);
 
-  const numericAmount = parseFloat(amount) || 0;
+  const parsedAmount = parseFloat(amount);
+  const numericAmount = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : 0;
   const displaySymbols = currency.trackedSymbols.filter(
     (sym) => sym !== currency.baseCurrency
   );
@@ -173,6 +203,7 @@ export const CurrencyWidget: React.FC = () => {
         </span>
         <input
           type="number"
+          min="0"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           aria-label={t.widgets.currency.converterAmount}
@@ -183,7 +214,12 @@ export const CurrencyWidget: React.FC = () => {
       {/* Converted Pairs Grid */}
       <div className="grid grid-cols-2 gap-1.5">
         {displaySymbols.slice(0, 4).map((sym) => {
-          const rate = payload.rates[sym] ?? 1;
+          const rate = resolveCurrencyCrossRate(
+            payload.base,
+            payload.rates,
+            currency.baseCurrency,
+            sym
+          );
           return (
             <div
               key={sym}

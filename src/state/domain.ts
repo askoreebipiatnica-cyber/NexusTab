@@ -875,6 +875,35 @@ export function convertCurrencyAmount(
 }
 
 /**
+ * Resolve conversion rate from `baseCurrency` to `targetSymbol`, automatically
+ * cross-converting when cached `payloadRates` are denominated in a different `payloadBase`.
+ */
+export function resolveCurrencyCrossRate(
+  payloadBase: string,
+  payloadRates: Readonly<Record<string, number>>,
+  baseCurrency: string,
+  targetSymbol: string
+): number {
+  if (targetSymbol === baseCurrency) return 1;
+  const targetRate = payloadRates[targetSymbol];
+  if (typeof targetRate !== 'number' || !Number.isFinite(targetRate) || targetRate <= 0) {
+    return 0;
+  }
+  if (payloadBase === baseCurrency) {
+    return targetRate;
+  }
+  const baseRateInPayload = payloadRates[baseCurrency];
+  if (
+    typeof baseRateInPayload !== 'number' ||
+    !Number.isFinite(baseRateInPayload) ||
+    baseRateInPayload <= 0
+  ) {
+    return 0;
+  }
+  return targetRate / baseRateInPayload;
+}
+
+/**
  * Normalize a browser tab URL for exact-page deduplication:
  * strips `#hash` and trailing slash while preserving path and query parameters.
  */

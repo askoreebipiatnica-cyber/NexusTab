@@ -14,6 +14,7 @@ import {
   filterBookmarksByQuery,
   filterTabsByQuery,
   SEARCH_ENGINES,
+  TRASH_WORKSPACE_ID,
 } from '../../state/domain';
 import { openExternalUrl } from '../../utils/navigation';
 import { BrowserTabItem, SearchEngineId } from '../../state/types';
@@ -125,9 +126,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  // Gather all bookmarks from unlocked workspaces for instant Spotlight suggestions
+  // Gather all bookmarks from unlocked, non-trash workspaces for instant Spotlight suggestions
   const allWorkspaceItems = state.workspaces
-    .filter((ws) => !isWorkspaceCurrentlyLocked(ws.id))
+    .filter((ws) => ws.id !== TRASH_WORKSPACE_ID && !isWorkspaceCurrentlyLocked(ws.id))
     .flatMap((ws) => ws.items);
   const matchedBookmarks = filterBookmarksByQuery(
     allWorkspaceItems,

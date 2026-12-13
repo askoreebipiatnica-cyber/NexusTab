@@ -20,6 +20,7 @@ import {
   normalizeUrl,
   reorderSpeedDialItems,
   reorderWorkspaces,
+  resolveCurrencyCrossRate,
   SPEEDDIAL_ITEM_DRAG_MIME,
 } from './domain';
 import {
@@ -4601,6 +4602,70 @@ test('workspace tab drag reordering keeps Trash pinned last, preserves PIN encry
     null
   );
 });
+
+test('final audit regression guards: currency cross-conversion, SearchBar Trash exclusion, sender verification, and privacy hygiene', () => {
+  const usdRates = { USD: 1, EUR: 0.92, RUB: 100, CNY: 7.2, BTC: 0.00001 };
+
+  // 1. Same base returns direct rate
+  assert.equal(resolveCurrencyCrossRate('USD', usdRates, 'USD', 'EUR'), 0.92);
+  assert.equal(resolveCurrencyCrossRate('USD', usdRates, 'USD', 'USD'), 1);
+
+  // 2. Switching base offline (USD payload -> RUB base) accurately cross-converts
+  const rubToEur = resolveCurrencyCrossRate('USD', usdRates, 'RUB', 'EUR');
+  assert.ok(Math.abs(rubToEur - 0.0092) < 1e-9);
+  assert.equal(convertCurrencyAmount(100, rubToEur), '0.92');
+
+  const rubToBtc = resolveCurrencyCrossRate('USD', usdRates, 'RUB', 'BTC');
+  assert.ok(Math.abs(rubToBtc - 0.0000001) < 1e-12);
+
+  // Unknown or zero base returns 0 safely
+  assert.equal(resolveCurrencyCrossRate('USD', usdRates, 'UNKNOWN', 'EUR'), 0);
+  assert.equal(resolveCurrencyCrossRate('USD', usdRates, 'RUB', 'MISSING'), 0);
+
+  // 3. SearchBar excludes Trash workspace items from Spotlight autocomplete
+  const searchBarSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/speeddial/SearchBar.tsx'),
+    'utf-8'
+  );
+  assert.ok(
+    searchBarSrc.includes('ws.id !== TRASH_WORKSPACE_ID'),
+    'SearchBar must exclude Trash workspace items from autocomplete'
+  );
+
+  // 4. Background service worker validates sender.id against chromeApi.runtime.id
+  const bgSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/background/index.ts'),
+    'utf-8'
+  );
+  assert.ok(
+    bgSrc.includes('chromeApi.runtime?.id'),
+    'Background message listener must verify sender.id against runtime.id'
+  );
+
+  // 5. .gitignore excludes personal chat attachments under public/assets/aistudio/
+  const gitignore = fs.readFileSync(
+    path.resolve(process.cwd(), '.gitignore'),
+    'utf-8'
+  );
+  assert.ok(
+    gitignore.includes('public/assets/aistudio/'),
+    '.gitignore must exclude public/assets/aistudio/'
+  );
+
+  // 6. manifest.json omits legacy unused host permissions
+  const manifest = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf-8')
+  ) as { optional_host_permissions: string[] };
+  assert.equal(
+    manifest.optional_host_permissions.includes('https://api.frankfurter.app/*'),
+    false
+  );
+  assert.equal(
+    manifest.optional_host_permissions.includes('https://favicon.yandex.net/*'),
+    false
+  );
+});
+
 
 
 

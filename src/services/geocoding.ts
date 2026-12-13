@@ -34,6 +34,7 @@ export interface DetectedBrowserLocation {
 export const GEOCODING_SEARCH_DEBOUNCE_MS = 350;
 export const GEOCODING_DEFAULT_COUNT = 10;
 const GEOLOCATION_TIMEOUT_MS = 8000;
+const GEOCODING_FETCH_TIMEOUT_MS = 8000;
 
 /**
  * Format a worldwide geocoding item into "Settlement · Region, Country" (deduplicated).
@@ -96,10 +97,14 @@ export async function searchWorldwideLocations(params: {
   }
 
   const url = buildOpenMeteoGeocodingUrl(trimmed, language, count);
+  const controller = new AbortController();
+  const handleExternalAbort = () => controller.abort();
+  signal?.addEventListener('abort', handleExternalAbort, { once: true });
+  const timeoutId = setTimeout(() => controller.abort(), GEOCODING_FETCH_TIMEOUT_MS);
 
   try {
     const response = await fetch(url, {
-      signal,
+      signal: controller.signal,
       headers: { Accept: 'application/json' },
     });
     if (!response.ok) {
@@ -124,6 +129,9 @@ export async function searchWorldwideLocations(params: {
       throw err;
     }
     return { results: [], offlineBlocked: false, error: true };
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', handleExternalAbort);
   }
 }
 
@@ -184,11 +192,17 @@ export async function detectCurrentBrowserLocation(params: {
   let resolvedCountry = formatCoordinatesShort(coords.lat, coords.lon);
   let resolvedCode: string | undefined = undefined;
 
+  const revController = new AbortController();
+  const revTimeoutId = setTimeout(
+    () => revController.abort(),
+    GEOCODING_FETCH_TIMEOUT_MS
+  );
   try {
     const revUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.lat}&lon=${coords.lon}&accept-language=${encodeURIComponent(
       language
     )}`;
     const revRes = await fetch(revUrl, {
+      signal: revController.signal,
       headers: { Accept: 'application/json' },
     });
     if (revRes.ok) {
@@ -219,6 +233,8 @@ export async function detectCurrentBrowserLocation(params: {
     }
   } catch {
     // Keep coordinate fallback
+  } finally {
+    clearTimeout(revTimeoutId);
   }
 
   return {
