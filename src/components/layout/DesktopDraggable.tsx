@@ -142,6 +142,19 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
   const closeTimerRef = useRef<number | null>(null);
   const persistTimerRef = useRef<number | null>(null);
   const lastAutoPersistKeyRef = useRef<string>('');
+  const onPositionResolvedRef = useRef(onPositionResolved);
+  onPositionResolvedRef.current = onPositionResolved;
+  const lastReportedRef = useRef<{
+    x: number;
+    y: number;
+    vw: number;
+    vh: number;
+  } | null>(null);
+  const lastResolvedPosRef = useRef<Point2D | null>(null);
+  const layoutBurstRef = useRef<{
+    windowStart: number;
+    count: number;
+  }>({ windowStart: 0, count: 0 });
 
   const [viewport, setViewport] = useState<{ width: number; height: number }>(
     () => ({
@@ -178,9 +191,19 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
       ? Boolean(storedPos && storedPos.isManualPosition === true)
       : Boolean(storedPos);
 
-  // Listen to layout changes from other elements
+  // Listen to layout changes from other elements (skipping self-triggered ticks)
   useEffect(() => {
-    const unsubscribe = subscribeToLayoutChanges(() => {
+    const unsubscribe = subscribeToLayoutChanges((sourceId) => {
+      if (sourceId === id) return;
+      const now = Date.now();
+      if (now - layoutBurstRef.current.windowStart > 120) {
+        layoutBurstRef.current = { windowStart: now, count: 1 };
+      } else {
+        layoutBurstRef.current.count += 1;
+        if (layoutBurstRef.current.count > 12) {
+          return;
+        }
+      }
       setLayoutTick((tick) => tick + 1);
     });
     return () => {
@@ -371,12 +394,18 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
   ]);
 
   void layoutTick;
-  const currentPos = computeResolvedPosition();
+  const computedPos = computeResolvedPosition();
+  const currentPos =
+    layoutBurstRef.current.count > 10 && lastResolvedPosRef.current && !dragPos
+      ? lastResolvedPosRef.current
+      : computedPos;
+  lastResolvedPosRef.current = currentPos;
 
   // Register our current rect in ACTIVE_LAYOUT_RECTS unless closing
   useEffect(() => {
     if (isClosing) {
       unregisterLayoutRect(id);
+      lastReportedRef.current = null;
       return;
     }
 
@@ -395,8 +424,25 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
       true
     );
 
-    if (onPositionResolved) {
-      onPositionResolved(currentPos, viewport);
+    const prevReported = lastReportedRef.current;
+    if (
+      onPositionResolvedRef.current &&
+      (!prevReported ||
+        prevReported.x !== currentPos.x ||
+        prevReported.y !== currentPos.y ||
+        prevReported.vw !== viewport.width ||
+        prevReported.vh !== viewport.height)
+    ) {
+      lastReportedRef.current = {
+        x: currentPos.x,
+        y: currentPos.y,
+        vw: viewport.width,
+        vh: viewport.height,
+      };
+      onPositionResolvedRef.current(
+        { x: currentPos.x, y: currentPos.y },
+        { width: viewport.width, height: viewport.height }
+      );
     }
 
     const changed =
@@ -407,10 +453,11 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
       Math.abs(existing.height - h) > 1;
 
     if (changed && !isDragging) {
-      notifyLayoutListeners();
+      notifyLayoutListeners(id);
     }
   }, [
-    currentPos,
+    currentPos.x,
+    currentPos.y,
     estimatedHeight,
     estimatedWidth,
     id,
@@ -418,8 +465,8 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     isDragging,
     measuredSize.height,
     measuredSize.width,
-    onPositionResolved,
-    viewport,
+    viewport.height,
+    viewport.width,
   ]);
 
   // Persist corrected coordinates into storage when auto-shifted (e.g. expand/collapse/viewport clamp/wrap)
@@ -684,7 +731,7 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
       lastAutoPersistKeyRef.current = `${id}:${xPct}:${yPct}`;
       setDragPos(null);
       updateElementPosition(id, { xPct, yPct, isManualPosition: true });
-      notifyLayoutListeners();
+      notifyLayoutListeners(id);
     } else {
       setDragPos(null);
     }

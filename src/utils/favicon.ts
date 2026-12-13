@@ -8,7 +8,7 @@ import { isSafeRasterDataUrl } from '../platform/imageUtils';
 import { isChromeExtensionEnv, safeJsonParse } from '../platform/storage';
 import { IconBackdropMode } from '../state/types';
 
-const FAVICON_CACHE_STORAGE_KEY = 'nexus_favicon_cache_v1';
+const FAVICON_CACHE_STORAGE_KEY = 'nexus_favicon_cache_v2';
 const MAX_CACHED_FAVICONS = 300;
 const FORBIDDEN_HOST_KEYS: ReadonlySet<string> = new Set([
   '__proto__',
@@ -140,6 +140,11 @@ function hydrateFaviconCacheIfNeeded(): void {
   isCacheHydrated = true;
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
+    try {
+      window.localStorage.removeItem('nexus_favicon_cache_v1');
+    } catch {
+      // Ignore cleanup errors
+    }
     const raw = window.localStorage.getItem(FAVICON_CACHE_STORAGE_KEY);
     if (!raw) return;
     const parsed: unknown = safeJsonParse(raw);
@@ -205,6 +210,16 @@ export function setCachedFaviconUrl(hostname: string, workingUrl: string): void 
     !workingUrl.startsWith('http://') &&
     !workingUrl.startsWith('chrome-extension://')
   ) {
+    return;
+  }
+  // Reject legacy low-res Google S2 sz=128 or broken Yandex v2 URLs from being pinned in v2 cache
+  if (
+    workingUrl.includes('www.google.com/s2/favicons') &&
+    workingUrl.includes('sz=128')
+  ) {
+    return;
+  }
+  if (workingUrl.includes('favicon.yandex.net/favicon/v2/')) {
     return;
   }
   hydrateFaviconCacheIfNeeded();
@@ -344,17 +359,26 @@ export function suggestTitleFromUrl(rawUrl: string): string {
 
 export interface FaviconCascadeSource {
   url: string;
-  kind: 'custom' | 'cached' | 'yandex' | 'google' | 'chrome-ext' | 'origin-ico';
+  kind:
+    | 'custom'
+    | 'cached'
+    | 'google'
+    | 'apple-touch-icon'
+    | 'ddg'
+    | 'chrome-ext'
+    | 'origin-ico'
+    | 'yandex';
 }
 
 /**
  * Build the strict, deduplicated fallback cascade of favicon sources for `<SiteFavicon />`:
  * 1. Custom uploaded raster icon (if provided and valid).
- * 2. Cached verified working URL for this hostname (if previously resolved), followed by:
- * 3. Yandex high-res favicon service (`size=128&stub=1` -> returns HTTP 404 instead of blank stub when missing).
- * 4. Reserve #1: Google S2 favicon service (`sz=128`).
- * 5. Reserve #2 (in Chrome MV3 Extension runtime): `chrome.runtime.getURL('/_favicon/?pageUrl=...&size=128')`.
- * 6. Reserve #3: Direct origin `https://{hostname}/favicon.ico`.
+ * 2. Cached verified HD URL for this hostname (if previously resolved), followed by:
+ * 3. Google S2 Favicon API (`sz=256` -> selects 180px-256px HD icons instead of upscaled 128px blobs).
+ * 4. Reserve #1: Direct origin `https://{hostname}/apple-touch-icon.png` (high-res touch icon).
+ * 5. Reserve #2: DuckDuckGo IP3 icon service (`https://icons.duckduckgo.com/ip3/{hostname}.ico`).
+ * 6. Reserve #3 (in Chrome MV3 Extension runtime): `chrome.runtime.getURL('/_favicon/?pageUrl=...&size=128')`.
+ * 7. Reserve #4: Direct origin `https://{hostname}/favicon.ico`.
  */
 export function buildFaviconCascade(params: {
   url: string;
@@ -401,25 +425,28 @@ export function buildFaviconCascade(params: {
     return sources;
   }
 
-  // If we already verified a working network favicon URL for this hostname, try it first
+  // If we already verified a working HD network favicon URL for this hostname, try it first
   const cachedUrl = getCachedFaviconUrl(hostname);
   if (cachedUrl) {
     pushSource(cachedUrl, 'cached');
   }
 
-  // 2. Primary high-res network icon: Google S2 Favicon API (128px)
+  // 2. Primary high-res network icon: Google S2 Favicon API at sz=256 (avoids sz=128 low-res upscaling)
   pushSource(
-    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=128`,
+    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=256`,
     'google'
   );
 
-  // 3. Reserve #1: Yandex Favicon API (size=128&stub=1)
+  // 3. Reserve #1: Direct origin Apple Touch Icon (180x180 when hosted)
+  pushSource(`https://${hostname}/apple-touch-icon.png`, 'apple-touch-icon');
+
+  // 4. Reserve #2: DuckDuckGo Favicon API
   pushSource(
-    `https://favicon.yandex.net/favicon/v2/https://${encodeURIComponent(hostname)}?size=128&stub=1`,
-    'yandex'
+    `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`,
+    'ddg'
   );
 
-  // 4. Reserve #2: Chrome Extension MV3 local `_favicon` API
+  // 5. Reserve #3: Chrome Extension MV3 local `_favicon` API
   const g = globalThis as unknown as {
     chrome?: {
       runtime?: {
@@ -438,7 +465,7 @@ export function buildFaviconCascade(params: {
     }
   }
 
-  // 5. Reserve #3: Direct origin /favicon.ico
+  // 6. Reserve #4: Direct origin /favicon.ico
   pushSource(`https://${hostname}/favicon.ico`, 'origin-ico');
 
   return sources;
@@ -557,12 +584,8 @@ export function classifyFaviconDisplay(input: {
     return 'full-bleed';
   }
 
-  // Classic small 16x16 / 32x32 favicons should never be stretched edge-to-edge
-  if (naturalWidth < 48 || naturalHeight < 48) {
-    return 'small-transparent';
-  }
-
-  if (sourceKind === 'origin-ico' && naturalWidth < 64) {
+  // Classic small 16x16 / 32x32 / 48x48 favicons should never be stretched edge-to-edge
+  if (naturalWidth < 64 || naturalHeight < 64) {
     return 'small-transparent';
   }
 

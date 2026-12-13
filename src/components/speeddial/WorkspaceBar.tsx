@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Plus,
   Pencil,
@@ -17,6 +17,8 @@ import { Workspace } from '../../state/types';
 import { SPEEDDIAL_ITEM_DRAG_MIME, TRASH_WORKSPACE_ID } from '../../state/domain';
 import { formatText } from '../../i18n';
 import { WorkspacePinModalMode } from '../workspaces/WorkspacePinModal';
+import { moveArrayItemIndex } from '../../utils/gridDnd';
+import { shouldBlockClickAfterDrag } from '../../utils/navigation';
 
 interface WorkspaceBarProps {
   onOpenPinModal?: (mode: WorkspacePinModalMode, workspace: Workspace) => void;
@@ -28,6 +30,40 @@ interface WorkspaceActionMenuState {
   y: number;
 }
 
+interface PendingTabDrag {
+  id: string;
+  displayName: string;
+  isActive: boolean;
+  isLocked: boolean;
+  startX: number;
+  startY: number;
+  pointerId: number;
+  grabOffsetX: number;
+  grabOffsetY: number;
+  centerOffsetX: number;
+  centerOffsetY: number;
+  width: number;
+  height: number;
+}
+
+interface ActiveTabDragSession {
+  id: string;
+  displayName: string;
+  isActive: boolean;
+  isLocked: boolean;
+  grabOffsetX: number;
+  grabOffsetY: number;
+  centerOffsetX: number;
+  centerOffsetY: number;
+  width: number;
+  height: number;
+  initialX: number;
+  initialY: number;
+}
+
+const TAB_DRAG_ACTIVATION_THRESHOLD_PX = 6;
+const TAB_SWAP_HYSTERESIS_PX = 6;
+
 export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) => {
   const {
     state,
@@ -36,6 +72,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
     setActiveWorkspace,
     addWorkspace,
     renameWorkspace,
+    commitWorkspacesOrder,
     deleteWorkspace,
     isWorkspaceCurrentlyLocked,
     lockWorkspace,
@@ -53,6 +90,88 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
   const [dropTargetWorkspaceId, setDropTargetWorkspaceId] = useState<string | null>(null);
   const [actionMenu, setActionMenu] = useState<WorkspaceActionMenuState | null>(null);
   const actionMenuRef = useRef<HTMLDivElement>(null);
+
+  const [dragSession, setDragSession] = useState<ActiveTabDragSession | null>(null);
+  const [previewWorkspaces, setPreviewWorkspaces] = useState<Workspace[] | null>(null);
+
+  const navRef = useRef<HTMLElement | null>(null);
+  const tabElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const prevFlipRectsRef = useRef<Map<string, DOMRect>>(new Map());
+  const floatingTabRef = useRef<HTMLDivElement | null>(null);
+  const pendingDragRef = useRef<PendingTabDrag | null>(null);
+  const dragSessionRef = useRef<ActiveTabDragSession | null>(null);
+  const initialWorkspacesRef = useRef<Workspace[]>([]);
+  const previewOrderRef = useRef<Workspace[]>([]);
+  const wasDraggedRef = useRef<boolean>(false);
+  const dragEndedAtRef = useRef<number>(0);
+  const dragResetTimerRef = useRef<number | null>(null);
+
+  const setTabElementRef = useCallback((id: string, el: HTMLDivElement | null) => {
+    if (el) {
+      tabElementsRef.current.set(id, el);
+    } else {
+      tabElementsRef.current.delete(id);
+    }
+  }, []);
+
+  const snapshotTabRects = useCallback(() => {
+    const rects = new Map<string, DOMRect>();
+    for (const [id, el] of tabElementsRef.current.entries()) {
+      rects.set(id, el.getBoundingClientRect());
+    }
+    prevFlipRectsRef.current = rects;
+  }, []);
+
+  const markTabDragCooldown = useCallback(() => {
+    dragEndedAtRef.current = Date.now();
+    if (dragResetTimerRef.current !== null) {
+      window.clearTimeout(dragResetTimerRef.current);
+    }
+    dragResetTimerRef.current = window.setTimeout(() => {
+      wasDraggedRef.current = false;
+      dragResetTimerRef.current = null;
+    }, 250);
+  }, []);
+
+  const cleanupGlobalDragStyles = useCallback(() => {
+    if (typeof document !== 'undefined') {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    }
+  }, []);
+
+  const cancelTabDrag = useCallback(() => {
+    pendingDragRef.current = null;
+    cleanupGlobalDragStyles();
+
+    const active = dragSessionRef.current;
+    if (active) {
+      const currentOrder = previewOrderRef.current;
+      const initialOrder = initialWorkspacesRef.current;
+      const orderChanged =
+        currentOrder.length === initialOrder.length &&
+        currentOrder.some((ws, idx) => ws.id !== initialOrder[idx]?.id);
+      if (orderChanged) {
+        snapshotTabRects();
+      } else {
+        prevFlipRectsRef.current.clear();
+      }
+      dragSessionRef.current = null;
+      previewOrderRef.current = [];
+      setDragSession(null);
+      setPreviewWorkspaces(null);
+      markTabDragCooldown();
+    }
+  }, [cleanupGlobalDragStyles, markTabDragCooldown, snapshotTabRects]);
+
+  useEffect(() => {
+    return () => {
+      cleanupGlobalDragStyles();
+      if (dragResetTimerRef.current !== null) {
+        window.clearTimeout(dragResetTimerRef.current);
+      }
+    };
+  }, [cleanupGlobalDragStyles]);
 
   useEffect(() => {
     if (!draggingSpeedDialItemId) {
@@ -83,6 +202,295 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
     };
   }, [actionMenu]);
 
+  // Smooth FLIP animation for displaced workspace tabs
+  useLayoutEffect(() => {
+    if (!state.settings.animationsEnabled) {
+      prevFlipRectsRef.current.clear();
+      return;
+    }
+
+    const prevRects = prevFlipRectsRef.current;
+    if (prevRects.size === 0) return;
+
+    const animatedElements: HTMLDivElement[] = [];
+    for (const [id, el] of tabElementsRef.current.entries()) {
+      const prevRect = prevRects.get(id);
+      if (!prevRect) continue;
+      const nextRect = el.getBoundingClientRect();
+      const dx = prevRect.left - nextRect.left;
+      const dy = prevRect.top - nextRect.top;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+        el.style.transition = 'none';
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        animatedElements.push(el);
+      }
+    }
+    prevFlipRectsRef.current = new Map();
+
+    if (animatedElements.length > 0) {
+      void animatedElements[0].offsetWidth;
+      requestAnimationFrame(() => {
+        for (const el of animatedElements) {
+          el.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+          el.style.transform = '';
+        }
+      });
+    }
+  }, [previewWorkspaces, dragSession, state.settings.animationsEnabled]);
+
+  // Global pointer & keyboard lifecycle for workspace tab reordering
+  useEffect(() => {
+    const positionFloatingTab = (
+      clientX: number,
+      clientY: number,
+      session: ActiveTabDragSession
+    ) => {
+      const el = floatingTabRef.current;
+      if (!el) return;
+      const x = clientX - session.grabOffsetX;
+      const y = clientY - session.grabOffsetY;
+      el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const pending = pendingDragRef.current;
+      let session = dragSessionRef.current;
+
+      if (!session && pending) {
+        if (e.pointerId !== pending.pointerId) return;
+        const dist = Math.hypot(
+          e.clientX - pending.startX,
+          e.clientY - pending.startY
+        );
+        if (dist < TAB_DRAG_ACTIVATION_THRESHOLD_PX) return;
+
+        initialWorkspacesRef.current = state.workspaces;
+        previewOrderRef.current = state.workspaces;
+
+        const nextSession: ActiveTabDragSession = {
+          id: pending.id,
+          displayName: pending.displayName,
+          isActive: pending.isActive,
+          isLocked: pending.isLocked,
+          grabOffsetX: pending.grabOffsetX,
+          grabOffsetY: pending.grabOffsetY,
+          centerOffsetX: pending.centerOffsetX,
+          centerOffsetY: pending.centerOffsetY,
+          width: pending.width,
+          height: pending.height,
+          initialX: e.clientX,
+          initialY: e.clientY,
+        };
+
+        pendingDragRef.current = null;
+        dragSessionRef.current = nextSession;
+        wasDraggedRef.current = true;
+        dragEndedAtRef.current = Date.now();
+        setActionMenu(null);
+
+        if (typeof document !== 'undefined') {
+          document.body.style.cursor = 'grabbing';
+          document.body.style.userSelect = 'none';
+        }
+        setPreviewWorkspaces(state.workspaces);
+        setDragSession(nextSession);
+        session = nextSession;
+      }
+
+      if (!session) return;
+
+      positionFloatingTab(e.clientX, e.clientY, session);
+
+      const navEl = navRef.current;
+      if (!navEl) return;
+
+      const currentOrder = previewOrderRef.current;
+      const nonTrashList = currentOrder.filter(
+        (ws) => ws.id !== TRASH_WORKSPACE_ID
+      );
+      if (nonTrashList.length <= 1) return;
+
+      const currentIdx = nonTrashList.findIndex((ws) => ws.id === session.id);
+      if (currentIdx === -1) return;
+
+      const curEl = tabElementsRef.current.get(session.id);
+      if (!curEl) return;
+
+      const navRect = navEl.getBoundingClientRect();
+      const localCenterX = e.clientX - session.centerOffsetX - navRect.left;
+      const localCenterY = e.clientY - session.centerOffsetY - navRect.top;
+
+      const curCenterY = curEl.offsetTop + curEl.offsetHeight / 2;
+      const curH = curEl.offsetHeight;
+
+      let bestForwardIdx: number | null = null;
+      let bestBackwardIdx: number | null = null;
+      let bestCrossRowIdx: number | null = null;
+      let bestCrossRowDist = Number.POSITIVE_INFINITY;
+
+      for (let j = 0; j < nonTrashList.length; j += 1) {
+        if (j === currentIdx) continue;
+        const candEl = tabElementsRef.current.get(nonTrashList[j].id);
+        if (!candEl) continue;
+
+        const candCenterX = candEl.offsetLeft + candEl.offsetWidth / 2;
+        const candCenterY = candEl.offsetTop + candEl.offsetHeight / 2;
+        const candH = candEl.offsetHeight;
+
+        const sameRow =
+          Math.abs(candCenterY - curCenterY) <= Math.max(candH, curH) * 0.6;
+
+        if (sameRow) {
+          if (
+            j > currentIdx &&
+            localCenterX > candCenterX + TAB_SWAP_HYSTERESIS_PX
+          ) {
+            bestForwardIdx =
+              bestForwardIdx === null ? j : Math.max(bestForwardIdx, j);
+          } else if (
+            j < currentIdx &&
+            localCenterX < candCenterX - TAB_SWAP_HYSTERESIS_PX
+          ) {
+            bestBackwardIdx =
+              bestBackwardIdx === null ? j : Math.min(bestBackwardIdx, j);
+          }
+        } else if (
+          Math.abs(localCenterY - candCenterY) <=
+          candH * 0.55
+        ) {
+          const dx = Math.abs(localCenterX - candCenterX);
+          if (dx < bestCrossRowDist) {
+            bestCrossRowDist = dx;
+            bestCrossRowIdx = j;
+          }
+        }
+      }
+
+      const nextIdx =
+        bestCrossRowIdx ?? bestForwardIdx ?? bestBackwardIdx ?? currentIdx;
+
+      if (nextIdx !== currentIdx) {
+        snapshotTabRects();
+        const nextNonTrash = moveArrayItemIndex(
+          nonTrashList,
+          currentIdx,
+          nextIdx
+        );
+        const trashList = currentOrder.filter(
+          (ws) => ws.id === TRASH_WORKSPACE_ID
+        );
+        const nextOrder = [...nextNonTrash, ...trashList];
+        previewOrderRef.current = nextOrder;
+        setPreviewWorkspaces(nextOrder);
+      }
+    };
+
+    const handlePointerUp = (e: PointerEvent) => {
+      const pending = pendingDragRef.current;
+      if (pending && e.pointerId === pending.pointerId) {
+        pendingDragRef.current = null;
+      }
+
+      const session = dragSessionRef.current;
+      if (!session) return;
+
+      cleanupGlobalDragStyles();
+
+      const finalOrder = previewOrderRef.current;
+      const initialOrder = initialWorkspacesRef.current;
+      const orderChanged =
+        finalOrder.length === initialOrder.length &&
+        finalOrder.some((ws, idx) => ws.id !== initialOrder[idx]?.id);
+
+      dragSessionRef.current = null;
+      previewOrderRef.current = [];
+      prevFlipRectsRef.current.clear();
+
+      setDragSession(null);
+      setPreviewWorkspaces(null);
+      markTabDragCooldown();
+
+      if (orderChanged) {
+        const orderedNonTrashIds = finalOrder
+          .filter((ws) => ws.id !== TRASH_WORKSPACE_ID)
+          .map((ws) => ws.id);
+        commitWorkspacesOrder(orderedNonTrashIds);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        (dragSessionRef.current || pendingDragRef.current)
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        cancelTabDrag();
+      }
+    };
+
+    const handleWindowBlur = () => {
+      if (dragSessionRef.current || pendingDragRef.current) {
+        cancelTabDrag();
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handleWindowBlur);
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('blur', handleWindowBlur);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handleWindowBlur);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, [
+    state.workspaces,
+    cancelTabDrag,
+    cleanupGlobalDragStyles,
+    commitWorkspacesOrder,
+    markTabDragCooldown,
+    snapshotTabRects,
+  ]);
+
+  const handleTabPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    ws: Workspace,
+    meta: { displayName: string; isActive: boolean; isLocked: boolean }
+  ) => {
+    if (e.button !== 0) return;
+    if (ws.id === TRASH_WORKSPACE_ID) return;
+    if (editingId !== null || isCreating) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-no-tab-drag="true"]')) return;
+
+    const pillEl =
+      e.currentTarget.querySelector<HTMLElement>(
+        `[data-workspace-drop-id="${ws.id}"]`
+      ) ?? e.currentTarget;
+    const pillRect = pillEl.getBoundingClientRect();
+
+    pendingDragRef.current = {
+      id: ws.id,
+      displayName: meta.displayName,
+      isActive: meta.isActive,
+      isLocked: meta.isLocked,
+      startX: e.clientX,
+      startY: e.clientY,
+      pointerId: e.pointerId,
+      grabOffsetX: e.clientX - pillRect.left,
+      grabOffsetY: e.clientY - pillRect.top,
+      centerOffsetX: e.clientX - (pillRect.left + pillRect.width / 2),
+      centerOffsetY: e.clientY - (pillRect.top + pillRect.height / 2),
+      width: pillRect.width,
+      height: pillRect.height,
+    };
+  };
+
   const isSpeedDialDragEvent = (dt: DataTransfer | null): boolean => {
     const types = dt ? Array.from(dt.types) : [];
     if (types.includes(SPEEDDIAL_ITEM_DRAG_MIME)) {
@@ -104,9 +512,11 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
   ) => {
     if (!isSpeedDialDragEvent(e.dataTransfer)) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = isWorkspaceCurrentlyLocked(workspaceId)
-      ? 'none'
-      : 'move';
+    if (isWorkspaceCurrentlyLocked(workspaceId)) {
+      e.dataTransfer.dropEffect = 'none';
+    } else {
+      e.dataTransfer.dropEffect = 'move';
+    }
     if (!isActive) {
       setDropTargetWorkspaceId(workspaceId);
     }
@@ -119,9 +529,11 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
   ) => {
     if (!isSpeedDialDragEvent(e.dataTransfer)) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = isWorkspaceCurrentlyLocked(workspaceId)
-      ? 'none'
-      : 'move';
+    if (isWorkspaceCurrentlyLocked(workspaceId)) {
+      e.dataTransfer.dropEffect = 'none';
+    } else {
+      e.dataTransfer.dropEffect = 'move';
+    }
     if (!isActive && dropTargetWorkspaceId !== workspaceId) {
       setDropTargetWorkspaceId(workspaceId);
     }
@@ -191,7 +603,9 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
     setActionMenu({ workspaceId, x: clampedX, y: clampedY });
   };
 
-  const nonTrashWorkspacesCount = state.workspaces.filter(
+  const visibleWorkspaces = previewWorkspaces ?? state.workspaces;
+
+  const nonTrashWorkspacesCount = visibleWorkspaces.filter(
     (w) => w.id !== TRASH_WORKSPACE_ID
   ).length;
 
@@ -205,10 +619,11 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
   return (
     <div className="flex items-center justify-center flex-wrap gap-1.5">
       <nav
+        ref={navRef}
         aria-label={t.app.workspacesAria}
-        className="macos-glass inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-2xl max-w-full"
+        className="relative macos-glass inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-2xl max-w-full"
       >
-        {state.workspaces.map((ws) => {
+        {visibleWorkspaces.map((ws) => {
           const isTrash = ws.id === TRASH_WORKSPACE_ID;
           const displayName = isTrash ? t.workspaces.trashName : ws.name;
           const isActive = ws.id === activeWorkspace.id;
@@ -218,6 +633,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
             !isActive &&
             (dropTargetWorkspaceId === ws.id || hoveredWorkspaceDropId === ws.id);
           const isDropBlocked = isDropTarget && isLocked;
+          const isBeingDragged = dragSession?.id === ws.id;
 
           if (editingId === ws.id && !isTrash) {
             return (
@@ -253,7 +669,27 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
           }
 
           return (
-            <div key={ws.id} className="group relative flex items-center">
+            <div
+              key={ws.id}
+              ref={(el) => setTabElementRef(ws.id, el)}
+              onPointerDown={(e) =>
+                handleTabPointerDown(e, ws, { displayName, isActive, isLocked })
+              }
+              onDragStart={(e) => e.preventDefault()}
+              data-workspace-slot-id={ws.id}
+              className="group relative flex items-center select-none touch-none"
+            >
+              {isBeingDragged && (
+                <div
+                  aria-hidden="true"
+                  data-testid={`workspace-tab-placeholder-${ws.id}`}
+                  style={{
+                    borderColor: 'var(--accent)',
+                    backgroundColor: 'var(--accent-soft)',
+                  }}
+                  className="absolute inset-0 rounded-xl border-2 border-dashed opacity-75 pointer-events-none"
+                />
+              )}
               <button
                 type="button"
                 data-workspace-drop-id={ws.id}
@@ -261,9 +697,29 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
                 data-drop-active={isDropTarget ? 'true' : 'false'}
                 data-protected={isProtected ? 'true' : 'false'}
                 data-locked={isLocked ? 'true' : 'false'}
-                onClick={() => setActiveWorkspace(ws.id)}
+                onClick={() => {
+                  if (
+                    shouldBlockClickAfterDrag(
+                      wasDraggedRef.current,
+                      dragEndedAtRef.current,
+                      Date.now()
+                    )
+                  ) {
+                    return;
+                  }
+                  setActiveWorkspace(ws.id);
+                }}
                 onDoubleClick={() => {
                   if (isTrash) return;
+                  if (
+                    shouldBlockClickAfterDrag(
+                      wasDraggedRef.current,
+                      dragEndedAtRef.current,
+                      Date.now()
+                    )
+                  ) {
+                    return;
+                  }
                   setEditingId(ws.id);
                   setEditingName(ws.name);
                 }}
@@ -292,7 +748,9 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
                         }
                       : undefined
                 }
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5 select-none ${
+                  isBeingDragged ? 'opacity-0 pointer-events-none' : ''
+                } ${
                   isDropTarget
                     ? 'scale-105 macos-text-primary shadow-md'
                     : isActive
@@ -325,6 +783,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
               {isProtected && !isLocked && (
                 <button
                   type="button"
+                  data-no-tab-drag="true"
                   data-testid={`workspace-lock-now-${ws.id}`}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -332,7 +791,9 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
                   }}
                   title={t.workspaceLock.protectedTabBadgeUnlocked}
                   aria-label={`${t.workspaceLock.lockNow}: ${ws.name}`}
-                  className="p-1 rounded-lg opacity-80 hover:opacity-100 macos-row-hover transition-opacity cursor-pointer"
+                  className={`p-1 rounded-lg opacity-80 hover:opacity-100 macos-row-hover transition-opacity cursor-pointer ${
+                    isBeingDragged ? 'opacity-0 pointer-events-none' : ''
+                  }`}
                 >
                   <LockOpen className="w-3 h-3 text-emerald-500 dark:text-emerald-400" />
                 </button>
@@ -341,7 +802,10 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
               {/* Inline options menu button (also available via right-click) */}
               {!isTrash && (
                 <div
+                  data-no-tab-drag="true"
                   className={`items-center gap-0.5 ${
+                    isBeingDragged ? 'opacity-0 pointer-events-none' : ''
+                  } ${
                     isActive
                       ? 'flex pr-0.5'
                       : 'hidden group-hover:flex group-focus-within:flex pr-0.5'
@@ -349,6 +813,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
                 >
                   <button
                     type="button"
+                    data-no-tab-drag="true"
                     data-testid={`workspace-menu-btn-${ws.id}`}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -414,6 +879,32 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
           </button>
         )}
       </nav>
+
+      {/* Crisp Floating Ghost Pill Under Cursor During Tab Drag */}
+      {dragSession && (
+        <div
+          ref={floatingTabRef}
+          data-testid="workspace-dragging-ghost"
+          style={{
+            transform: `translate3d(${
+              dragSession.initialX - dragSession.grabOffsetX
+            }px, ${dragSession.initialY - dragSession.grabOffsetY}px, 0)`,
+            minWidth: `${dragSession.width}px`,
+            height: `${dragSession.height}px`,
+            filter: 'drop-shadow(0 12px 24px rgba(0, 0, 0, 0.36))',
+          }}
+          className={`fixed top-0 left-0 z-50 pointer-events-none select-none will-change-transform px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border inline-flex items-center justify-center gap-1.5 scale-105 ${
+            dragSession.isActive
+              ? 'border-transparent macos-accent-bg'
+              : 'macos-modal-surface macos-border-strong macos-text-primary'
+          }`}
+        >
+          {dragSession.isLocked && (
+            <Lock className="w-3 h-3 shrink-0 opacity-85" aria-hidden="true" />
+          )}
+          <span>{dragSession.displayName}</span>
+        </div>
+      )}
 
       {/* Workspace Context & Security Actions Popover */}
       {actionMenu && menuTargetWorkspace && (

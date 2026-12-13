@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IconBackdropMode } from '../../state/types';
 import {
   analyzeImagePixelStats,
@@ -33,13 +33,24 @@ export interface SiteFaviconProps {
   }) => void;
 }
 
+const HD_MIN_DIMENSION = 64;
+const TINY_ICON_MAX_DIMENSION = 24;
+
+interface BestLowResCandidate {
+  url: string;
+  kind: FaviconCascadeSource['kind'];
+  area: number;
+  isTiny: boolean;
+}
+
 const sessionContentKindCache = new Map<string, FaviconContentKind>();
+const sessionTinyIconCache = new Map<string, boolean>();
 
 /**
  * Smart macOS Squircle site icon component (`<SiteFavicon />`) with:
  * - Zero harsh white backgrounds or borders
  * - `macos-squircle` (`border-radius: 22%`, `overflow: hidden`) + soft `drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))`
- * - Full-bleed edge-to-edge rendering for large site logos
+ * - Full-bleed edge-to-edge rendering for large site logos (`>= 64px`)
  * - Delicate theme-tinted glass backing (`--surface-card` + `blur(12px)` + `--border-subtle`)
  *   for small/transparent favicons, letter monograms, or when `backdropMode === 'glass'`
  */
@@ -82,50 +93,81 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
     const first = cascade[0]?.url;
     return (first && sessionContentKindCache.get(first)) || 'full-bleed';
   });
+  const [isTinyRaster, setIsTinyRaster] = useState<boolean>(() => {
+    const first = cascade[0]?.url;
+    return Boolean(first && sessionTinyIconCache.get(first));
+  });
+  const [exhaustedLowResFallback, setExhaustedLowResFallback] =
+    useState<BestLowResCandidate | null>(null);
+
+  const bestLowResRef = useRef<BestLowResCandidate | null>(null);
+  const onStatusChangeRef = useRef(onStatusChange);
+  onStatusChangeRef.current = onStatusChange;
 
   useEffect(() => {
+    bestLowResRef.current = null;
+    setExhaustedLowResFallback(null);
     setAttemptIndex(0);
     const first = cascade[0]?.url;
     setImageLoaded(first ? isFaviconImageLoadedInSession(first) : false);
     setContentKind(
       (first && sessionContentKindCache.get(first)) || 'full-bleed'
     );
-  }, [cascadeSignature, cascade]);
+    setIsTinyRaster(Boolean(first && sessionTinyIconCache.get(first)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cascadeSignature]);
 
   const activeSource: FaviconCascadeSource | undefined = cascade[attemptIndex];
+  const effectiveUrl = activeSource?.url ?? exhaustedLowResFallback?.url;
+  const effectiveKind = activeSource?.kind ?? exhaustedLowResFallback?.kind;
+  const hasLowResFallback = Boolean(exhaustedLowResFallback);
+
   const monogram = useMemo(() => getMonogramFallback(title, url), [title, url]);
 
   useEffect(() => {
-    if (!onStatusChange) return;
-    if (!activeSource) {
-      onStatusChange({ mode: 'monogram' });
-    } else if (imageLoaded) {
-      onStatusChange({
-        mode: activeSource.kind === 'custom' ? 'custom' : 'auto-image',
-        activeUrl: activeSource.url,
-        sourceKind: activeSource.kind,
+    const notifyStatus = onStatusChangeRef.current;
+    if (!notifyStatus) return;
+    if (!effectiveUrl || !effectiveKind) {
+      notifyStatus({ mode: 'monogram' });
+    } else if (imageLoaded || hasLowResFallback) {
+      notifyStatus({
+        mode: effectiveKind === 'custom' ? 'custom' : 'auto-image',
+        activeUrl: effectiveUrl,
+        sourceKind: effectiveKind,
       });
     }
-  }, [activeSource, imageLoaded, onStatusChange]);
+  }, [effectiveUrl, effectiveKind, imageLoaded, hasLowResFallback]);
 
   const advanceToNextSource = () => {
-    setAttemptIndex((prev) => {
-      const next = prev + 1;
-      const nextUrl = cascade[next]?.url;
-      setImageLoaded(nextUrl ? isFaviconImageLoadedInSession(nextUrl) : false);
-      setContentKind(
-        (nextUrl && sessionContentKindCache.get(nextUrl)) || 'full-bleed'
-      );
-      return next;
-    });
+    const next = attemptIndex + 1;
+    setAttemptIndex(next);
+    if (next >= cascade.length) {
+      if (bestLowResRef.current) {
+        setExhaustedLowResFallback(bestLowResRef.current);
+        setContentKind('small-transparent');
+        setIsTinyRaster(bestLowResRef.current.isTiny);
+        setImageLoaded(true);
+      }
+      return;
+    }
+    const nextUrl = cascade[next]?.url;
+    setImageLoaded(nextUrl ? isFaviconImageLoadedInSession(nextUrl) : false);
+    setContentKind(
+      (nextUrl && sessionContentKindCache.get(nextUrl)) || 'full-bleed'
+    );
+    setIsTinyRaster(Boolean(nextUrl && sessionTinyIconCache.get(nextUrl)));
   };
 
-  const isCustom = activeSource?.kind === 'custom';
+  const isCustom = effectiveKind === 'custom';
+  const effectiveLoaded = Boolean(exhaustedLowResFallback) || imageLoaded;
 
-  const presentationState: FaviconPresentationState = !activeSource
+  const presentationState: FaviconPresentationState =
+    !effectiveUrl || !effectiveKind
     ? 'monogram'
-    : imageLoaded
-      ? contentKind
+    : effectiveLoaded
+      ? exhaustedLowResFallback
+        ? 'small-transparent'
+        : contentKind
       : 'loading';
 
   const presentation = resolveSiteIconPresentation({
@@ -158,7 +200,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
         };
 
   // Final offline / fallback state: delicate glass monogram squircle (no harsh white border)
-  if (!activeSource) {
+  if (!effectiveUrl || !effectiveKind) {
     return (
       <div
         data-testid={testId}
@@ -176,21 +218,32 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
     );
   }
 
+  const containScaleClass =
+    (exhaustedLowResFallback?.isTiny ?? isTinyRaster)
+      ? 'w-[44%] h-[44%]'
+      : 'w-[66%] h-[66%]';
+
   return (
     <div
       data-testid={testId}
       data-favicon-mode={
-        imageLoaded ? (isCustom ? 'custom' : 'auto-image') : 'loading'
+        effectiveLoaded ? (isCustom ? 'custom' : 'auto-image') : 'loading'
       }
-      data-favicon-kind={activeSource.kind}
-      data-favicon-content={imageLoaded ? contentKind : 'loading'}
+      data-favicon-kind={effectiveKind}
+      data-favicon-content={
+        effectiveLoaded
+          ? exhaustedLowResFallback
+            ? 'small-transparent'
+            : contentKind
+          : 'loading'
+      }
       data-backdrop-mode={backdropMode}
       data-glass-backing={presentation.useGlassContainer ? 'true' : 'false'}
       className={`${sizeClass} relative macos-squircle overflow-hidden flex items-center justify-center shrink-0 select-none transition-transform duration-150`}
       style={containerStyle}
     >
       {/* Subtle monogram underlayer while image loads */}
-      {!imageLoaded && (
+      {!effectiveLoaded && (
         <span
           aria-hidden="true"
           className={`font-semibold tracking-tight ${iconScaleClass}`}
@@ -203,8 +256,8 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
       )}
 
       <img
-        key={activeSource.url}
-        src={activeSource.url}
+        key={effectiveUrl}
+        src={effectiveUrl}
         alt=""
         aria-hidden="true"
         draggable={false}
@@ -213,37 +266,88 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
         className={
           presentation.fillMode === 'cover'
             ? `w-full h-full object-cover pointer-events-none select-none transition-opacity duration-150 ${
-                imageLoaded ? 'opacity-100' : 'opacity-0 absolute inset-0'
+                effectiveLoaded ? 'opacity-100' : 'opacity-0 absolute inset-0'
               }`
-            : `w-[66%] h-[66%] object-contain rounded-[16%] pointer-events-none select-none transition-opacity duration-150 ${
-                imageLoaded ? 'opacity-100' : 'opacity-0 absolute'
+            : `${containScaleClass} object-contain rounded-[16%] pointer-events-none select-none transition-opacity duration-150 ${
+                effectiveLoaded ? 'opacity-100' : 'opacity-0 absolute'
               }`
         }
         onLoad={(e) => {
+          if (exhaustedLowResFallback) {
+            setImageLoaded(true);
+            return;
+          }
           const img = e.currentTarget;
           // Guard against 1x1 blank tracking pixels
           if (!isCustom && img.naturalWidth <= 1 && img.naturalHeight <= 1) {
             advanceToNextSource();
             return;
           }
+
+          const isLowResNetwork =
+            !isCustom &&
+            (img.naturalWidth < HD_MIN_DIMENSION ||
+              img.naturalHeight < HD_MIN_DIMENSION);
+
+          if (isLowResNetwork) {
+            const area = img.naturalWidth * img.naturalHeight;
+            const isTiny =
+              img.naturalWidth <= TINY_ICON_MAX_DIMENSION &&
+              img.naturalHeight <= TINY_ICON_MAX_DIMENSION;
+            const prevBest = bestLowResRef.current;
+            if (!prevBest || area > prevBest.area) {
+              bestLowResRef.current = {
+                url: effectiveUrl,
+                kind: effectiveKind,
+                area,
+                isTiny,
+              };
+            }
+            if (attemptIndex + 1 < cascade.length) {
+              // Try remaining higher-resolution providers before settling on <64px
+              advanceToNextSource();
+              return;
+            }
+            const winner = bestLowResRef.current;
+            if (winner && winner.url !== effectiveUrl) {
+              setExhaustedLowResFallback(winner);
+              setAttemptIndex(cascade.length);
+              setContentKind('small-transparent');
+              setIsTinyRaster(winner.isTiny);
+              setImageLoaded(true);
+              return;
+            }
+            setContentKind('small-transparent');
+            setIsTinyRaster(isTiny);
+            setImageLoaded(true);
+            return;
+          }
+
           const pixelStats = analyzeImagePixelStats(img);
           const detectedKind = classifyFaviconDisplay({
             naturalWidth: img.naturalWidth,
             naturalHeight: img.naturalHeight,
             isCustom,
-            sourceKind: activeSource.kind,
+            sourceKind: effectiveKind,
             pixelStats,
           });
 
-          sessionContentKindCache.set(activeSource.url, detectedKind);
-          markFaviconImageLoadedInSession(activeSource.url);
+          sessionContentKindCache.set(effectiveUrl, detectedKind);
+          sessionTinyIconCache.set(effectiveUrl, false);
+          markFaviconImageLoadedInSession(effectiveUrl);
           if (!isCustom && hostname) {
-            setCachedFaviconUrl(hostname, activeSource.url);
+            setCachedFaviconUrl(hostname, effectiveUrl);
           }
+          setIsTinyRaster(false);
           setContentKind(detectedKind);
           setImageLoaded(true);
         }}
         onError={() => {
+          if (exhaustedLowResFallback) {
+            setExhaustedLowResFallback(null);
+            setImageLoaded(false);
+            return;
+          }
           advanceToNextSource();
         }}
       />

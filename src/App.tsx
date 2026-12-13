@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Settings,
   Layers,
@@ -123,6 +123,14 @@ const NexusTabDesktop: React.FC = () => {
   const [topSearchReserveBottom, setTopSearchReserveBottom] = useState<
     number | null
   >(null);
+  const handleTopReserveBottomChange = useCallback(
+    (bottomPx: number | null) => {
+      setTopSearchReserveBottom((prev) =>
+        prev === bottomPx ? prev : bottomPx
+      );
+    },
+    []
+  );
 
   useEffect(() => {
     if (isActiveWorkspaceLocked) {
@@ -388,11 +396,7 @@ const NexusTabDesktop: React.FC = () => {
         <SearchBar
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
-          onTopReserveBottomChange={(bottomPx) => {
-            setTopSearchReserveBottom((prev) =>
-              prev === bottomPx ? prev : bottomPx
-            );
-          }}
+          onTopReserveBottomChange={handleTopReserveBottomChange}
         />
       )}
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applySpeedDialItemsOrder,
+  applyWorkspacesOrder,
   clampWidgetPosition,
   convertCelsius,
   convertCurrencyAmount,
@@ -18,6 +19,7 @@ import {
   moveSpeedDialItemToWorkspace,
   normalizeUrl,
   reorderSpeedDialItems,
+  reorderWorkspaces,
   SPEEDDIAL_ITEM_DRAG_MIME,
 } from './domain';
 import {
@@ -450,24 +452,35 @@ test('favicon cascade, URL normalization, domain title suggestion, wider search 
   assert.equal(suggestTitleFromUrl('habr.com'), 'Хабр');
   assert.equal(suggestTitleFromUrl('my-cool-store.co.uk'), 'My Cool Store');
 
-  // 3. Multi-provider favicon cascade order
+  // 3. Multi-provider high-resolution favicon cascade order
   const cascade = buildFaviconCascade({
     url: 'ozon.ru',
     isExtensionRuntime: false,
   });
-  assert.equal(cascade.length, 3);
+  assert.equal(cascade.length, 4);
   assert.equal(cascade[0].kind, 'google');
   assert.equal(
     cascade[0].url,
-    'https://www.google.com/s2/favicons?domain=ozon.ru&sz=128'
+    'https://www.google.com/s2/favicons?domain=ozon.ru&sz=256'
   );
-  assert.equal(cascade[1].kind, 'yandex');
-  assert.equal(
-    cascade[1].url,
-    'https://favicon.yandex.net/favicon/v2/https://ozon.ru?size=128&stub=1'
+  assert.equal(cascade[1].kind, 'apple-touch-icon');
+  assert.equal(cascade[1].url, 'https://ozon.ru/apple-touch-icon.png');
+  assert.equal(cascade[2].kind, 'ddg');
+  assert.equal(cascade[2].url, 'https://icons.duckduckgo.com/ip3/ozon.ru.ico');
+  assert.equal(cascade[3].kind, 'origin-ico');
+  assert.equal(cascade[3].url, 'https://ozon.ru/favicon.ico');
+
+  // Legacy sz=128 or broken Yandex v2 URLs must not be pinned in v2 cache
+  setCachedFaviconUrl(
+    'legacy-test.example',
+    'https://www.google.com/s2/favicons?domain=legacy-test.example&sz=128'
   );
-  assert.equal(cascade[2].kind, 'origin-ico');
-  assert.equal(cascade[2].url, 'https://ozon.ru/favicon.ico');
+  assert.equal(getCachedFaviconUrl('legacy-test.example'), null);
+  setCachedFaviconUrl(
+    'legacy-test.example',
+    'https://favicon.yandex.net/favicon/v2/https://legacy-test.example?size=128&stub=1'
+  );
+  assert.equal(getCachedFaviconUrl('legacy-test.example'), null);
 
   const customDataUrl =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -843,6 +856,15 @@ test('borderless Speed Dial icons, smart small/transparent favicon classificatio
     classifyFaviconDisplay({
       naturalWidth: 32,
       naturalHeight: 32,
+      isCustom: false,
+      sourceKind: 'google',
+    }),
+    'small-transparent'
+  );
+  assert.equal(
+    classifyFaviconDisplay({
+      naturalWidth: 48,
+      naturalHeight: 48,
       isCustom: false,
       sourceKind: 'google',
     }),
@@ -4408,9 +4430,9 @@ test('Web Crypto workspace PIN protection: PBKDF2 210k AES-256-GCM roundtrip, wr
   const itemToMove = baseState.workspaces[0].items[0].id;
   const blockedMove = moveSpeedDialItemToWorkspace(
     stripped.workspaces,
-    itemToMove,
     sourceId,
     protectedWsId,
+    itemToMove,
     new Set()
   );
   assert.equal(blockedMove.moved, false);
@@ -4418,9 +4440,9 @@ test('Web Crypto workspace PIN protection: PBKDF2 210k AES-256-GCM roundtrip, wr
 
   const allowedMove = moveSpeedDialItemToWorkspace(
     unstrippedState.workspaces,
-    itemToMove,
     sourceId,
     protectedWsId,
+    itemToMove,
     new Set([protectedWsId])
   );
   assert.equal(allowedMove.moved, true);
@@ -4455,13 +4477,16 @@ test('Web Crypto workspace PIN protection: PBKDF2 210k AES-256-GCM roundtrip, wr
 
   const sampleBundle: ParsedImportBundle = {
     format: 'chrome-bookmarks',
+    skippedUnsafeUrls: 0,
     folders: [
       {
         id: 'imp-1',
         title: 'Bar',
-        isSpeedDial: false,
-        bookmarks: [{ title: 'Imported', url: 'https://imported.example.com' }],
+        bookmarks: [
+          { id: 'bm-imp-1', title: 'Imported', url: 'https://imported.example.com' },
+        ],
         children: [],
+        totalBookmarkCount: 1,
       },
     ],
   };
@@ -4491,6 +4516,92 @@ test('Web Crypto workspace PIN protection: PBKDF2 210k AES-256-GCM roundtrip, wr
     assert.equal(forbiddenBrands.test(JSON.stringify(lockDict)), false);
   }
 });
+
+test('workspace tab drag reordering keeps Trash pinned last, preserves PIN encryption, and blocks popup saves into Trash', async () => {
+  const payload = await encryptWorkspaceItems(
+    [
+      {
+        id: 'bm-secret',
+        type: 'bookmark',
+        title: 'Secret',
+        url: 'https://secret.example.com',
+      },
+    ],
+    '1234'
+  );
+
+  const workspaces: Workspace[] = [
+    { id: 'ws-main', name: 'Главное', icon: 'compass', items: [] },
+    { id: 'ws-work', name: 'Работа', icon: 'briefcase', items: [] },
+    { id: 'ws-ai', name: 'Нейросети', icon: 'sparkles', items: [] },
+    {
+      id: 'ws-media',
+      name: 'Медиа',
+      icon: 'film',
+      isProtected: true,
+      encryptedPayload: payload,
+      items: [],
+    },
+    { id: TRASH_WORKSPACE_ID, name: 'Корзина', icon: 'trash', items: [] },
+  ];
+
+  // 1. Move first tab across protected tab to last user slot — Trash remains pinned at end
+  const movedFirstRight = reorderWorkspaces(workspaces, 'ws-main', 'ws-media');
+  assert.deepEqual(
+    movedFirstRight.map((w) => w.id),
+    ['ws-work', 'ws-ai', 'ws-media', 'ws-main', TRASH_WORKSPACE_ID]
+  );
+
+  // Preserves protected workspace crypto payload unchanged
+  const movedMedia = movedFirstRight.find((w) => w.id === 'ws-media');
+  assert.equal(movedMedia?.isProtected, true);
+  assert.deepEqual(movedMedia?.encryptedPayload, payload);
+
+  // 2. Dragging or targeting Trash is ignored completely
+  assert.equal(
+    reorderWorkspaces(workspaces, TRASH_WORKSPACE_ID, 'ws-main'),
+    workspaces
+  );
+  assert.equal(
+    reorderWorkspaces(workspaces, 'ws-main', TRASH_WORKSPACE_ID),
+    workspaces
+  );
+
+  // 3. applyWorkspacesOrder ignores ws-trash in orderedIds and appends Trash at end
+  const explicit = applyWorkspacesOrder(workspaces, [
+    TRASH_WORKSPACE_ID,
+    'ws-ai',
+    'ws-main',
+    'ws-media',
+    'ws-work',
+  ]);
+  assert.deepEqual(
+    explicit.map((w) => w.id),
+    ['ws-ai', 'ws-main', 'ws-media', 'ws-work', TRASH_WORKSPACE_ID]
+  );
+
+  // Same order returns identical reference
+  assert.equal(
+    applyWorkspacesOrder(workspaces, ['ws-main', 'ws-work', 'ws-ai', 'ws-media']),
+    workspaces
+  );
+
+  // 4. Popup addBookmarkToAppState strictly blocks saving into Trash workspace
+  const stateWithTrash: NexusAppState = {
+    ...createDefaultAppState(),
+    workspaces,
+    activeWorkspaceId: 'ws-main',
+  };
+  assert.equal(
+    addBookmarkToAppState(stateWithTrash, {
+      title: 'Trash Rejected',
+      url: 'https://example.com',
+      workspaceId: TRASH_WORKSPACE_ID,
+    }),
+    null
+  );
+});
+
 
 
 

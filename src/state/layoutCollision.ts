@@ -556,15 +556,17 @@ export function getDefaultElementPosition(
  * for all enabled floating elements and protected static zones.
  */
 const ACTIVE_LAYOUT_RECTS = new Map<string, RectBox>();
-const LAYOUT_LISTENERS = new Set<() => void>();
+const LAYOUT_LISTENERS = new Set<(sourceId?: string) => void>();
 
-export function notifyLayoutListeners(): void {
+export function notifyLayoutListeners(sourceId?: string): void {
   for (const listener of LAYOUT_LISTENERS) {
-    listener();
+    listener(sourceId);
   }
 }
 
-export function subscribeToLayoutChanges(listener: () => void): () => void {
+export function subscribeToLayoutChanges(
+  listener: (sourceId?: string) => void
+): () => void {
   LAYOUT_LISTENERS.add(listener);
   return () => {
     LAYOUT_LISTENERS.delete(listener);
@@ -574,7 +576,7 @@ export function subscribeToLayoutChanges(listener: () => void): () => void {
 export function registerLayoutRect(rect: RectBox, silent: boolean = false): void {
   ACTIVE_LAYOUT_RECTS.set(rect.id, rect);
   if (!silent) {
-    notifyLayoutListeners();
+    notifyLayoutListeners(rect.id);
   }
 }
 
@@ -585,7 +587,7 @@ export function registerLayoutRect(rect: RectBox, silent: boolean = false): void
 export function unregisterLayoutRect(id: string, silent: boolean = false): void {
   const existed = ACTIVE_LAYOUT_RECTS.delete(id);
   if (existed && !silent) {
-    notifyLayoutListeners();
+    notifyLayoutListeners(id);
   }
 }
 

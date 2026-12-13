@@ -40,6 +40,7 @@ import {
 import { formatText, getDictionary, TranslationDict } from '../i18n';
 import {
   applySpeedDialItemsOrder,
+  applyWorkspacesOrder,
   deleteOrTrashSpeedDialItem,
   emptyTrashWorkspace,
   ensureTrashWorkspace,
@@ -48,6 +49,7 @@ import {
   mergeItemsIntoFolder,
   moveSpeedDialItemToWorkspace,
   reorderSpeedDialItems,
+  reorderWorkspaces as reorderWorkspacesDomain,
   restoreItemFromTrash,
   sanitizeHttpUrl,
   TRASH_WORKSPACE_ID,
@@ -90,7 +92,6 @@ import {
   AUTO_LOCK_IDLE_MS,
   decryptWorkspaceItems,
   encryptWorkspaceItems,
-  InvalidPinError,
   MIN_PIN_LENGTH,
 } from '../utils/workspaceCrypto';
 
@@ -134,6 +135,8 @@ interface AppContextValue {
   setActiveWorkspace: (workspaceId: string) => void;
   addWorkspace: (name: string) => void;
   renameWorkspace: (workspaceId: string, name: string) => void;
+  reorderWorkspaces: (sourceId: string, targetId: string) => void;
+  commitWorkspacesOrder: (orderedIds: ReadonlyArray<string>) => void;
   deleteWorkspace: (workspaceId: string) => boolean;
   addBookmark: (
     title: string,
@@ -668,10 +671,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!ws) return false;
       if (!ws.isProtected || ws.id === TRASH_WORKSPACE_ID) return true;
       if (!ws.encryptedPayload) {
-        throw new InvalidPinError();
+        return false;
       }
 
-      const decryptedItems = await decryptWorkspaceItems(ws.encryptedPayload, pin);
+      let decryptedItems: SpeedDialItem[];
+      try {
+        decryptedItems = await decryptWorkspaceItems(ws.encryptedPayload, pin);
+      } catch {
+        return false;
+      }
+
       touchSessionActivity();
       sessionPinsRef.current.set(workspaceId, pin);
       const nextMap = {
@@ -745,11 +754,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         )
       ) {
         if (memoryPin !== currentPin) {
-          throw new InvalidPinError();
+          return false;
         }
         latestItems = sessionUnlockedItemsRef.current[workspaceId];
       } else {
-        latestItems = await decryptWorkspaceItems(ws.encryptedPayload, currentPin);
+        try {
+          latestItems = await decryptWorkspaceItems(ws.encryptedPayload, currentPin);
+        } catch {
+          return false;
+        }
       }
 
       const encryptedPayload = await encryptWorkspaceItems(latestItems, newPin);
@@ -796,11 +809,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         )
       ) {
         if (memoryPin !== currentPin) {
-          throw new InvalidPinError();
+          return false;
         }
         restoredItems = sessionUnlockedItemsRef.current[workspaceId];
       } else {
-        restoredItems = await decryptWorkspaceItems(ws.encryptedPayload, currentPin);
+        try {
+          restoredItems = await decryptWorkspaceItems(ws.encryptedPayload, currentPin);
+        } catch {
+          return false;
+        }
       }
 
       lockWorkspace(workspaceId);
@@ -927,11 +944,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         icon: 'folder',
         items: [],
       };
-      mutateRawState((prev) => ({
-        ...prev,
-        workspaces: [...prev.workspaces, newWs],
-        activeWorkspaceId: newWs.id,
-      }));
+      mutateRawState((prev) => {
+        const nonTrash = prev.workspaces.filter((ws) => ws.id !== TRASH_WORKSPACE_ID);
+        const trash = prev.workspaces.filter((ws) => ws.id === TRASH_WORKSPACE_ID);
+        return {
+          ...prev,
+          workspaces: [...nonTrash, newWs, ...trash],
+          activeWorkspaceId: newWs.id,
+        };
+      });
     },
     [mutateRawState]
   );
@@ -947,6 +968,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           ws.id === workspaceId ? { ...ws, name: clean } : ws
         ),
       }));
+    },
+    [mutateRawState]
+  );
+
+  const reorderWorkspaces = useCallback(
+    (sourceId: string, targetId: string) => {
+      mutateRawState((prev) => ({
+        ...prev,
+        workspaces: reorderWorkspacesDomain(prev.workspaces, sourceId, targetId),
+      }));
+    },
+    [mutateRawState]
+  );
+
+  const commitWorkspacesOrder = useCallback(
+    (orderedIds: ReadonlyArray<string>) => {
+      mutateRawState((prev) => {
+        const nextWorkspaces = applyWorkspacesOrder(prev.workspaces, orderedIds);
+        if (nextWorkspaces === prev.workspaces) return prev;
+        return {
+          ...prev,
+          workspaces: nextWorkspaces,
+        };
+      });
     },
     [mutateRawState]
   );
@@ -1975,6 +2020,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         setActiveWorkspace,
         addWorkspace,
         renameWorkspace,
+        reorderWorkspaces,
+        commitWorkspacesOrder,
         deleteWorkspace,
         addBookmark,
         updateBookmark,

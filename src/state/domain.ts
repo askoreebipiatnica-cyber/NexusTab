@@ -306,7 +306,7 @@ export function getFaviconCandidates(url: string, isExtensionRuntime: boolean): 
     candidates.push(extFavicon.toString());
   }
 
-  candidates.push(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`);
+  candidates.push(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=256`);
   candidates.push(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(domain)}.ico`);
   return candidates;
 }
@@ -964,8 +964,10 @@ export function addBookmarkToAppState(
 
   const targetWs =
     state.workspaces.find((ws) => ws.id === params.workspaceId) ||
-    state.workspaces[0];
-  if (!targetWs || targetWs.isProtected) return null;
+    state.workspaces.find((ws) => ws.id !== TRASH_WORKSPACE_ID);
+  if (!targetWs || targetWs.id === TRASH_WORKSPACE_ID || targetWs.isProtected) {
+    return null;
+  }
 
   const newBookmark: BookmarkTile = {
     id: generateUniqueId('bm'),
@@ -1005,5 +1007,77 @@ export function addBookmarkToAppState(
       };
     }),
   };
+}
+
+/**
+ * Reorder non-trash workspaces by moving `sourceId` to `targetId`'s position.
+ * System Trash (`ws-trash`) cannot be dragged and always remains pinned at the end.
+ */
+export function reorderWorkspaces(
+  workspaces: Workspace[],
+  sourceId: string,
+  targetId: string
+): Workspace[] {
+  if (
+    !sourceId ||
+    !targetId ||
+    sourceId === targetId ||
+    sourceId === TRASH_WORKSPACE_ID ||
+    targetId === TRASH_WORKSPACE_ID
+  ) {
+    return workspaces;
+  }
+  const nonTrash = workspaces.filter((ws) => ws.id !== TRASH_WORKSPACE_ID);
+  const trash = workspaces.filter((ws) => ws.id === TRASH_WORKSPACE_ID);
+  const sourceIndex = nonTrash.findIndex((ws) => ws.id === sourceId);
+  const targetIndex = nonTrash.findIndex((ws) => ws.id === targetId);
+  if (sourceIndex === -1 || targetIndex === -1) {
+    return workspaces;
+  }
+  const updated = [...nonTrash];
+  const [moved] = updated.splice(sourceIndex, 1);
+  updated.splice(targetIndex, 0, moved);
+  return [...updated, ...trash];
+}
+
+/**
+ * Apply an explicit ordered list of non-trash workspace IDs while preserving
+ * any missing non-trash workspaces and keeping `ws-trash` pinned at the end.
+ */
+export function applyWorkspacesOrder(
+  workspaces: Workspace[],
+  orderedIds: ReadonlyArray<string>
+): Workspace[] {
+  const nonTrash = workspaces.filter((ws) => ws.id !== TRASH_WORKSPACE_ID);
+  const trash = workspaces.filter((ws) => ws.id === TRASH_WORKSPACE_ID);
+  if (nonTrash.length <= 1 || orderedIds.length === 0) return workspaces;
+
+  const byId = new Map<string, Workspace>();
+  for (const ws of nonTrash) {
+    byId.set(ws.id, ws);
+  }
+
+  const nextNonTrash: Workspace[] = [];
+  const used = new Set<string>();
+  for (const id of orderedIds) {
+    if (id === TRASH_WORKSPACE_ID) continue;
+    const match = byId.get(id);
+    if (match && !used.has(id)) {
+      used.add(id);
+      nextNonTrash.push(match);
+    }
+  }
+
+  for (const ws of nonTrash) {
+    if (!used.has(ws.id)) {
+      nextNonTrash.push(ws);
+    }
+  }
+
+  const reordered = [...nextNonTrash, ...trash];
+  const unchanged =
+    reordered.length === workspaces.length &&
+    reordered.every((ws, idx) => ws.id === workspaces[idx]?.id);
+  return unchanged ? workspaces : reordered;
 }
 

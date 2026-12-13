@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search,
   ChevronDown,
@@ -214,6 +214,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     }
   }, [onTopReserveBottomChange, resolvedY, showClock]);
 
+  const handlePositionResolved = useCallback(
+    (pos: { x: number; y: number }, vp: { width: number; height: number }) => {
+      const nextOpenUpward = pos.y > vp.height * 0.55;
+      setOpenUpward((prev) => (prev === nextOpenUpward ? prev : nextOpenUpward));
+      const roundedY = Math.round(pos.y);
+      setResolvedY((prev) => (prev === roundedY ? prev : roundedY));
+    },
+    []
+  );
+
   return (
     <DesktopDraggable
       id="search"
@@ -221,21 +231,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       estimatedWidth={estimatedSearchWidth}
       estimatedHeight={48}
       elevated={engineMenuOpen || isFocused}
-      onPositionResolved={(pos, vp) => {
-        setOpenUpward(pos.y > vp.height * 0.55);
-        setResolvedY((prev) => (Math.abs(prev - pos.y) > 0.5 ? pos.y : prev));
-        if (onTopReserveBottomChange) {
-          if (pos.y < 180) {
-            const measuredH = containerRef.current?.offsetHeight || 48;
-            const clockBelowExtra = showClock && pos.y <= 44 ? 26 : 0;
-            onTopReserveBottomChange(
-              Math.round(pos.y + measuredH + clockBelowExtra)
-            );
-          } else {
-            onTopReserveBottomChange(null);
-          }
-        }
-      }}
+      onPositionResolved={handlePositionResolved}
       style={{
         width: 'clamp(320px, 46vw, 680px)',
         maxWidth: 'calc(100vw - 32px)',

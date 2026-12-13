@@ -71,17 +71,17 @@ export const PopupApp: React.FC = () => {
         setAppState(loadedState);
         setTabInfo(activeTab);
         setTitleInput(activeTab.title);
-        const activeCandidate = loadedState.workspaces.find(
+        const nonTrashWorkspaces = loadedState.workspaces.filter(
+          (ws) => ws.id !== TRASH_WORKSPACE_ID
+        );
+        const activeCandidate = nonTrashWorkspaces.find(
           (ws) => ws.id === loadedState.activeWorkspaceId
         );
         const defaultWorkspaceId =
           activeCandidate && !activeCandidate.isProtected
             ? activeCandidate.id
-            : loadedState.workspaces.find(
-                (ws) => !ws.isProtected && ws.id !== TRASH_WORKSPACE_ID
-              )?.id ||
-              loadedState.workspaces.find((ws) => !ws.isProtected)?.id ||
-              loadedState.workspaces[0]?.id ||
+            : nonTrashWorkspaces.find((ws) => !ws.isProtected)?.id ||
+              nonTrashWorkspaces[0]?.id ||
               '';
         setSelectedWorkspaceId(defaultWorkspaceId);
         setSelectedFolderId('');
@@ -110,13 +110,17 @@ export const PopupApp: React.FC = () => {
   const lang = appState?.settings.language || detectBrowserLanguage();
   const t = useMemo(() => getDictionary(lang), [lang]);
 
+  const nonTrashWorkspaces = useMemo(() => {
+    if (!appState) return [];
+    return appState.workspaces.filter((ws) => ws.id !== TRASH_WORKSPACE_ID);
+  }, [appState]);
+
   const selectedWorkspace = useMemo(() => {
-    if (!appState) return undefined;
     return (
-      appState.workspaces.find((ws) => ws.id === selectedWorkspaceId) ||
-      appState.workspaces[0]
+      nonTrashWorkspaces.find((ws) => ws.id === selectedWorkspaceId) ||
+      nonTrashWorkspaces[0]
     );
-  }, [appState, selectedWorkspaceId]);
+  }, [nonTrashWorkspaces, selectedWorkspaceId]);
 
   const workspaceFolders = useMemo<FolderTile[]>(() => {
     if (!selectedWorkspace) return [];
@@ -128,7 +132,7 @@ export const PopupApp: React.FC = () => {
   const restricted = tabInfo ? isRestrictedBrowserUrl(tabInfo.url) : false;
   const isSelectedWorkspaceProtected = Boolean(selectedWorkspace?.isProtected);
   const hasUnlockedWorkspace = Boolean(
-    appState?.workspaces.some((ws) => !ws.isProtected)
+    nonTrashWorkspaces.some((ws) => !ws.isProtected)
   );
 
   const isDuplicateInWorkspace = useMemo(() => {
@@ -152,10 +156,13 @@ export const PopupApp: React.FC = () => {
     setIsSaving(true);
     try {
       const latestState = await loadAppState();
+      const latestNonTrash = latestState.workspaces.filter(
+        (ws) => ws.id !== TRASH_WORKSPACE_ID
+      );
       const targetWsId =
-        latestState.workspaces.find((ws) => ws.id === selectedWorkspaceId)?.id ||
-        latestState.activeWorkspaceId ||
-        latestState.workspaces[0]?.id ||
+        latestNonTrash.find((ws) => ws.id === selectedWorkspaceId)?.id ||
+        latestNonTrash.find((ws) => ws.id === latestState.activeWorkspaceId)?.id ||
+        latestNonTrash[0]?.id ||
         '';
 
       const nextState = addBookmarkToAppState(latestState, {
@@ -319,7 +326,7 @@ export const PopupApp: React.FC = () => {
                 data-testid="popup-workspace-select"
                 value={selectedWorkspace?.id || ''}
                 onChange={(e) => {
-                  const chosen = appState.workspaces.find(
+                  const chosen = nonTrashWorkspaces.find(
                     (ws) => ws.id === e.target.value
                   );
                   if (chosen?.isProtected) return;
@@ -328,7 +335,7 @@ export const PopupApp: React.FC = () => {
                 }}
                 className="macos-input-surface w-full px-2.5 py-2 rounded-xl text-xs font-medium outline-none cursor-pointer truncate"
               >
-                {appState.workspaces.map((ws) => {
+                {nonTrashWorkspaces.map((ws) => {
                   const isLockedWs = Boolean(ws.isProtected);
                   return (
                     <option key={ws.id} value={ws.id} disabled={isLockedWs}>
