@@ -32,13 +32,14 @@
 
 ## Core Features
 
-- **Visual Bookmarks & Workspaces:** borderless rounded icons, automatic site logo fetching with custom image upload, drag-to-group folders, workspace tabs, and instant search/filtering across bookmarks and open tabs.
+- **Visual Bookmarks, Workspaces & Live Drag & Drop:** borderless HD site icons (up to `256px` with custom image upload), drag-to-group folders, pointer reordering for tiles and workspace tabs, drag-to-tab moving, soft-delete Trash recovery, and instant search across bookmarks and tabs.
+- **PIN-Protected Encrypted Workspaces (`Web Crypto API`):** optional per-workspace lock using `PBKDF2` (`210,000` iterations) + `AES-256-GCM` without storing the PIN on disk, featuring 10-minute idle auto-lock and delete protection.
 - **Bottom Messenger Dock:** animated quick-access dock (WhatsApp, WeChat, Telegram, MAX, plus custom web apps) with a built-in editor for icon source, tile backdrop color, SVG symbol tint, and item order.
-- **Smart Tab Management:** switch to an already open messenger or bookmark tab instead of spawning duplicates, browse and deduplicate open or recently closed tabs in the side drawer, and save the current page in one click from the toolbar `Popup`.
-- **Collision-Aware Widgets:** translucent multi-provider weather widget with city search and geolocation, keyboard-ready calculator with history, local scratchpad notes, and currency converter — freely draggable without overlapping each other, the search bar, or corner controls.
-- **10 Themes & Adaptive Wallpapers:** instant interface-wide switching across light, dark, high-contrast, and system-matched themes, plus custom wallpaper upload with two-layer fit rendering that keeps the entire image uncropped.
+- **Smart Tab Management & Global Switcher:** switch to an already open tab instead of spawning duplicates, deduplicate open or recently closed tabs in the side drawer, jump across tabs via configurable global shortcuts (`Alt+Q` / `Alt+W`), and save the current page in one click from the toolbar `Popup`.
+- **Collision-Aware Widgets:** multi-provider weather widget with city search and geolocation, keyboard-ready calculator with history, local notes, clock/date, and currency converter — freely draggable without overlapping each other, the search bar, or corner controls.
+- **10 Themes with Abstract Textures & Zero-Flash Boot:** instant palette switching, unique offline SVG patterns per theme with intensity controls, pure solid background mode, uncropped two-layer custom wallpapers, and instant new-tab rendering with zero template flash.
 - **Local DPI Switch (`127.0.0.1`):** bottom-right quick toggle routing browser traffic to a local SOCKS5/HTTP port of a DPI-bypass utility running on the user's machine.
-- **Account-Free Privacy & Migration:** zero embedded API keys, zero telemetry, strict offline mode blocking background network calls, automatic disk file backups, browser-profile settings sync, and a migration wizard importing `.html` bookmarks, `.json` exports, and the browser's bookmark tree.
+- **Account-Free Privacy, Import & Updates:** zero API keys or telemetry, strict offline mode, direct import of open tabs and browser bookmarks to desktop, `.html`/`.json` migration wizard, automatic disk backups, browser-profile sync, and built-in GitHub Releases update checking.
 
 ---
 
@@ -53,8 +54,8 @@
 
 1. Clone the repository and enter the project directory:
    ```bash
-   git clone https://github.com/YOUR_USERNAME/nexus-tab.git
-   cd nexus-tab
+   git clone https://github.com/askoreebipiatnica-cyber/NexusTab.git
+   cd NexusTab
    ```
 2. Install dependencies:
    ```bash
