@@ -22,6 +22,10 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
+          const distAiStudioAssets = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(distAiStudioAssets)) {
+            fs.rmSync(distAiStudioAssets, {recursive: true, force: true});
+          }
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {

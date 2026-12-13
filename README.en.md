@@ -50,7 +50,15 @@
 
 ---
 
-## Build & Install from Source
+## Quick Install (No Command Line)
+
+1. Download the ready-to-use `nexus-tab-*.zip` archive from **[Releases](https://github.com/askoreebipiatnica-cyber/NexusTab/releases)** and extract it (or use **Code → Download ZIP** — a prebuilt `dist/` folder is already included inside).
+2. Open `chrome://extensions` in your Chromium-based browser, enable **Developer mode**, and click **Load unpacked**.
+3. Select the extracted release folder (or the **`dist`** folder inside the repository ZIP).
+
+---
+
+## Build from Source (Developers)
 
 1. Clone the repository and enter the project directory:
    ```bash
@@ -65,7 +73,7 @@
    ```bash
    npm run build
    ```
-4. Open the extensions management page (`chrome://extensions`) in a Chromium-based browser, enable **Developer mode**, click **Load unpacked**, and select the generated `dist/` folder.
+4. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the generated `dist/` folder.
 
 ---
 
