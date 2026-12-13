@@ -101,6 +101,10 @@ interface ChromeRuntimePortApi {
     id?: string;
     lastError?: { message?: string };
     getURL?: (path: string) => string;
+    getManifest?: () => {
+      background?: { service_worker?: string };
+      chrome_url_overrides?: { newtab?: string };
+    };
     onInstalled?: {
       addListener: (listener: (details: { reason?: string }) => void) => void;
     };
@@ -283,7 +287,10 @@ function createStartupTabPort(): StartupTabPort {
     getNewTabUrl: () => {
       const chromeApi = getChrome();
       try {
-        return chromeApi?.runtime?.getURL?.('index.html') ?? '';
+        const newtabPath =
+          chromeApi?.runtime?.getManifest?.()?.chrome_url_overrides?.newtab ||
+          'index.html';
+        return chromeApi?.runtime?.getURL?.(newtabPath) ?? '';
       } catch {
         return '';
       }
@@ -622,9 +629,14 @@ async function handleOpenTabSwitcher(): Promise<void> {
   }
 
   try {
+    const swPath =
+      chromeApi.runtime?.getManifest?.()?.background?.service_worker ?? '';
+    const scriptPrefix = swPath.includes('/')
+      ? swPath.slice(0, swPath.lastIndexOf('/') + 1)
+      : '';
     await chromeApi.scripting.executeScript({
       target: { tabId: activeTab.id },
-      files: ['tab-switcher.js'],
+      files: [`${scriptPrefix}tab-switcher.js`],
     });
     const deliveredAfterInject = await sendTabMessage(activeTab.id, message);
     if (!deliveredAfterInject) {

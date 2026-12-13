@@ -20,6 +20,9 @@ interface ChromePopupTabsApi {
 
 interface ChromeRuntimeApi {
   getURL?: (path: string) => string;
+  getManifest?: () => {
+    chrome_url_overrides?: { newtab?: string };
+  };
 }
 
 const RESTRICTED_PREFIXES = [
@@ -118,7 +121,10 @@ export function openNexusHomePage(): void {
     typeof g.chrome.runtime.getURL === 'function'
   ) {
     try {
-      const homeUrl = g.chrome.runtime.getURL('index.html');
+      const newtabPath =
+        g.chrome.runtime.getManifest?.()?.chrome_url_overrides?.newtab ||
+        'index.html';
+      const homeUrl = g.chrome.runtime.getURL(newtabPath);
       g.chrome.tabs.create({ url: homeUrl, active: true });
       return;
     } catch {

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="nexusBg" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#091026" />
+      <stop offset="100%" stop-color="#163578" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#nexusBg)" />
+  <rect x="252" y="96" width="144" height="76" rx="24" fill="#1E2D50" />
+  <path d="M116 120C116 106.745 126.745 96 140 96H232C245.255 96 256 106.745 256 120V160H116V120Z" fill="#F3F6FA" />
+  <circle cx="152" cy="130" r="14" fill="#06D6F7" />
+  <rect x="92" y="160" width="328" height="256" rx="34" fill="#F3F6FA" />
+  <rect x="152" y="187" width="92" height="92" rx="20" fill="#08B2D4" />
+  <rect x="268" y="187" width="92" height="92" rx="20" fill="#2563EB" />
+  <rect x="152" y="299" width="92" height="92" rx="20" fill="#0F8B7D" />
+  <rect x="268" y="299" width="92" height="92" rx="20" fill="#5B61E6" />
+</svg>

@@ -1799,7 +1799,7 @@ test('manifest.json complies with MV3 permissions, icons, and contains zero stat
   assert.ok(manifest.optional_host_permissions.includes('https://api.open-meteo.com/*'));
   assert.ok(manifest.optional_host_permissions.includes('https://www.google.com/*'));
   for (const size of ['16', '32', '48', '128']) {
-    assert.equal(manifest.icons[size], `icons/icon-${size}.png`);
+    assert.equal(manifest.icons[size], `extension/icons/icon-${size}.png`);
   }
 });
 
@@ -2162,7 +2162,7 @@ test('manifest.json declares popup.html action and all 7 i18n dictionaries remai
   const manifest = JSON.parse(manifestRaw) as {
     action?: { default_popup?: string; default_title?: string };
   };
-  assert.equal(manifest.action?.default_popup, 'popup.html');
+  assert.equal(manifest.action?.default_popup, 'extension/popup.html');
   assert.equal(manifest.action?.default_title, 'Nexus Tab');
 
   const collectEntries = (
@@ -2491,7 +2491,7 @@ test('global tab switcher MRU tracker: activation, window focus, close, Alt+Q to
     permissions?: string[];
     commands?: Record<string, { suggested_key?: { default?: string } }>;
   };
-  assert.equal(manifestJson.background?.service_worker, 'background.js');
+  assert.equal(manifestJson.background?.service_worker, 'extension/background.js');
   assert.equal(manifestJson.background?.type, 'module');
   assert.equal(manifestJson.permissions?.includes('scripting'), true);
   assert.equal(manifestJson.commands?.['toggle-last-tab']?.suggested_key?.default, 'Alt+Q');
@@ -3409,7 +3409,7 @@ test('version sync script, manifest overrides, and GitHub release workflow integ
   };
 
   assert.equal(rootPkg.version, rootManifest.version);
-  assert.equal(rootManifest.chrome_url_overrides?.newtab, 'index.html');
+  assert.equal(rootManifest.chrome_url_overrides?.newtab, 'extension/index.html');
   assert.ok(
     rootManifest.optional_host_permissions?.includes('https://api.github.com/*')
   );
@@ -4675,6 +4675,43 @@ test('final audit regression guards: currency cross-conversion, SearchBar Trash 
     false,
     'SpeedDialGrid must not filter or hide desktop icons based on SearchBar query'
   );
+
+  // 8. Prebuilt extension/ bundle exists and satisfies every path in root manifest.json
+  const fullRootManifest = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf-8')
+  ) as {
+    chrome_url_overrides: { newtab: string };
+    action: { default_popup: string };
+    background: { service_worker: string };
+    icons: Record<string, string>;
+  };
+  const requiredRootTargets = [
+    fullRootManifest.chrome_url_overrides.newtab,
+    fullRootManifest.action.default_popup,
+    fullRootManifest.background.service_worker,
+    'extension/tab-switcher.js',
+    'extension/boot-theme.js',
+    'extension/manifest.json',
+    ...Object.values(fullRootManifest.icons),
+  ];
+  for (const relPath of requiredRootTargets) {
+    assert.ok(
+      fs.existsSync(path.resolve(process.cwd(), relPath)),
+      `Missing prebuilt extension asset referenced by root manifest: ${relPath}`
+    );
+  }
+  const standaloneManifest = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'extension/manifest.json'), 'utf-8')
+  ) as {
+    chrome_url_overrides: { newtab: string };
+    action: { default_popup: string };
+    background: { service_worker: string };
+    icons: Record<string, string>;
+  };
+  assert.equal(standaloneManifest.chrome_url_overrides.newtab, 'index.html');
+  assert.equal(standaloneManifest.action.default_popup, 'popup.html');
+  assert.equal(standaloneManifest.background.service_worker, 'background.js');
+  assert.equal(standaloneManifest.icons['128'], 'icons/icon-128.png');
 });
 
 

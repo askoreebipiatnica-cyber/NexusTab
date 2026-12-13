@@ -52,9 +52,10 @@
 
 ## Quick Install (No Command Line)
 
-1. Download the ready-to-use `nexus-tab-*.zip` archive from **[Releases](https://github.com/askoreebipiatnica-cyber/NexusTab/releases)** and extract it (or use **Code → Download ZIP** — a prebuilt `dist/` folder is already included inside).
-2. Open `chrome://extensions` in your Chromium-based browser, enable **Developer mode**, and click **Load unpacked**.
-3. Select the extracted release folder (or the **`dist`** folder inside the repository ZIP).
+Either option works directly out of the box:
+
+1. **Via the Code button:** click **Code → Download ZIP**, extract `NexusTab-main.zip`, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted **`NexusTab-main`** folder directly (or the `extension` subfolder inside it).
+2. **Via [Releases](https://github.com/askoreebipiatnica-cyber/NexusTab/releases):** download the ready-to-use `nexus-tab-*.zip` archive, extract it, and select the extracted folder in `chrome://extensions`.
 
 ---
 

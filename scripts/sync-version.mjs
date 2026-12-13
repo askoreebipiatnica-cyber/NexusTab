@@ -19,6 +19,7 @@ export function syncManifestVersion(rootDir = process.cwd()) {
   const targets = [
     path.resolve(rootDir, 'manifest.json'),
     path.resolve(rootDir, 'public', 'manifest.json'),
+    path.resolve(rootDir, 'extension', 'manifest.json'),
   ];
 
   const updatedFiles = [];

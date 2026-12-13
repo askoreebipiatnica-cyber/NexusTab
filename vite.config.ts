@@ -34,7 +34,43 @@ export default defineConfig(() => {
           const manifestSrc = path.resolve(__dirname, 'manifest.json');
           const manifestDest = path.resolve(distDir, 'manifest.json');
           if (fs.existsSync(distDir) && fs.existsSync(manifestSrc)) {
-            fs.copyFileSync(manifestSrc, manifestDest);
+            const stripExtPrefix = (p: unknown) =>
+              typeof p === 'string' ? p.replace(/^extension\//, '') : p;
+            const parsedManifest = JSON.parse(
+              fs.readFileSync(manifestSrc, 'utf8')
+            ) as {
+              chrome_url_overrides?: { newtab?: string };
+              action?: { default_popup?: string };
+              background?: { service_worker?: string };
+              icons?: Record<string, string>;
+            };
+            if (parsedManifest.chrome_url_overrides?.newtab) {
+              parsedManifest.chrome_url_overrides.newtab = stripExtPrefix(
+                parsedManifest.chrome_url_overrides.newtab
+              ) as string;
+            }
+            if (parsedManifest.action?.default_popup) {
+              parsedManifest.action.default_popup = stripExtPrefix(
+                parsedManifest.action.default_popup
+              ) as string;
+            }
+            if (parsedManifest.background?.service_worker) {
+              parsedManifest.background.service_worker = stripExtPrefix(
+                parsedManifest.background.service_worker
+              ) as string;
+            }
+            if (parsedManifest.icons && typeof parsedManifest.icons === 'object') {
+              for (const key of Object.keys(parsedManifest.icons)) {
+                parsedManifest.icons[key] = stripExtPrefix(
+                  parsedManifest.icons[key]
+                ) as string;
+              }
+            }
+            fs.writeFileSync(
+              manifestDest,
+              `${JSON.stringify(parsedManifest, null, 2)}\n`,
+              'utf8'
+            );
           }
           if (fs.existsSync(distDir)) {
             // Build MV3 Service Worker & standalone Shadow DOM overlay without shared chunks
@@ -56,6 +92,11 @@ export default defineConfig(() => {
               target: 'es2022',
               minify: true,
             });
+            // Mirror built extension into tracked `extension/` folder so GitHub
+            // "Code -> Download ZIP" (`NexusTab-main`) works directly in Chrome without CLI
+            const extensionDir = path.resolve(__dirname, 'extension');
+            fs.rmSync(extensionDir, {recursive: true, force: true});
+            fs.cpSync(distDir, extensionDir, {recursive: true, force: true});
           }
         },
       },
