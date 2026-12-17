@@ -1611,21 +1611,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t macos-border-subtle gap-3">
-                  <span className="text-xs font-medium">
-                    {t.settings.bookmarks.resetSearchPosition}
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="reset-search-position-btn"
-                    onClick={() => updateElementPosition('search', null)}
-                    className="macos-input-surface macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{t.settings.bookmarks.resetSearchPositionBtn}</span>
-                  </button>
-                </div>
-
                 <div className="flex items-center justify-between pt-3 border-t macos-border-subtle">
                   <span className="text-xs font-medium">
                     {t.settings.bookmarks.defaultEngine}

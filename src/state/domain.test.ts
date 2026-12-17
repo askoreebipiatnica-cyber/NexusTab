@@ -4712,6 +4712,26 @@ test('final audit regression guards: currency cross-conversion, SearchBar Trash 
   assert.equal(standaloneManifest.action.default_popup, 'popup.html');
   assert.equal(standaloneManifest.background.service_worker, 'background.js');
   assert.equal(standaloneManifest.icons['128'], 'icons/icon-128.png');
+
+  // 9. SearchBar is pinned at top-center (not draggable) with date/time below it
+  const searchBarFinalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/speeddial/SearchBar.tsx'),
+    'utf-8'
+  );
+  assert.equal(
+    searchBarFinalSrc.includes('<DesktopDraggable'),
+    false,
+    'SearchBar must be pinned in top header flow, not wrapped in DesktopDraggable'
+  );
+  assert.equal(
+    searchBarFinalSrc.includes('GripVertical'),
+    false,
+    'Pinned SearchBar must not render a drag handle'
+  );
+  assert.ok(
+    searchBarFinalSrc.includes("useStaticObstacleZone(\n    'static-search-bar'"),
+    'Pinned SearchBar must register static obstacle zone for widgets'
+  );
 });
 
 

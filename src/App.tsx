@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Settings,
   Layers,
@@ -120,17 +120,6 @@ const NexusTabDesktop: React.FC = () => {
     mode: 'protect',
     workspace: null,
   });
-  const [topSearchReserveBottom, setTopSearchReserveBottom] = useState<
-    number | null
-  >(null);
-  const handleTopReserveBottomChange = useCallback(
-    (bottomPx: number | null) => {
-      setTopSearchReserveBottom((prev) =>
-        prev === bottomPx ? prev : bottomPx
-      );
-    },
-    []
-  );
 
   useEffect(() => {
     if (isActiveWorkspaceLocked) {
@@ -290,136 +279,118 @@ const NexusTabDesktop: React.FC = () => {
 
       {canRenderDesktop && (
         <>
-          {/* Top Desktop Header Bar: Left Brand Emblem + Right Quick Actions */}
+          {/* Top Desktop Header Bar: Left Brand Emblem + Pinned Center Search & Clock + Right Quick Actions */}
           <header
             ref={headerRef}
-        className="w-full px-6 pt-4 pb-2 flex items-center justify-between gap-4 z-20 pointer-events-none"
-      >
-        <div className="pointer-events-auto">
-          {showLogo && <NexusLogo containerRef={logoZoneRef} />}
-        </div>
-
-        <div
-          ref={actionsZoneRef}
-          className="flex items-center gap-2 pointer-events-auto"
-        >
-          {/* Quick Language Switcher */}
-          <div ref={langMenuRef} className="relative shrink-0">
-            <button
-              type="button"
-              data-testid="header-language-btn"
-              onClick={() => setIsLangMenuOpen((prev) => !prev)}
-              aria-label={t.settings.data.language}
-              aria-expanded={isLangMenuOpen}
-              className="macos-glass macos-row-hover inline-flex items-center gap-1 px-2.5 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Globe className="w-3.5 h-3.5 shrink-0" />
-              <span>{settings.language.toUpperCase()}</span>
-            </button>
-
-            {isLangMenuOpen && (
-              <div
-                data-testid="header-language-menu"
-                className="absolute right-0 top-full mt-2 w-44 macos-modal-surface rounded-2xl p-1.5 shadow-2xl z-50"
-              >
-                {SUPPORTED_LANGUAGES.map((lang) => {
-                  const isCurrent = settings.language === lang.code;
-                  return (
-                    <button
-                      key={lang.code}
-                      type="button"
-                      data-testid={`header-lang-option-${lang.code}`}
-                      onClick={() => {
-                        updateSettings({ language: lang.code });
-                        setIsLangMenuOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
-                        isCurrent ? 'macos-accent-bg' : 'macos-row-hover'
-                      }`}
-                    >
-                      <span className="truncate">{lang.nativeLabel}</span>
-                      {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {!isActiveWorkspaceLocked && !isTrashWorkspace && (
-            <button
-              type="button"
-              onClick={() =>
-                setBookmarkModalState({
-                  isOpen: true,
-                  mode: 'folder',
-                })
-              }
-              aria-label={t.speedDial.createFolder}
-              title={t.speedDial.createFolder}
-              className="macos-glass macos-row-hover inline-flex items-center justify-center p-2.5 rounded-2xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
-            >
-              <FolderPlus className="w-4 h-4" />
-            </button>
-          )}
-
-          {settings.showTabManagerButton && (
-            <button
-              type="button"
-              onClick={() => setIsTabDrawerOpen(true)}
-              aria-label={t.tabs.buttonLabel}
-              title={t.tabs.buttonLabel}
-              className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Layers className="w-3.5 h-3.5 macos-accent-text" />
-              <span className="hidden 2xl:inline">{t.tabs.buttonLabel}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setSettingsInitialTab('appearance');
-              setIsSettingsOpen(true);
-            }}
-            aria-label={t.settings.title}
-            title={t.settings.title}
-            className="macos-glass macos-row-hover p-2.5 rounded-2xl transition-colors cursor-pointer shrink-0"
+            className="w-full px-6 pt-4 pb-2 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_minmax(340px,660px)_1fr] items-start gap-x-4 gap-y-3 z-30 pointer-events-none"
           >
-            <Settings className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
+            <div className="pointer-events-auto justify-self-start order-1 pt-1">
+              {showLogo && <NexusLogo containerRef={logoZoneRef} />}
+            </div>
 
-      {/* Freely Draggable Spotlight Search Bar (Default: Top-Center y=16px) */}
-      {settings.showSearchBar && (
-        <SearchBar
-          searchQuery={searchQuery}
-          onSearchQueryChange={setSearchQuery}
-          onTopReserveBottomChange={handleTopReserveBottomChange}
-        />
-      )}
+            <div className="w-full justify-self-center order-3 col-span-2 lg:order-2 lg:col-span-1">
+              {(settings.showSearchBar || settings.showClock !== false) && (
+                <SearchBar
+                  searchQuery={searchQuery}
+                  onSearchQueryChange={setSearchQuery}
+                />
+              )}
+            </div>
 
-      {/* Main Speed Dial Content Area */}
-      <main
-        style={
-          settings.showSearchBar && topSearchReserveBottom !== null
-            ? {
-                paddingTop: `${Math.max(
-                  14,
-                  topSearchReserveBottom +
-                    16 -
-                    (headerRef.current?.offsetHeight || 62)
-                )}px`,
-              }
-            : undefined
-        }
-        className={`flex-1 flex flex-col items-center justify-start space-y-4 pb-0 transition-[padding-top] duration-150 ease-out ${
-          settings.showSearchBar && topSearchReserveBottom !== null
-            ? ''
-            : 'pt-4'
-        }`}
-      >
+            <div
+              ref={actionsZoneRef}
+              className="flex items-center gap-2 pointer-events-auto justify-self-end order-2 lg:order-3"
+            >
+              {/* Quick Language Switcher */}
+              <div ref={langMenuRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  data-testid="header-language-btn"
+                  onClick={() => setIsLangMenuOpen((prev) => !prev)}
+                  aria-label={t.settings.data.language}
+                  aria-expanded={isLangMenuOpen}
+                  className="macos-glass macos-row-hover inline-flex items-center gap-1 px-2.5 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Globe className="w-3.5 h-3.5 shrink-0" />
+                  <span>{settings.language.toUpperCase()}</span>
+                </button>
+
+                {isLangMenuOpen && (
+                  <div
+                    data-testid="header-language-menu"
+                    className="absolute right-0 top-full mt-2 w-44 macos-modal-surface rounded-2xl p-1.5 shadow-2xl z-50"
+                  >
+                    {SUPPORTED_LANGUAGES.map((lang) => {
+                      const isCurrent = settings.language === lang.code;
+                      return (
+                        <button
+                          key={lang.code}
+                          type="button"
+                          data-testid={`header-lang-option-${lang.code}`}
+                          onClick={() => {
+                            updateSettings({ language: lang.code });
+                            setIsLangMenuOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                            isCurrent ? 'macos-accent-bg' : 'macos-row-hover'
+                          }`}
+                        >
+                          <span className="truncate">{lang.nativeLabel}</span>
+                          {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {!isActiveWorkspaceLocked && !isTrashWorkspace && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBookmarkModalState({
+                      isOpen: true,
+                      mode: 'folder',
+                    })
+                  }
+                  aria-label={t.speedDial.createFolder}
+                  title={t.speedDial.createFolder}
+                  className="macos-glass macos-row-hover inline-flex items-center justify-center p-2.5 rounded-2xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                >
+                  <FolderPlus className="w-4 h-4" />
+                </button>
+              )}
+
+              {settings.showTabManagerButton && (
+                <button
+                  type="button"
+                  onClick={() => setIsTabDrawerOpen(true)}
+                  aria-label={t.tabs.buttonLabel}
+                  title={t.tabs.buttonLabel}
+                  className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Layers className="w-3.5 h-3.5 macos-accent-text" />
+                  <span className="hidden 2xl:inline">{t.tabs.buttonLabel}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsInitialTab('appearance');
+                  setIsSettingsOpen(true);
+                }}
+                aria-label={t.settings.title}
+                title={t.settings.title}
+                className="macos-glass macos-row-hover p-2.5 rounded-2xl transition-colors cursor-pointer shrink-0"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            </div>
+          </header>
+
+          {/* Main Speed Dial Content Area */}
+          <main className="flex-1 flex flex-col items-center justify-start space-y-4 pt-3 pb-0">
         {/* Workspaces / Bookmark Groups Switcher */}
         <div className="w-full px-4">
           <WorkspaceBar
