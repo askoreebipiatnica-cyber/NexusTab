@@ -10,7 +10,7 @@
     Local new-tab start page extension for Chromium-based browsers featuring visual bookmarks, collision-aware widgets, and a web messenger dock.
   </p>
   <p>
-    <a href="https://github.com/askoreebipiatnica-cyber/NexusTab/releases/latest"><img src="https://img.shields.io/badge/Release-v1.3.1-0EA5E9?style=flat-square" alt="Release v1.3.1" /></a>
+    <a href="https://github.com/askoreebipiatnica-cyber/NexusTab/releases/latest"><img src="https://img.shields.io/badge/Release-v1.4.0-0EA5E9?style=flat-square" alt="Release v1.4.0" /></a>
     <img src="https://img.shields.io/badge/Manifest-V3-2563EB?style=flat-square" alt="Manifest V3" />
     <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square" alt="TypeScript" />
     <img src="https://img.shields.io/badge/React-19-087EA4?style=flat-square" alt="React" />
@@ -37,8 +37,8 @@
 - **Pinned Search Bar & Clock:** permanently anchored at top-center with Date & Time directly underneath (never overlaps tiles and wraps cleanly on narrow screens); typing displays instant Spotlight matches across bookmarks, open tabs, and web search without hiding Speed Dial icons. Both can be toggled independently in Settings.
 - **PIN-Protected Encrypted Workspaces (`Web Crypto API`):** optional per-workspace lock using `PBKDF2` (`210,000` iterations) + `AES-256-GCM` without storing the PIN on disk, featuring 10-minute idle auto-lock and delete protection.
 - **Bottom Messenger Dock:** animated quick-access dock (WhatsApp, WeChat, Telegram, MAX, plus custom web apps) with a built-in editor for icon source, tile backdrop color, SVG symbol tint, and item order.
-- **Smart Tab Management & Global Switcher:** switch to an already open tab instead of spawning duplicates, deduplicate open or recently closed tabs in the side drawer, jump across tabs via configurable global shortcuts (`Alt+Q` / `Alt+W`), and save the current page in one click from the toolbar `Popup`.
-- **Collision-Aware Widgets:** multi-provider weather widget with city search and geolocation, keyboard-ready calculator with history, local notes, and currency converter — freely draggable without overlapping each other, the top search bar, or corner controls.
+- **Smart Tab Management, Session Recovery & Global Switcher:** automatic recovery prompt ("Yes / No") for restoring open tabs after an accidental close, crash, or power loss (never saves Incognito tabs), switch to an already open tab instead of spawning duplicates, deduplicate open or recently closed tabs in the side drawer, jump across tabs via configurable global shortcuts (`Alt+Q` / `Alt+W`), and save the current page in one click from the toolbar `Popup`.
+- **Collision-Aware, Edge-Pinned Widgets:** multi-provider weather widget with city search and geolocation, keyboard-ready calculator with history, local notes, and currency converter — freely draggable without overlapping each other and anchored to viewport edges so they stay pinned after opening/closing a browser side panel.
 - **10 Themes with Abstract Textures & Zero-Flash Boot:** instant palette switching, unique offline SVG patterns per theme with intensity controls, pure solid background mode, uncropped two-layer custom wallpapers, and instant new-tab rendering with zero template flash.
 - **Local DPI Switch (`127.0.0.1`):** bottom-right quick toggle routing browser traffic to a local SOCKS5/HTTP port of a DPI-bypass utility running on the user's machine.
 - **Account-Free Privacy, Import & Updates:** zero API keys or telemetry, strict offline mode, direct import of open tabs and browser bookmarks to desktop, `.html`/`.json` migration wizard, automatic disk backups, browser-profile sync, and built-in GitHub Releases update checking.
