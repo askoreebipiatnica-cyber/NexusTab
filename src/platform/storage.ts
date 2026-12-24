@@ -208,12 +208,26 @@ function sanitizePosition(raw: unknown): WeatherFloatingPosition | null {
     typeof raw.yPct === 'number' &&
     Number.isFinite(raw.yPct)
   ) {
+    const anchorX =
+      raw.anchorX === 'left' || raw.anchorX === 'right' ? raw.anchorX : undefined;
+    const anchorY =
+      raw.anchorY === 'top' || raw.anchorY === 'bottom' ? raw.anchorY : undefined;
+    const offsetX =
+      typeof raw.offsetX === 'number' && Number.isFinite(raw.offsetX)
+        ? clampNum(raw.offsetX, 0, 10000, 16)
+        : undefined;
+    const offsetY =
+      typeof raw.offsetY === 'number' && Number.isFinite(raw.offsetY)
+        ? clampNum(raw.offsetY, 0, 10000, 16)
+        : undefined;
     return {
       xPct: clampNum(raw.xPct, 0, 98, 2),
       yPct: clampNum(raw.yPct, 0, 98, 8),
       ...(typeof raw.isManualPosition === 'boolean'
         ? { isManualPosition: raw.isManualPosition }
         : {}),
+      ...(anchorX && offsetX !== undefined ? { anchorX, offsetX } : {}),
+      ...(anchorY && offsetY !== undefined ? { anchorY, offsetY } : {}),
     };
   }
   return null;
@@ -444,6 +458,10 @@ export function sanitizeAppStateObject(
       typeof sRaw.openOnStartup === 'boolean'
         ? sRaw.openOnStartup
         : defS.openOnStartup,
+    rememberOpenTabs:
+      typeof sRaw.rememberOpenTabs === 'boolean'
+        ? sRaw.rememberOpenTabs
+        : defS.rememberOpenTabs,
     language: normalizeLanguageCode(sRaw.language, defS.language),
   };
 

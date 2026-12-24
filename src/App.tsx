@@ -37,6 +37,7 @@ import { TabManagerDrawer } from './components/tabs/TabManagerDrawer';
 import { SettingsModal, SettingsTabId } from './components/settings/SettingsModal';
 import { MigrationModal } from './components/import/MigrationModal';
 import { UpdateBanner } from './components/UpdateBanner';
+import { SessionRestoreBanner } from './components/SessionRestoreBanner';
 import { ParsedImportBundle } from './import/importers';
 import { ActiveWidgetsLayer } from './widgets/WidgetRegistry';
 import { NexusLogo } from './components/brand/NexusLogo';
@@ -391,6 +392,9 @@ const NexusTabDesktop: React.FC = () => {
 
           {/* Main Speed Dial Content Area */}
           <main className="flex-1 flex flex-col items-center justify-start space-y-4 pt-3 pb-0">
+        {/* Session Crash / Accidental Close Restore Prompt */}
+        <SessionRestoreBanner />
+
         {/* Workspaces / Bookmark Groups Switcher */}
         <div className="w-full px-4">
           <WorkspaceBar

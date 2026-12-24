@@ -46,6 +46,22 @@ import {
   filterOverlayTabs,
   sanitizeOverlayFavicon,
 } from '../content/tabSwitcher';
+import {
+  buildPendingRestorePrompt,
+  captureSessionSnapshot,
+  handleSessionMemoryStartupCheck,
+  isRestorableTabUrl,
+  parseRememberTabsSetting,
+  PendingRestorePrompt,
+  planTabsToRestore,
+  sanitizeSessionTabs,
+  SessionSnapshotRecord,
+  shouldSkipSnapshotOnTabRemove,
+} from '../background/sessionMemory';
+import {
+  createAnchoredPosition,
+  resolveStoredPosition,
+} from './layoutCollision';
 
 test('normalizeUrl and extractDomain handle raw domains and full URLs', () => {
   assert.equal(normalizeUrl('github.com'), 'https://github.com');
@@ -4731,6 +4747,222 @@ test('final audit regression guards: currency cross-conversion, SearchBar Trash 
   assert.ok(
     searchBarFinalSrc.includes("useStaticObstacleZone(\n    'static-search-bar'"),
     'Pinned SearchBar must register static obstacle zone for widgets'
+  );
+});
+
+test('session memory restore lifecycle, edge-anchored widget pinning, and side-panel resize regression guards', async () => {
+  const newTabUrl = 'chrome-extension://abcdefghijklmnop/index.html';
+
+  // 1. URL filtering excludes blank/system/extension/script URLs
+  assert.equal(isRestorableTabUrl('https://github.com', newTabUrl), true);
+  assert.equal(isRestorableTabUrl('http://example.org/docs', newTabUrl), true);
+  assert.equal(isRestorableTabUrl('chrome://settings', newTabUrl), false);
+  assert.equal(isRestorableTabUrl('chrome://newtab/', newTabUrl), false);
+  assert.equal(isRestorableTabUrl(newTabUrl, newTabUrl), false);
+  assert.equal(isRestorableTabUrl('javascript:alert(1)', newTabUrl), false);
+  assert.equal(isRestorableTabUrl('about:blank', newTabUrl), false);
+
+  // 2. sanitizeSessionTabs skips incognito, deduplicates URLs, preserves pinned, and caps at 100
+  const sanitized = sanitizeSessionTabs(
+    [
+      { url: 'https://github.com/', title: 'GitHub', pinned: true, windowId: 1 },
+      { url: 'https://github.com#readme', title: 'GitHub Dup' },
+      { url: 'https://secret.example', title: 'Private', incognito: true },
+      { url: 'chrome://extensions', title: 'Extensions' },
+      { url: 'https://react.dev/learn', title: '' },
+    ],
+    newTabUrl
+  );
+  assert.equal(sanitized.length, 2);
+  assert.equal(sanitized[0].title, 'GitHub');
+  assert.equal(sanitized[0].pinned, true);
+  assert.equal(sanitized[1].title, 'react.dev');
+
+  // Cap check
+  const manyTabs = Array.from({ length: 120 }, (_, i) => ({
+    url: `https://site-${i}.example.com`,
+    title: `Site ${i}`,
+  }));
+  assert.equal(sanitizeSessionTabs(manyTabs, newTabUrl).length, 100);
+
+  // 3. buildPendingRestorePrompt & planTabsToRestore exclude already open tabs
+  const savedTabs = [
+    { url: 'https://github.com', title: 'GitHub', pinned: true },
+    { url: 'https://react.dev', title: 'React' },
+  ];
+  const currentlyOpen = [{ id: 1, url: 'https://github.com/', title: 'GitHub' }];
+  const prompt = buildPendingRestorePrompt(savedTabs, currentlyOpen, newTabUrl, 123456);
+  assert.ok(prompt);
+  assert.equal(prompt.tabs.length, 1);
+  assert.equal(prompt.tabs[0].url, 'https://react.dev');
+  assert.equal(planTabsToRestore(savedTabs, currentlyOpen, newTabUrl).length, 1);
+
+  // 4. Window-closing tab removal skips snapshot overwrite
+  assert.equal(shouldSkipSnapshotOnTabRemove({ isWindowClosing: true }), true);
+  assert.equal(shouldSkipSnapshotOnTabRemove({ isWindowClosing: false }), false);
+  assert.equal(shouldSkipSnapshotOnTabRemove(undefined), false);
+
+  // 5. parseRememberTabsSetting defaults to true and respects explicit false
+  assert.equal(parseRememberTabsSetting(undefined), true);
+  assert.equal(parseRememberTabsSetting('{bad json'), true);
+  assert.equal(parseRememberTabsSetting({ settings: {} }), true);
+  assert.equal(parseRememberTabsSetting({ settings: { rememberOpenTabs: false } }), false);
+  assert.equal(parseRememberTabsSetting(JSON.stringify({ settings: { rememberOpenTabs: true } })), true);
+
+  // 6. handleSessionMemoryStartupCheck lifecycle: crash restart -> prompt-created -> already-active
+  let active = false;
+  let remember = true;
+  let savedSnapshot: SessionSnapshotRecord | null = captureSessionSnapshot(
+    [
+      { id: 10, url: 'https://github.com', title: 'GitHub', pinned: true },
+      { id: 11, url: 'https://developer.mozilla.org', title: 'MDN' },
+      { id: 12, url: 'https://incognito.example', title: 'Incognito', incognito: true },
+    ],
+    newTabUrl,
+    1000
+  );
+  let pendingPrompt: PendingRestorePrompt | null = null;
+  let liveTabs = [{ id: 1, url: newTabUrl, title: 'Nexus Tab' }];
+
+  const makePort = () => ({
+    getRememberTabsSetting: async () => remember,
+    getNewTabUrl: () => newTabUrl,
+    queryAllTabs: async () => liveTabs,
+    isSessionActive: async () => active,
+    markSessionActive: async () => {
+      active = true;
+    },
+    readSavedSnapshot: async () => savedSnapshot,
+    writeSavedSnapshot: async (rec: SessionSnapshotRecord) => {
+      savedSnapshot = rec;
+    },
+    readPendingPrompt: async () => pendingPrompt,
+    writePendingPrompt: async (p: PendingRestorePrompt | null) => {
+      pendingPrompt = p;
+    },
+    now: () => 2000,
+  });
+
+  const firstLaunch = await handleSessionMemoryStartupCheck(makePort());
+  assert.equal(firstLaunch.status, 'prompt-created');
+  assert.equal(firstLaunch.prompt.tabs.length, 2);
+  assert.equal(pendingPrompt !== null, true);
+
+  // Subsequent SW wake-up in the same browser session must NOT overwrite or re-run
+  const secondWake = await handleSessionMemoryStartupCheck(makePort());
+  assert.equal(secondWake.status, 'already-active');
+
+  // If disabled, clears pending prompt
+  active = false;
+  remember = false;
+  const disabledOutcome = await handleSessionMemoryStartupCheck(makePort());
+  assert.equal(disabledOutcome.status, 'disabled');
+  assert.equal(pendingPrompt, null);
+
+  // If enabled but all saved tabs are already open, no prompt is created
+  active = false;
+  remember = true;
+  liveTabs = [
+    { id: 1, url: 'https://github.com', title: 'GitHub' },
+    { id: 2, url: 'https://developer.mozilla.org', title: 'MDN' },
+  ];
+  const noMissingOutcome = await handleSessionMemoryStartupCheck(makePort());
+  assert.equal(noMissingOutcome.status, 'no-missing-tabs');
+  assert.equal(pendingPrompt, null);
+
+  // 7. Edge-anchored position roundtrip across side-panel resize (1440 -> 920 -> 1440)
+  const widgetW = 240;
+  const widgetH = 120;
+  const placedCases = [
+    { x: 1120, y: 96, expectedAnchorX: 'right', expectedAnchorY: 'top' },
+    { x: 40, y: 120, expectedAnchorX: 'left', expectedAnchorY: 'top' },
+    { x: 1080, y: 720, expectedAnchorX: 'right', expectedAnchorY: 'bottom' },
+    { x: 64, y: 700, expectedAnchorX: 'left', expectedAnchorY: 'bottom' },
+  ] as const;
+
+  for (const c of placedCases) {
+    const stored = createAnchoredPosition(c.x, c.y, widgetW, widgetH, 1440, 900);
+    assert.equal(stored.anchorX, c.expectedAnchorX);
+    assert.equal(stored.anchorY, c.expectedAnchorY);
+    assert.equal(stored.isManualPosition, true);
+
+    // Narrow viewport (side panel open) stays clamped safely inside viewport
+    const narrow = resolveStoredPosition(stored, widgetW, widgetH, 920, 900);
+    assert.ok(narrow.x >= 16 && narrow.x + widgetW <= 920 - 16);
+
+    // Full viewport (side panel closed) restores EXACT original pixel coordinate
+    const restored = resolveStoredPosition(stored, widgetW, widgetH, 1440, 900);
+    assert.equal(restored.x, c.x);
+    assert.equal(restored.y, c.y);
+  }
+
+  // Legacy xPct/yPct backward compatibility
+  const legacyResolved = resolveStoredPosition(
+    { xPct: 50, yPct: 25, isManualPosition: true },
+    200,
+    100,
+    1000,
+    800
+  );
+  assert.equal(legacyResolved.x, 500);
+  assert.equal(legacyResolved.y, 200);
+
+  // 8. Storage sanitization preserves anchorX/anchorY/offsetX/offsetY and rememberOpenTabs
+  const sanitizedState = sanitizeAppStateObject({
+    workspaces: [{ id: 'home', name: 'Home', items: [] }],
+    settings: {
+      rememberOpenTabs: false,
+    },
+    widgets: {
+      positions: {
+        weather: {
+          xPct: 77.778,
+          yPct: 10.667,
+          isManualPosition: true,
+          anchorX: 'right',
+          anchorY: 'top',
+          offsetX: 80,
+          offsetY: 96,
+        },
+      },
+    },
+  });
+  assert.ok(sanitizedState);
+  assert.equal(sanitizedState.settings.rememberOpenTabs, false);
+  assert.equal(sanitizedState.widgets.positions?.weather?.anchorX, 'right');
+  assert.equal(sanitizedState.widgets.positions?.weather?.anchorY, 'top');
+  assert.equal(sanitizedState.widgets.positions?.weather?.offsetX, 80);
+  assert.equal(sanitizedState.widgets.positions?.weather?.offsetY, 96);
+
+  // Default rememberOpenTabs is true when omitted
+  const defaultSanitized = sanitizeAppStateObject({
+    workspaces: [{ id: 'home', name: 'Home', items: [] }],
+  });
+  assert.ok(defaultSanitized);
+  assert.equal(defaultSanitized.settings.rememberOpenTabs, true);
+
+  // 9. Regression guard: DesktopDraggable must never auto-overwrite saved positions on resize
+  const draggableSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/layout/DesktopDraggable.tsx'),
+    'utf-8'
+  );
+  assert.equal(
+    draggableSrc.includes('lastAutoPersistKeyRef'),
+    false,
+    'DesktopDraggable must not auto-persist clamped resize coordinates'
+  );
+  assert.equal(
+    draggableSrc.includes('persistTimerRef'),
+    false,
+    'DesktopDraggable must not debounce-overwrite saved manual positions on resize'
+  );
+  assert.ok(
+    draggableSrc.includes('ResizeObserver'),
+    'DesktopDraggable should observe documentElement resizing for browser side panels'
+  );
+  assert.ok(
+    draggableSrc.includes('createAnchoredPosition'),
+    'DesktopDraggable must save edge-anchored positions when user finishes dragging'
   );
 });
 

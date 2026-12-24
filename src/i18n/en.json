@@ -229,7 +229,9 @@
       "quickSwitcherOverlayLabel": "Floating tab switcher overlay",
       "quickSwitcherOverlayDesc": "Opens a themed list of open tabs sorted by recent use with live search and quick close.",
       "quickSwitcherCustomizeBtn": "Customize Shortcuts",
-      "quickSwitcherWebPreviewHint": "Shortcut customization opens the browser extensions shortcuts page once Nexus Tab is installed as an extension."
+      "quickSwitcherWebPreviewHint": "Shortcut customization opens the browser extensions shortcuts page once Nexus Tab is installed as an extension.",
+      "rememberOpenTabs": "Tab memory (offer to restore after restart or crash)",
+      "rememberOpenTabsHint": "Saves open tab URLs locally (excluding Incognito). If the browser closes accidentally or loses power, Nexus Tab will ask whether to restore them on next launch."
     },
     "widgets": {
       "subtitle": "All widgets are disabled by default to keep your first screen pure. Toggle desired cards below.",
@@ -576,5 +578,13 @@
     "protectedTabBadgeLocked": "PIN protected (locked)",
     "protectedTabBadgeUnlocked": "Unlocked (click to lock now)",
     "autoLockHint": "Auto-locks after 10 min of inactivity"
+  },
+  "sessionRestore": {
+    "title": "Restore previously open tabs?",
+    "subtitle": "Saved tabs: {count}",
+    "confirmBtn": "Yes",
+    "declineBtn": "No",
+    "showList": "Show list",
+    "hideList": "Hide list"
   }
 }

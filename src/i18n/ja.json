@@ -229,7 +229,9 @@
       "quickSwitcherOverlayLabel": "フローティングタブ切り替えを開く",
       "quickSwitcherOverlayDesc": "最近使った順のタブ一覧を表示し、リアルタイム検索や Del キーでのタブ終了に対応します。",
       "quickSwitcherCustomizeBtn": "ショートカットを変更",
-      "quickSwitcherWebPreviewHint": "Nexus Tab をブラウザ拡張機能としてインストールすると、拡張機能のショートカット設定画面を開けます。"
+      "quickSwitcherWebPreviewHint": "Nexus Tab をブラウザ拡張機能としてインストールすると、拡張機能のショートカット設定画面を開けます。",
+      "rememberOpenTabs": "タブ記憶（再起動・強制終了後に復元を提案）",
+      "rememberOpenTabsHint": "開いているタブをローカルに保存します（シークレットを除く）。誤って閉じた場合や停電時でも、次回起動時に復元するか確認します。"
     },
     "widgets": {
       "subtitle": "スタート画面をシンプルに保つため、初期状態ではすべてのウィジェットが無効です。必要なものをオンにしてください。",
@@ -576,5 +578,13 @@
     "protectedTabBadgeLocked": "PIN 保護（ロック中）",
     "protectedTabBadgeUnlocked": "ロック解除中（クリックで今すぐロック）",
     "autoLockHint": "10分間操作がないと自動でロックされます"
+  },
+  "sessionRestore": {
+    "title": "以前開いていたタブを復元しますか？",
+    "subtitle": "保存されたタブ: {count}",
+    "confirmBtn": "はい",
+    "declineBtn": "いいえ",
+    "showList": "一覧を表示",
+    "hideList": "一覧を閉じる"
   }
 }

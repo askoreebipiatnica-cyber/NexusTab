@@ -90,6 +90,10 @@ export interface WeatherFloatingPosition {
   xPct: number;
   yPct: number;
   isManualPosition?: boolean;
+  anchorX?: 'left' | 'right';
+  anchorY?: 'top' | 'bottom';
+  offsetX?: number;
+  offsetY?: number;
 }
 
 export interface WeatherWidgetConfig {
@@ -208,6 +212,7 @@ export interface AppSettings {
   dpiProxyProtocol: DpiProxyProtocol;
   dpiProxyPort: number;
   openOnStartup: boolean;
+  rememberOpenTabs: boolean;
   language: LanguageCode;
 }
 

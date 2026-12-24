@@ -229,7 +229,9 @@
       "quickSwitcherOverlayLabel": "Abrir selector flotante de pestañas",
       "quickSwitcherOverlayDesc": "Muestra una lista ordenada por uso reciente con búsqueda instantánea y cierre rápido con Supr.",
       "quickSwitcherCustomizeBtn": "Personalizar atajos",
-      "quickSwitcherWebPreviewHint": "La configuración de atajos se abre en la página de extensiones cuando Nexus Tab está instalado como extensión."
+      "quickSwitcherWebPreviewHint": "La configuración de atajos se abre en la página de extensiones cuando Nexus Tab está instalado como extensión.",
+      "rememberOpenTabs": "Memoria de pestañas (ofrecer restaurar tras reinicio)",
+      "rememberOpenTabsHint": "Guarda las pestañas abiertas localmente (sin incógnito). Si el navegador se cierra por accidente o se va la luz, preguntará si deseas restaurarlas al abrirlo de nuevo."
     },
     "widgets": {
       "subtitle": "Todos los widgets están desactivados por defecto para mantener limpia la pantalla inicial. Actívelos abajo.",
@@ -576,5 +578,13 @@
     "protectedTabBadgeLocked": "Protegido con PIN (bloqueado)",
     "protectedTabBadgeUnlocked": "Desbloqueado (pulse para bloquear)",
     "autoLockHint": "Bloqueo automático tras 10 min de inactividad"
+  },
+  "sessionRestore": {
+    "title": "¿Restaurar las pestañas abiertas anteriormente?",
+    "subtitle": "Pestañas guardadas: {count}",
+    "confirmBtn": "Sí",
+    "declineBtn": "No",
+    "showList": "Ver lista",
+    "hideList": "Ocultar lista"
   }
 }

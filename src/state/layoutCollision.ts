@@ -68,6 +68,86 @@ export function clampToSafeArea(
   );
 }
 
+export interface AnchoredPositionRecord {
+  xPct: number;
+  yPct: number;
+  isManualPosition?: boolean;
+  anchorX?: 'left' | 'right';
+  anchorY?: 'top' | 'bottom';
+  offsetX?: number;
+  offsetY?: number;
+}
+
+/**
+ * Computes a viewport-edge-anchored manual position so widgets stay pinned to the exact
+ * pixel offset from the nearest screen edges when a browser side panel opens and closes.
+ */
+export function createAnchoredPosition(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  viewportWidth: number,
+  viewportHeight: number
+): AnchoredPositionRecord {
+  const safeVw = Math.max(1, viewportWidth);
+  const safeVh = Math.max(1, viewportHeight);
+  const leftDist = Math.max(0, x);
+  const rightDist = Math.max(0, safeVw - (x + width));
+  const topDist = Math.max(0, y);
+  const bottomDist = Math.max(0, safeVh - (y + height));
+
+  const anchorX: 'left' | 'right' = rightDist < leftDist ? 'right' : 'left';
+  const anchorY: 'top' | 'bottom' = bottomDist < topDist ? 'bottom' : 'top';
+
+  return {
+    xPct: Number(((x / safeVw) * 100).toFixed(3)),
+    yPct: Number(((y / safeVh) * 100).toFixed(3)),
+    isManualPosition: true,
+    anchorX,
+    anchorY,
+    offsetX: Math.round(anchorX === 'right' ? rightDist : leftDist),
+    offsetY: Math.round(anchorY === 'bottom' ? bottomDist : topDist),
+  };
+}
+
+/**
+ * Resolves a stored position into screen pixels for the current viewport size,
+ * preferring exact edge-anchored offsets when present (with backward compatibility for xPct/yPct).
+ */
+export function resolveStoredPosition(
+  storedPos: AnchoredPositionRecord,
+  width: number,
+  height: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  padding: number = VIEWPORT_PADDING
+): Point2D {
+  const rawX =
+    storedPos.anchorX && typeof storedPos.offsetX === 'number'
+      ? storedPos.anchorX === 'right'
+        ? viewportWidth - width - storedPos.offsetX
+        : storedPos.offsetX
+      : (storedPos.xPct / 100) * viewportWidth;
+
+  const rawY =
+    storedPos.anchorY && typeof storedPos.offsetY === 'number'
+      ? storedPos.anchorY === 'bottom'
+        ? viewportHeight - height - storedPos.offsetY
+        : storedPos.offsetY
+      : (storedPos.yPct / 100) * viewportHeight;
+
+  return clampToSafeArea(
+    rawX,
+    rawY,
+    width,
+    height,
+    viewportWidth,
+    viewportHeight,
+    padding
+  );
+}
+
 /**
  * Check whether two axis-aligned rectangles overlap when expanded by `gap` (default 14px).
  */

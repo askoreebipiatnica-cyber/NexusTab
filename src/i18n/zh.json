@@ -229,7 +229,9 @@
       "quickSwitcherOverlayLabel": "打开悬浮标签页切换列表",
       "quickSwitcherOverlayDesc": "按最近访问顺序列出打开的标签页，支持实时搜索与快捷键关闭。",
       "quickSwitcherCustomizeBtn": "自定义快捷键",
-      "quickSwitcherWebPreviewHint": "将 Nexus Tab 安装为浏览器扩展后，即可直接打开扩展快捷键设置页面。"
+      "quickSwitcherWebPreviewHint": "将 Nexus Tab 安装为浏览器扩展后，即可直接打开扩展快捷键设置页面。",
+      "rememberOpenTabs": "标签页记忆（重启或意外关闭后提示恢复）",
+      "rememberOpenTabsHint": "在本地保存已打开的标签页（不含无痕窗口）。如果浏览器意外关闭或断电，下次启动时会询问是否恢复。"
     },
     "widgets": {
       "subtitle": "为保持初始画面简洁，所有小组件默认关闭。可在下方按需开启。",
@@ -576,5 +578,13 @@
     "protectedTabBadgeLocked": "PIN 码保护（已锁定）",
     "protectedTabBadgeUnlocked": "已解锁（点击立即锁定）",
     "autoLockHint": "无操作 10 分钟后自动锁定"
+  },
+  "sessionRestore": {
+    "title": "是否恢复之前打开的标签页？",
+    "subtitle": "已保存标签页：{count}",
+    "confirmBtn": "是",
+    "declineBtn": "否",
+    "showList": "查看列表",
+    "hideList": "收起列表"
   }
 }

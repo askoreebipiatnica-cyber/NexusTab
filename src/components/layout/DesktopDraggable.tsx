@@ -9,6 +9,7 @@ import { useApp } from '../../state/AppContext';
 import {
   clampToSafeArea,
   COLLISION_GAP,
+  createAnchoredPosition,
   findNearestFreePosition,
   FloatingElementId,
   getDefaultElementPosition,
@@ -19,6 +20,7 @@ import {
   RectBox,
   registerLayoutRect,
   resolveAxisSeparatedMove,
+  resolveStoredPosition,
   resolveWidgetCollision,
   subscribeToLayoutChanges,
   unregisterLayoutRect,
@@ -140,8 +142,6 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
   const { state, t, updateElementPosition } = useApp();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
-  const persistTimerRef = useRef<number | null>(null);
-  const lastAutoPersistKeyRef = useRef<string>('');
   const onPositionResolvedRef = useRef(onPositionResolved);
   onPositionResolvedRef.current = onPositionResolved;
   const lastReportedRef = useRef<{
@@ -170,7 +170,6 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     width: estimatedWidth,
     height: estimatedHeight,
   });
-  const [hasMeasured, setHasMeasured] = useState<boolean>(false);
 
   const [dragPos, setDragPos] = useState<Point2D | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -212,9 +211,6 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
       }
-      if (persistTimerRef.current !== null) {
-        window.clearTimeout(persistTimerRef.current);
-      }
     };
   }, [id]);
 
@@ -236,7 +232,6 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
       }
 
       if (nextW > 0 && nextH > 0) {
-        setHasMeasured(true);
         setMeasuredSize((prev) =>
           prev.width !== nextW || prev.height !== nextH
             ? { width: nextW, height: nextH }
@@ -255,16 +250,29 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     };
   }, [estimatedWidth, estimatedHeight]);
 
-  // Track window resize
+  // Track window & browser sidebar viewport resizes reliably
   useEffect(() => {
     const handleResize = () => {
-      setViewport({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      setViewport((prev) =>
+        prev.width !== nextW || prev.height !== nextH
+          ? { width: nextW, height: nextH }
+          : prev
+      );
     };
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    const rootRo =
+      typeof ResizeObserver !== 'undefined' && document.documentElement
+        ? new ResizeObserver(handleResize)
+        : null;
+    if (rootRo) {
+      rootRo.observe(document.documentElement);
+    }
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      rootRo?.disconnect();
+    };
   }, []);
 
   // Compute desired base position before collision check
@@ -273,11 +281,8 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     const h = measuredSize.height || estimatedHeight;
 
     if (hasManualPosition && storedPos) {
-      const rawX = (storedPos.xPct / 100) * viewport.width;
-      const rawY = (storedPos.yPct / 100) * viewport.height;
-      return clampToSafeArea(
-        rawX,
-        rawY,
+      return resolveStoredPosition(
+        storedPos,
         w,
         h,
         viewport.width,
@@ -469,104 +474,10 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
     viewport.width,
   ]);
 
-  // Persist corrected coordinates into storage when auto-shifted (e.g. expand/collapse/viewport clamp/wrap)
-  useEffect(() => {
-    if (persistTimerRef.current !== null) {
-      window.clearTimeout(persistTimerRef.current);
-      persistTimerRef.current = null;
-    }
-
-    if (
-      isDragging ||
-      isClosing ||
-      dragPos !== null ||
-      !hasMeasured ||
-      viewport.width <= 0 ||
-      viewport.height <= 0
-    ) {
-      return;
-    }
-
-    if (id === 'search' && !hasManualPosition) {
-      return;
-    }
-
-    const w = measuredSize.width || estimatedWidth;
-    const h = measuredSize.height || estimatedHeight;
-
-    let expectedX: number;
-    let expectedY: number;
-
-    if (hasManualPosition && storedPos) {
-      expectedX = (storedPos.xPct / 100) * viewport.width;
-      expectedY = (storedPos.yPct / 100) * viewport.height;
-    } else {
-      const def = getDefaultElementPosition(
-        id,
-        w,
-        h,
-        viewport.width,
-        viewport.height
-      );
-      expectedX = def.x;
-      expectedY = def.y;
-    }
-
-    const shifted =
-      Math.abs(currentPos.x - expectedX) > 2 ||
-      Math.abs(currentPos.y - expectedY) > 2;
-
-    if (!shifted) {
-      lastAutoPersistKeyRef.current = '';
-      return;
-    }
-
-    const nextXPct = Number(
-      ((currentPos.x / Math.max(1, viewport.width)) * 100).toFixed(3)
-    );
-    const nextYPct = Number(
-      ((currentPos.y / Math.max(1, viewport.height)) * 100).toFixed(3)
-    );
-    const key = `${id}:${nextXPct}:${nextYPct}`;
-
-    if (lastAutoPersistKeyRef.current === key) {
-      return;
-    }
-
-    persistTimerRef.current = window.setTimeout(() => {
-      persistTimerRef.current = null;
-      lastAutoPersistKeyRef.current = key;
-      updateElementPosition(id, {
-        xPct: nextXPct,
-        yPct: nextYPct,
-        isManualPosition: true,
-      });
-    }, 140);
-
-    return () => {
-      if (persistTimerRef.current !== null) {
-        window.clearTimeout(persistTimerRef.current);
-        persistTimerRef.current = null;
-      }
-    };
-  }, [
-    currentPos.x,
-    currentPos.y,
-    dragPos,
-    estimatedHeight,
-    estimatedWidth,
-    hasManualPosition,
-    hasMeasured,
-    id,
-    isClosing,
-    isDragging,
-    measuredSize.height,
-    measuredSize.width,
-    storedPos,
-    updateElementPosition,
-    viewport.height,
-    viewport.width,
-  ]);
+  // NOTE: Do NOT overwrite the user's saved manual position when temporary viewport
+  // shrinks (e.g. opening a browser side panel) or neighbor collisions nudge the widget
+  // visually. That way closing the side panel restores the widget to the exact spot the
+  // user placed it. Manual coordinates are persisted exclusively on explicit pointer drag.
 
   const dragSessionRef = useRef<{
     pointerId: number;
@@ -721,16 +632,17 @@ export const DesktopDraggable: React.FC<DesktopDraggableProps> = ({
         true
       );
 
-      const xPct = Number(
-        ((finalFree.x / Math.max(1, window.innerWidth)) * 100).toFixed(3)
-      );
-      const yPct = Number(
-        ((finalFree.y / Math.max(1, window.innerHeight)) * 100).toFixed(3)
+      const anchoredPos = createAnchoredPosition(
+        finalFree.x,
+        finalFree.y,
+        session.width,
+        session.height,
+        window.innerWidth,
+        window.innerHeight
       );
 
-      lastAutoPersistKeyRef.current = `${id}:${xPct}:${yPct}`;
       setDragPos(null);
-      updateElementPosition(id, { xPct, yPct, isManualPosition: true });
+      updateElementPosition(id, anchoredPos);
       notifyLayoutListeners(id);
     } else {
       setDragPos(null);

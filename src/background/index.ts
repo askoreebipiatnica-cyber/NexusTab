@@ -30,9 +30,23 @@ import {
   parseOpenOnStartupSetting,
   StartupTabPort,
 } from './startup';
+import {
+  captureSessionSnapshot,
+  handleSessionMemoryStartupCheck,
+  parseRememberTabsSetting,
+  sanitizePendingRestorePrompt,
+  sanitizeSessionSnapshotRecord,
+  SESSION_ACTIVE_MARKER_KEY,
+  SESSION_PENDING_RESTORE_KEY,
+  SESSION_SNAPSHOT_STORAGE_KEY,
+  SessionMemoryPort,
+  SessionMemoryTabLike,
+  shouldSkipSnapshotOnTabRemove,
+} from './sessionMemory';
 
 const MRU_SESSION_KEY = 'nexus_mru_tab_ids_v1';
 const APP_STORAGE_KEY = 'nexus_tab_state_v1';
+const SESSION_SNAPSHOT_DEBOUNCE_MS = 450;
 
 interface ChromeSessionArea {
   get: (
@@ -43,6 +57,7 @@ interface ChromeSessionArea {
     items: Record<string, unknown>,
     callback?: () => void
   ) => Promise<void> | void;
+  remove?: (keys: string | string[], callback?: () => void) => Promise<void> | void;
 }
 
 interface ChromeRuntimePortApi {
@@ -71,8 +86,31 @@ interface ChromeRuntimePortApi {
         listener: (activeInfo: { tabId: number; windowId: number }) => void
       ) => void;
     };
-    onRemoved?: {
+    onCreated?: {
+      addListener: (listener: (tab: RawChromeTab) => void) => void;
+    };
+    onUpdated?: {
+      addListener: (
+        listener: (
+          tabId: number,
+          changeInfo: { url?: string; title?: string; pinned?: boolean; status?: string },
+          tab: RawChromeTab
+        ) => void
+      ) => void;
+    };
+    onMoved?: {
       addListener: (listener: (tabId: number) => void) => void;
+    };
+    onAttached?: {
+      addListener: (listener: (tabId: number) => void) => void;
+    };
+    onDetached?: {
+      addListener: (listener: (tabId: number) => void) => void;
+    };
+    onRemoved?: {
+      addListener: (
+        listener: (tabId: number, removeInfo?: { isWindowClosing?: boolean }) => void
+      ) => void;
     };
   };
   windows?: {
@@ -304,6 +342,140 @@ function createStartupTabPort(): StartupTabPort {
     },
     waitMs: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
+}
+
+function removeStorageArea(
+  area: ChromeSessionArea | undefined,
+  keys: string | string[]
+): Promise<void> {
+  if (!area || typeof area.remove !== 'function') {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    try {
+      const maybePromise = area.remove!(keys, () => resolve());
+      if (maybePromise && typeof (maybePromise as Promise<void>).then === 'function') {
+        (maybePromise as Promise<void>).then(() => resolve()).catch(() => resolve());
+      }
+    } catch {
+      resolve();
+    }
+  });
+}
+
+function getExtensionNewTabUrl(): string {
+  const chromeApi = getChrome();
+  try {
+    const newtabPath =
+      chromeApi?.runtime?.getManifest?.()?.chrome_url_overrides?.newtab ||
+      'index.html';
+    return chromeApi?.runtime?.getURL?.(newtabPath) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+let inMemorySessionActive = false;
+let sessionCheckPromise: Promise<void> | null = null;
+let sessionSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
+
+function createSessionMemoryPort(): SessionMemoryPort {
+  const chromeApi = getChrome();
+  const newTabUrl = getExtensionNewTabUrl();
+  return {
+    getRememberTabsSetting: async () => {
+      const res = await readStorageArea(chromeApi?.storage?.local, [APP_STORAGE_KEY]);
+      return parseRememberTabsSetting(res[APP_STORAGE_KEY]);
+    },
+    getNewTabUrl: () => newTabUrl,
+    queryAllTabs: () => queryTabs({}) as Promise<SessionMemoryTabLike[]>,
+    isSessionActive: async () => {
+      if (inMemorySessionActive) return true;
+      const res = await readStorageArea(chromeApi?.storage?.session, [
+        SESSION_ACTIVE_MARKER_KEY,
+      ]);
+      const active = res[SESSION_ACTIVE_MARKER_KEY] === true;
+      if (active) inMemorySessionActive = true;
+      return active;
+    },
+    markSessionActive: async () => {
+      inMemorySessionActive = true;
+      await writeStorageArea(chromeApi?.storage?.session, {
+        [SESSION_ACTIVE_MARKER_KEY]: true,
+      });
+    },
+    readSavedSnapshot: async () => {
+      const res = await readStorageArea(chromeApi?.storage?.local, [
+        SESSION_SNAPSHOT_STORAGE_KEY,
+      ]);
+      return sanitizeSessionSnapshotRecord(res[SESSION_SNAPSHOT_STORAGE_KEY], newTabUrl);
+    },
+    writeSavedSnapshot: async (record) => {
+      await writeStorageArea(chromeApi?.storage?.local, {
+        [SESSION_SNAPSHOT_STORAGE_KEY]: record,
+      });
+    },
+    readPendingPrompt: async () => {
+      const res = await readStorageArea(chromeApi?.storage?.local, [
+        SESSION_PENDING_RESTORE_KEY,
+      ]);
+      return sanitizePendingRestorePrompt(res[SESSION_PENDING_RESTORE_KEY], newTabUrl);
+    },
+    writePendingPrompt: async (prompt) => {
+      if (!prompt) {
+        await removeStorageArea(chromeApi?.storage?.local, SESSION_PENDING_RESTORE_KEY);
+        return;
+      }
+      await writeStorageArea(chromeApi?.storage?.local, {
+        [SESSION_PENDING_RESTORE_KEY]: prompt,
+      });
+    },
+  };
+}
+
+function ensureSessionMemoryInitialized(): Promise<void> {
+  if (!sessionCheckPromise) {
+    sessionCheckPromise = handleSessionMemoryStartupCheck(createSessionMemoryPort())
+      .then(() => undefined)
+      .catch(() => {
+        sessionCheckPromise = null;
+      });
+  }
+  return sessionCheckPromise;
+}
+
+function cancelScheduledSessionSnapshot(): void {
+  if (sessionSnapshotTimer !== null) {
+    clearTimeout(sessionSnapshotTimer);
+    sessionSnapshotTimer = null;
+  }
+}
+
+async function saveLiveSessionSnapshotNow(forceAfterDecision: boolean = false): Promise<void> {
+  await ensureSessionMemoryInitialized();
+  const port = createSessionMemoryPort();
+  const rememberEnabled = await port.getRememberTabsSetting();
+  if (!rememberEnabled) return;
+
+  if (!forceAfterDecision) {
+    const pendingPrompt = await port.readPendingPrompt();
+    if (pendingPrompt && pendingPrompt.tabs.length > 0) {
+      // Do not clobber pre-crash tabs while user has not answered Yes/No yet
+      return;
+    }
+  }
+
+  const openTabs = await port.queryAllTabs();
+  const snapshot = captureSessionSnapshot(openTabs, port.getNewTabUrl());
+  await port.writeSavedSnapshot(snapshot);
+}
+
+function scheduleLiveSessionSnapshot(): void {
+  cancelScheduledSessionSnapshot();
+  sessionSnapshotTimer = setTimeout(() => {
+    sessionSnapshotTimer = null;
+    void saveLiveSessionSnapshotNow();
+  }, SESSION_SNAPSHOT_DEBOUNCE_MS);
 }
 
 function focusBrowserWindow(windowId: number | undefined): Promise<void> {
@@ -652,10 +824,12 @@ function registerBackgroundListeners(): void {
   if (!chromeApi) return;
 
   void syncToolbarIconFromRawState();
+  void ensureSessionMemoryInitialized();
 
   chromeApi.runtime?.onInstalled?.addListener((details) => {
     void (async () => {
       await handleExtensionInstalled(details, createStartupTabPort());
+      await ensureSessionMemoryInitialized();
       await syncMruFromOpenTabs();
       await syncToolbarIconFromRawState();
     })();
@@ -663,6 +837,7 @@ function registerBackgroundListeners(): void {
 
   chromeApi.runtime?.onStartup?.addListener(() => {
     void (async () => {
+      await ensureSessionMemoryInitialized();
       await executeStartupTabLogic(createStartupTabPort());
       await syncMruFromOpenTabs();
       await syncToolbarIconFromRawState();
@@ -672,6 +847,16 @@ function registerBackgroundListeners(): void {
   chromeApi.storage?.onChanged?.addListener((changes, areaName) => {
     if (areaName !== 'local' || !(APP_STORAGE_KEY in changes)) return;
     void syncToolbarIconFromRawState(changes[APP_STORAGE_KEY]?.newValue);
+    const rememberEnabled = parseRememberTabsSetting(changes[APP_STORAGE_KEY]?.newValue);
+    if (!rememberEnabled) {
+      cancelScheduledSessionSnapshot();
+      void removeStorageArea(chromeApi.storage?.local, [
+        SESSION_PENDING_RESTORE_KEY,
+        SESSION_SNAPSHOT_STORAGE_KEY,
+      ]);
+    } else {
+      scheduleLiveSessionSnapshot();
+    }
   });
 
   chromeApi.tabs?.onActivated?.addListener((activeInfo) => {
@@ -682,12 +867,45 @@ function registerBackgroundListeners(): void {
     });
   });
 
-  chromeApi.tabs?.onRemoved?.addListener((tabId) => {
+  chromeApi.tabs?.onCreated?.addListener(() => {
+    scheduleLiveSessionSnapshot();
+  });
+
+  chromeApi.tabs?.onUpdated?.addListener((_tabId, changeInfo) => {
+    if (
+      changeInfo &&
+      (changeInfo.url !== undefined ||
+        changeInfo.title !== undefined ||
+        changeInfo.pinned !== undefined ||
+        changeInfo.status === 'complete')
+    ) {
+      scheduleLiveSessionSnapshot();
+    }
+  });
+
+  chromeApi.tabs?.onMoved?.addListener(() => {
+    scheduleLiveSessionSnapshot();
+  });
+
+  chromeApi.tabs?.onAttached?.addListener(() => {
+    scheduleLiveSessionSnapshot();
+  });
+
+  chromeApi.tabs?.onDetached?.addListener(() => {
+    scheduleLiveSessionSnapshot();
+  });
+
+  chromeApi.tabs?.onRemoved?.addListener((tabId, removeInfo) => {
     if (!isValidTabId(tabId)) return;
     void serializeMruWork(async () => {
       const mru = await ensureHydratedMru();
       await saveMru(removeClosedTabFromMru(mru, tabId));
     });
+    if (shouldSkipSnapshotOnTabRemove(removeInfo)) {
+      cancelScheduledSessionSnapshot();
+      return;
+    }
+    scheduleLiveSessionSnapshot();
   });
 
   chromeApi.windows?.onFocusChanged?.addListener((windowId) => {
@@ -759,6 +977,13 @@ function registerBackgroundListeners(): void {
         );
         sendResponse({ ok: true, tabs: updatedTabs });
       })();
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_REFRESH_SESSION_SNAPSHOT') {
+      void saveLiveSessionSnapshotNow(true).then(() => {
+        sendResponse({ ok: true });
+      });
       return true;
     }
 

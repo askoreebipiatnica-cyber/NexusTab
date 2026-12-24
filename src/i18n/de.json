@@ -229,7 +229,9 @@
       "quickSwitcherOverlayLabel": "Schwebenden Tab-Umschalter öffnen",
       "quickSwitcherOverlayDesc": "Zeigt eine nach letzter Nutzung sortierte Tab-Liste mit Live-Suche und schnellem Schließen per Entf.",
       "quickSwitcherCustomizeBtn": "Tastenkürzel anpassen",
-      "quickSwitcherWebPreviewHint": "Nach der Installation als Browser-Erweiterung öffnet diese Schaltfläche die Tastenkürzel-Verwaltung."
+      "quickSwitcherWebPreviewHint": "Nach der Installation als Browser-Erweiterung öffnet diese Schaltfläche die Tastenkürzel-Verwaltung.",
+      "rememberOpenTabs": "Tab-Speicher (Wiederherstellung nach Neustart anbieten)",
+      "rememberOpenTabsHint": "Speichert geöffnete Tabs lokal (ohne Inkognito). Bei versehentlichem Schließen oder Stromausfall fragt Nexus Tab beim nächsten Start, ob sie wiederhergestellt werden sollen."
     },
     "widgets": {
       "subtitle": "Für einen klaren Startbildschirm sind alle Widgets standardmäßig deaktiviert. Unten aktivieren.",
@@ -576,5 +578,13 @@
     "protectedTabBadgeLocked": "PIN-geschützt (gesperrt)",
     "protectedTabBadgeUnlocked": "Entsperrt (klicken zum Sperren)",
     "autoLockHint": "Automatische Sperre nach 10 Min. Inaktivität"
+  },
+  "sessionRestore": {
+    "title": "Zuvor geöffnete Tabs wiederherstellen?",
+    "subtitle": "Gespeicherte Tabs: {count}",
+    "confirmBtn": "Ja",
+    "declineBtn": "Nein",
+    "showList": "Liste anzeigen",
+    "hideList": "Liste ausblenden"
   }
 }

@@ -229,7 +229,9 @@
       "quickSwitcherOverlayLabel": "Ouvrir le sélecteur flottant d'onglets",
       "quickSwitcherOverlayDesc": "Affiche vos onglets classés par utilisation récente avec recherche en direct et fermeture par Suppr.",
       "quickSwitcherCustomizeBtn": "Personnaliser les raccourcis",
-      "quickSwitcherWebPreviewHint": "La gestion des raccourcis s'ouvre sur la page des extensions une fois Nexus Tab installé comme extension."
+      "quickSwitcherWebPreviewHint": "La gestion des raccourcis s'ouvre sur la page des extensions une fois Nexus Tab installé comme extension.",
+      "rememberOpenTabs": "Mémoire des onglets (proposer de restaurer au redémarrage)",
+      "rememberOpenTabsHint": "Enregistre les onglets ouverts localement (hors navigation privée). En cas de fermeture accidentelle ou de coupure de courant, Nexus Tab proposera de les restaurer."
     },
     "widgets": {
       "subtitle": "Tous les widgets sont désactivés par défaut pour garder l'écran épuré. Activez ceux voulus ci-dessous.",
@@ -576,5 +578,13 @@
     "protectedTabBadgeLocked": "Protégé par PIN (verrouillé)",
     "protectedTabBadgeUnlocked": "Déverrouillé (cliquer pour verrouiller)",
     "autoLockHint": "Verrouillage automatique après 10 min d'inactivité"
+  },
+  "sessionRestore": {
+    "title": "Restaurer les onglets précédemment ouverts ?",
+    "subtitle": "Onglets enregistrés : {count}",
+    "confirmBtn": "Oui",
+    "declineBtn": "Non",
+    "showList": "Voir la liste",
+    "hideList": "Masquer la liste"
   }
 }

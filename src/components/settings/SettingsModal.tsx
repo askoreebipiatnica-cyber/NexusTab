@@ -1665,6 +1665,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </p>
                 </div>
 
+                <div className="pt-3 border-t macos-border-subtle space-y-1.5">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span className="text-xs font-medium">
+                      {t.settings.bookmarks.rememberOpenTabs}
+                    </span>
+                    <input
+                      type="checkbox"
+                      data-testid="toggle-remember-open-tabs"
+                      aria-label={t.settings.bookmarks.rememberOpenTabs}
+                      checked={settings.rememberOpenTabs !== false}
+                      onChange={(e) =>
+                        updateSettings({ rememberOpenTabs: e.target.checked })
+                      }
+                      className="w-4 h-4 macos-accent-control rounded cursor-pointer shrink-0"
+                    />
+                  </label>
+                  <p className="text-[11px] macos-text-muted leading-relaxed">
+                    {t.settings.bookmarks.rememberOpenTabsHint}
+                  </p>
+                </div>
+
                 <label className="flex items-center justify-between gap-3 pt-3 border-t macos-border-subtle cursor-pointer">
                   <span className="text-xs font-medium">
                     {t.settings.bookmarks.switchToExistingTabForMessengers}
