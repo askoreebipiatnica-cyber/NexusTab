@@ -3,6 +3,7 @@ import {
   MessengerDockItem,
   MessengerPresetKey,
   NexusAppState,
+  RadioConfig,
 } from './types';
 import { detectBrowserLanguage } from '../i18n';
 
@@ -98,6 +99,20 @@ export function createDefaultMessengerDockConfig(): MessengerDockConfig {
       { ...DEFAULT_PRESET_MESSENGERS.telegram },
       { ...DEFAULT_PRESET_MESSENGERS.max },
     ],
+  };
+}
+
+export function createDefaultRadioConfig(): RadioConfig {
+  return {
+    enabled: true,
+    defaultVolume: 0.7,
+    autoRefresh: true,
+    refreshIntervalHours: 96,
+    rememberLastCountry: true,
+    showFavorites: true,
+    lastCountryCode: '',
+    lastStationUuid: null,
+    favorites: [],
   };
 }
 
@@ -461,5 +476,6 @@ export function createDefaultAppState(): NexusAppState {
       positions: {},
     },
     messengerDock: createDefaultMessengerDockConfig(),
+    radio: createDefaultRadioConfig(),
   };
 }

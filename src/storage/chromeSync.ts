@@ -91,8 +91,8 @@ export function stripHeavyAssetsForSync(state: NexusAppState): NexusAppState {
       }),
     })),
     messengerDock: {
-      ...state.messengerDock,
-      items: state.messengerDock.items.map((item) => ({
+      ...storageSafe.messengerDock,
+      items: storageSafe.messengerDock.items.map((item) => ({
         ...item,
         customIconDataUrl: undefined,
         iconMode: item.iconMode === 'custom' ? 'svg' : item.iconMode,

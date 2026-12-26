@@ -1,37 +1,91 @@
-# Nexus Tab v1.4.0 — Release Notes
+# Nexus Tab v1.6.0 — Release Notes
 
 ---
 
 ## 🇷🇺 Русский
 
-### Что нового и исправлено в v1.4.0
+### Что нового в v1.6.0 — Smart Radio Logo Engine & Security Hardening
 
-#### Новые функции
-- **Память открытых вкладок (восстановление после сбоя или случайного закрытия):** Nexus Tab автоматически сохраняет снимок открытых обычных вкладок. Если браузер закрыли случайно, он завершился сбоем или отключилось питание, при следующем запуске появится аккуратное окно **«Восстановить ранее открытые вкладки?»** с количеством сохранённых вкладок, раскрываемым списком для предпросмотра и кнопками **«Да»** / **«Нет»**.
-- **Приватность и управление в настройках:** вкладки в режиме инкогнито, служебные страницы браузера и дубликаты не сохраняются; уже открытые вкладки не открываются повторно. Функцию можно в любой момент отключить в настройках на вкладке **«Закладки и поиск»** (включена по умолчанию). Добавлен перевод на все 7 языков интерфейса.
-
-#### Исправления
-- **Точная фиксация виджета Погоды (и остальных виджетов):** устранено смещение виджетов после открытия и закрытия боковой панели браузера. Временная адаптация под узкий экран больше не перезаписывает сохранённые вручную координаты, а позиция теперь привязывается к ближайшим краям экрана и возвращается на прежнее место пиксель в пиксель.
+- **Умный движок логотипов радиостанций (Smart Radio Logo Engine):** многоуровневый поиск логотипов (`Radio Browser` → HTML-метаданные официального сайта → `apple-touch-icon` / `favicon.ico` → `og:image`), оценка качества изображений, приоритетная очередь загрузки (`playing` / `selected` / `visible` / `background`), ленивая подгрузка через `IntersectionObserver` и бинарный LRU-кэш в `IndexedDB` (до 100 МБ).
+- **Тихая фильтрация недоступных станций:** нерабочие станции автоматически скрываются из списка (без всплывающего предупреждения) и повторно проверяются при обновлении каталога каждые 96 часов; избранные станции не удаляются.
+- **Усиление безопасности (Security Hardening):**
+  - Устранена потенциальная инъекция команд в `.github/workflows/release.yml` (передача тега через `env:`, строгая проверка формата, `npm ci`).
+  - Ужесточена проверка отправителя сообщений MV3 между сервис-воркером, `offscreen.html` и content script `tabSwitcher.ts`, добавлена валидация `windowId`.
+  - В модуле обновлений разрешены только доверенные домены GitHub; добавлена валидация имени репозитория.
+  - В модуле радио заблокированы локальные/приватные/link-local/IPv6-внутренние адреса и URL с учётными данными; ограничен размер HTML домашних страниц (512 КБ) и отфильтрованы потенциально активные SVG; добавлен лимит размера импорта (10 МБ) и защита ключей `__proto__`/`constructor`/`prototype` в списке исключений.
+  - Добавлен скрипт статической проверки безопасности `scripts/security-check.mjs` и расширены регрессионные тесты (53/53).
 
 ### Установка / Обновление
-1. Скачайте **`nexus-tab-v1.4.0.zip`** из раздела **Assets** ниже (или нажмите **Code → Download ZIP** на главной странице репозитория).
+1. Скачайте **`nexus-tab-v1.6.0.zip`** из раздела **Assets** ниже.
 2. Распакуйте архив в удобную папку.
-3. Откройте `chrome://extensions`, включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите распакованную папку (при обновлении поверх старой версии просто замените файлы и нажмите кнопку обновления расширения).
+3. Откройте `chrome://extensions`, включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите распакованную папку (при обновлении замените файлы и нажмите кнопку обновления расширения).
 
 ---
 
 ## 🇬🇧 English
 
-### What's New & Fixed in v1.4.0
+### What's New in v1.6.0 — Smart Radio Logo Engine & Security Hardening
 
-#### New Features
-- **Open-Tab Session Memory (Crash & Accidental-Close Recovery):** Nexus Tab continuously snapshots open regular `http`/`https` tabs. After an accidental browser close, crash, or power loss, the next launch shows a clean **"Restore previously open tabs?"** prompt with the tab count, an expandable preview list, and **Yes** / **No** actions.
-- **Privacy Controls & Settings Toggle:** Incognito tabs, browser system pages, and duplicate URLs are never saved, and already-open tabs are skipped on restore. The feature is enabled by default and can be toggled anytime in **Settings → Bookmarks & Search**, with full localization across all 7 UI languages.
-
-#### Fixes
-- **Exact Weather & Widget Pinning Across Side-Panel Resize:** fixed widgets drifting after opening and closing a browser side panel. Temporary narrow-viewport clamping and collision nudges no longer overwrite saved manual positions; widgets now anchor to their nearest viewport edges and return pixel-for-pixel to where you placed them.
+- **Smart Radio Station Logo Engine:** multi-tier logo discovery (`Radio Browser` → official homepage HTML → `apple-touch-icon` / `favicon.ico` → `og:image`), image quality scoring, priority queue (`playing` / `selected` / `visible` / `background`), lazy loading via `IntersectionObserver`, and a 100 MB IndexedDB LRU binary cache.
+- **Silent Unavailable-Station Filtering:** confirmed broken streams are silently omitted from the station list until the next 96-hour catalog refresh (no warning banner). Favorites remain untouched.
+- **Security Hardening:**
+  - Fixed shell command injection risk in `.github/workflows/release.yml` (`env:` variables, strict tag validation, `npm ci`).
+  - Enforced strict MV3 message sender origin checks across the service worker, `offscreen.html`, and `tabSwitcher.ts` content script, plus integer `windowId` validation.
+  - Restricted OTA update links to trusted GitHub hosts and validated `owner/repo` format.
+  - Blocked loopback, private RFC1918, link-local, internal IPv6, and credentialed URLs across all radio pipelines; capped homepage HTML reads at 512 KB; rejected SVGs with active script/event markup; capped import file size at 10 MB; filtered prototype keys in the exclusion store.
+  - Added `scripts/security-check.mjs` and expanded regression tests (53/53).
 
 ### Install / Update
-1. Download **`nexus-tab-v1.4.0.zip`** from **Assets** below (or click **Code → Download ZIP** on the repository homepage).
+1. Download **`nexus-tab-v1.6.0.zip`** from **Assets** below.
 2. Extract the archive to a folder.
-3. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted folder (when updating, replace the folder contents and click the reload button on the extension card).
+3. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
+
+---
+
+## Previous Release — v1.5.0
+
+## 🇷🇺 Русский
+
+### Что нового в v1.5.0 — Nexus Radio
+
+- **Встроенный модуль интернет-радио (Nexus Radio):** компактная кнопка `RADIO` рядом с кнопкой `DPI` в правом нижнем углу открывает квадратный полупрозрачный плеер (`~290×334px`), не перекрывающий `DPI` и панель мессенджеров.
+- **Весь мир через Radio Browser API:** динамический выбор зеркала API (`all.api.radio-browser.info` + резервные узлы), выбор любой страны мира с флагом и локализованным названием, поиск станций, фильтрация по жанрам, сортировка и постраничный просмотр.
+- **Логотипы, избранное и громкость:** автоматическая загрузка и кэширование логотипов станций с запасной иконкой, сохранение избранных станций между запусками браузера, переключение предыдущей/следующей станции, регулировка громкости и быстрый mute.
+- **Фоновое воспроизведение между вкладками Nexus Tab:** на базе MV3 Offscreen Document (`AUDIO_PLAYBACK`) с автоматической остановкой и закрытием документа при закрытии последней вкладки Nexus Tab. Без автозапуска при открытии браузера.
+- **Автообновление каталога каждые 96 часов и настройки:** кэш каталога сохраняется локально (при сбое сети старый кэш не теряется), настраиваемый интервал (`24/48/72/96/168 ч`), громкость по умолчанию, показ избранного и отключение модуля прямо в окне радио и в **Настройках → Виджеты**. Переведено на все 7 языков интерфейса.
+- **Минимальные разрешения:** добавлено только `offscreen` и опциональное разрешение `https://*.api.radio-browser.info/*` (без `<all_urls>`).
+
+### Установка / Обновление
+1. Скачайте **`nexus-tab-v1.5.0-radio.zip`** из раздела **Assets** ниже.
+2. Распакуйте архив в удобную папку.
+3. Откройте `chrome://extensions`, включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите распакованную папку (при обновлении поверх старой версии замените файлы и нажмите кнопку обновления расширения).
+
+---
+
+## 🇬🇧 English
+
+### What's New in v1.5.0 — Nexus Radio
+
+- **Built-in Internet Radio (Nexus Radio):** compact `RADIO` capsule placed immediately left of the `DPI` button opens a square glass player (`~290×334px`) without overlapping `DPI` or the Messenger Dock.
+- **Worldwide Catalog via Radio Browser API:** live mirror discovery (`all.api.radio-browser.info` with fallback mirrors), country selector with flags and localized names, station search, genre pills, sorting, and incremental pagination.
+- **Logos, Favorites & Controls:** automatic station logo loading/caching with clean fallback icon, persistent favorites across restarts, previous/next switching, mute, and volume slider.
+- **Cross-Tab Playback (TAB Mode):** powered by an MV3 Offscreen Document (`AUDIO_PLAYBACK`) coordinated by the Service Worker — continues across Nexus Tab tabs and stops cleanly when the last Nexus Tab closes. No cold-open autoplay.
+- **96-Hour Background Refresh & Settings:** local catalog cache preserves stale data if the API fails; configure default volume, auto-refresh, interval (`24/48/72/96/168h`), last country memory, favorites visibility, and module toggle inside Nexus Radio or **Settings → Widgets**. Localized across all 7 UI languages.
+- **Minimal Permissions:** adds only `offscreen` and optional host permission `https://*.api.radio-browser.info/*` (no `<all_urls>`).
+
+### Install / Update
+1. Download **`nexus-tab-v1.5.0-radio.zip`** from **Assets** below.
+2. Extract the archive to a folder.
+3. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
+
+---
+
+## Previous Release — v1.4.0
+
+### 🇷🇺 Русский
+- **Память открытых вкладок:** восстановление случайно закрытых вкладок после сбоя или отключения питания с запросом «Да» / «Нет» (без сохранения инкогнито).
+- **Точная фиксация виджета Погоды:** устранено смещение виджетов после открытия и закрытия боковой панели браузера.
+
+### 🇬🇧 English
+- **Open-Tab Session Memory:** crash and accidental-close recovery prompt (Yes / No) excluding Incognito tabs.
+- **Exact Weather & Widget Pinning:** edge-anchored positioning stays pinned across browser side-panel resizes.

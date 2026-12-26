@@ -48,6 +48,7 @@ import { resolveCustomWallpaperLayers } from './utils/wallpaper';
 import { MessengerDock } from './components/dock/MessengerDock';
 import { MessengerEditorModal } from './components/dock/MessengerEditorModal';
 import { DpiToggleButton } from './components/layout/DpiToggleButton';
+import { NexusRadio } from './components/radio/NexusRadio';
 
 const NexusTabDesktop: React.FC = () => {
   const {
@@ -526,7 +527,8 @@ const NexusTabDesktop: React.FC = () => {
         }
       />
 
-      {/* Pinned Bottom-Right Local DPI Proxy Switch (127.0.0.1) */}
+      {/* Pinned Bottom-Right Local DPI Proxy Switch (127.0.0.1) & Nexus Radio */}
+      <NexusRadio />
       <DpiToggleButton />
 
       {/* Storage Quota Exceeded Notification Toast */}

@@ -92,6 +92,19 @@ export default defineConfig(() => {
               target: 'es2022',
               minify: true,
             });
+            await esbuild.build({
+              entryPoints: [path.resolve(__dirname, 'src/offscreen/radioAudio.ts')],
+              outfile: path.resolve(distDir, 'offscreen.js'),
+              bundle: true,
+              format: 'esm',
+              platform: 'browser',
+              target: 'es2022',
+              minify: true,
+            });
+            const offscreenHtmlSrc = path.resolve(__dirname, 'offscreen.html');
+            if (fs.existsSync(offscreenHtmlSrc)) {
+              fs.copyFileSync(offscreenHtmlSrc, path.resolve(distDir, 'offscreen.html'));
+            }
             // Mirror built extension into tracked `extension/` folder so GitHub
             // "Code -> Download ZIP" (`NexusTab-main`) works directly in Chrome without CLI
             const extensionDir = path.resolve(__dirname, 'extension');

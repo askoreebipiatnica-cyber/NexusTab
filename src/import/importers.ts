@@ -937,10 +937,15 @@ export function parseJsonImportBundle(jsonContent: string): ParsedImportBundle |
  * Automatically detect `.html` (Netscape Bookmarks) vs `.json` (Speed Dial 2, FVD, Group Speed Dial, Toby, Nexus Tab)
  * without requiring manual format selection from the user.
  */
+const MAX_IMPORT_CONTENT_CHARS = 10 * 1024 * 1024; // 10 MB safety cap
+
 export function parseImportFileContent(
   content: string,
   fileName?: string
 ): ParsedImportBundle | null {
+  if (typeof content !== 'string' || content.length > MAX_IMPORT_CONTENT_CHARS) {
+    return null;
+  }
   const trimmed = content.trim();
   if (!trimmed) return null;
 

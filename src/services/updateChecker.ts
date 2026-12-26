@@ -59,16 +59,30 @@ export interface CheckForUpdatesOptions {
   fetchImpl?: typeof fetch;
 }
 
+const TRUSTED_GITHUB_HOSTS: ReadonlySet<string> = new Set([
+  'github.com',
+  'objects.githubusercontent.com',
+  'github-releases.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+]);
+
+function normalizeGithubRepo(repo: string): string {
+  const trimmed = repo.trim();
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed)
+    ? trimmed
+    : GITHUB_REPO;
+}
+
 export function getLatestReleaseApiUrl(repo: string = GITHUB_REPO): string {
-  return `https://api.github.com/repos/${repo}/releases/latest`;
+  return `https://api.github.com/repos/${normalizeGithubRepo(repo)}/releases/latest`;
 }
 
 export function getReleasesPageUrl(repo: string = GITHUB_REPO): string {
-  return `https://github.com/${repo}/releases`;
+  return `https://github.com/${normalizeGithubRepo(repo)}/releases`;
 }
 
 export function getRepositoryUrl(repo: string = GITHUB_REPO): string {
-  return `https://github.com/${repo}`;
+  return `https://github.com/${normalizeGithubRepo(repo)}`;
 }
 
 export function stripVersionPrefix(version: string): string {
@@ -161,7 +175,19 @@ export function sanitizeHttpsUrl(raw: unknown): string | null {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
     return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizeTrustedGitHubHttpsUrl(raw: unknown): string | null {
+  const clean = sanitizeHttpsUrl(raw);
+  if (!clean) return null;
+  try {
+    const host = new URL(clean).hostname.toLowerCase();
+    return TRUSTED_GITHUB_HOSTS.has(host) ? clean : null;
   } catch {
     return null;
   }
@@ -186,7 +212,7 @@ export function getCurrentExtensionVersion(): string {
   const fallbackVersion =
     typeof pkg?.version === 'string' && pkg.version.trim().length > 0
       ? pkg.version
-      : '1.4.0';
+      : '1.6.0';
   return stripVersionPrefix(fallbackVersion);
 }
 
@@ -219,7 +245,7 @@ export function extractReleaseFromGitHubPayload(
       : null;
 
   const htmlUrl =
-    sanitizeHttpsUrl(data.html_url) ?? getReleasesPageUrl(repo);
+    sanitizeTrustedGitHubHttpsUrl(data.html_url) ?? getReleasesPageUrl(repo);
 
   const rawAssets = Array.isArray(data.assets) ? data.assets : [];
   const zipAssets: ReleaseAssetInfo[] = [];
@@ -227,7 +253,7 @@ export function extractReleaseFromGitHubPayload(
     if (!rawAsset || typeof rawAsset !== 'object') continue;
     const assetObj = rawAsset as Record<string, unknown>;
     const name = typeof assetObj.name === 'string' ? assetObj.name.trim() : '';
-    const url = sanitizeHttpsUrl(assetObj.browser_download_url);
+    const url = sanitizeTrustedGitHubHttpsUrl(assetObj.browser_download_url);
     if (!name || !url) continue;
     if (name.toLowerCase().endsWith('.zip')) {
       zipAssets.push({
@@ -289,8 +315,8 @@ function sanitizeUpdateCache(raw: unknown): UpdateCacheState {
     const rel = obj.latestRelease as Record<string, unknown>;
     const version =
       typeof rel.version === 'string' ? stripVersionPrefix(rel.version) : '';
-    const htmlUrl = sanitizeHttpsUrl(rel.htmlUrl);
-    const downloadUrl = sanitizeHttpsUrl(rel.downloadUrl);
+    const htmlUrl = sanitizeTrustedGitHubHttpsUrl(rel.htmlUrl);
+    const downloadUrl = sanitizeTrustedGitHubHttpsUrl(rel.downloadUrl);
     if (version && htmlUrl && downloadUrl) {
       latestRelease = {
         tagName:

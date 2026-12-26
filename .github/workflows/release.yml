@@ -29,11 +29,16 @@ jobs:
 
       - name: Resolve release tag
         id: meta
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            TAG="${{ github.ref_name }}"
-          elif [ -n "${{ inputs.tag }}" ]; then
-            TAG="${{ inputs.tag }}"
+          set -euo pipefail
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
           else
             VER=$(node -p "require('./package.json').version")
             if git ls-remote --exit-code --tags origin "refs/tags/${VER}" >/dev/null 2>&1; then
@@ -41,6 +46,10 @@ jobs:
             else
               TAG="v${VER}"
             fi
+          fi
+          if ! [[ "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+            echo "Invalid release tag format" >&2
+            exit 1
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
@@ -51,19 +60,18 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build extension bundle
         run: npm run build
 
       - name: Package dist directory into ZIP
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
+          set -euo pipefail
           cd dist
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            zip -r "../nexus-tab-${{ github.ref_name }}.zip" .
-          else
-            zip -r "../nexus-tab-${{ steps.meta.outputs.tag }}.zip" .
-          fi
+          zip -r "../nexus-tab-${TAG}.zip" .
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

@@ -17,6 +17,8 @@ import {
   MessengerDockItem,
   NexusAppState,
   NoteItem,
+  RadioConfig,
+  RadioFavoriteStation,
   SpeedDialItem,
   WeatherFloatingPosition,
   WeatherWidgetConfig,
@@ -27,6 +29,7 @@ import { FloatingElementId } from './layoutCollision';
 import {
   createDefaultAppState,
   createDefaultMessengerDockConfig,
+  createDefaultRadioConfig,
   getDefaultPresetMessenger,
 } from './defaultState';
 import {
@@ -187,6 +190,8 @@ interface AppContextValue {
   reorderMessengerItems: (sourceId: string, targetId: string) => void;
   resetMessengerItemToDefault: (id: string) => void;
   resetMessengerDockToDefaults: () => void;
+  updateRadioConfig: (partial: Partial<RadioConfig>) => void;
+  toggleRadioFavorite: (station: RadioFavoriteStation) => void;
   importFullState: (jsonString: string) => boolean;
   applyImportedState: (nextState: NexusAppState) => void;
   resetToFactoryDefaults: () => void;
@@ -1568,6 +1573,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     [mutateRawState]
   );
 
+  const updateRadioConfig = useCallback(
+    (partial: Partial<RadioConfig>) => {
+      mutateRawState((prev) => {
+        const current = prev.radio ?? createDefaultRadioConfig();
+        return {
+          ...prev,
+          radio: {
+            ...current,
+            ...partial,
+          },
+        };
+      });
+    },
+    [mutateRawState]
+  );
+
+  const toggleRadioFavorite = useCallback(
+    (station: RadioFavoriteStation) => {
+      mutateRawState((prev) => {
+        const current = prev.radio ?? createDefaultRadioConfig();
+        const exists = current.favorites.some(
+          (f) => f.stationuuid === station.stationuuid
+        );
+        const nextFavorites = exists
+          ? current.favorites.filter((f) => f.stationuuid !== station.stationuuid)
+          : [station, ...current.favorites].slice(0, 120);
+        return {
+          ...prev,
+          radio: {
+            ...current,
+            favorites: nextFavorites,
+          },
+        };
+      });
+    },
+    [mutateRawState]
+  );
+
   const updateMessengerItem = useCallback(
     (id: string, updates: Partial<MessengerDockItem>) => {
       mutateRawState((prev) => ({
@@ -2058,6 +2101,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         reorderMessengerItems,
         resetMessengerItemToDefault,
         resetMessengerDockToDefaults,
+        updateRadioConfig,
+        toggleRadioFavorite,
         importFullState,
         applyImportedState,
         resetToFactoryDefaults,

@@ -62,6 +62,55 @@ import {
   createAnchoredPosition,
   resolveStoredPosition,
 } from './layoutCollision';
+import {
+  classifyProbeResponseStatus,
+  createEmptyRadioExclusionStore,
+  discoverRadioServers,
+  extractTopGenreTags,
+  fetchFromRadioMirrors,
+  filterAndSortStations,
+  filterAvailableStations,
+  getLocalizedCountryName,
+  getPreferredStreamCandidates,
+  isCatalogStale,
+  isConfirmedNetworkPlaybackError,
+  isPublicHttpHostname,
+  parseLastCheckTimestamp,
+  pickPreferredStreamUrl,
+  probeStationStreamQuick,
+  probeUnconfirmedStations,
+  RADIO_DEFAULT_REFRESH_HOURS,
+  reconcileExcludedStationsOnRefresh,
+  sanitizeRadioCatalogCache,
+  sanitizeRadioCountries,
+  sanitizeRadioExclusionStore,
+  sanitizeRadioServerHost,
+  sanitizeRadioStations,
+  sanitizeRadioUrl,
+} from '../services/radioBrowser';
+import {
+  buildHomepageWellKnownCandidates,
+  buildProtocolCandidates,
+  cancelLowPriorityLogoRequests,
+  evaluateLogoQuality,
+  extractLogoCandidatesFromHtml,
+  isLogoCacheRecordFresh,
+  RADIO_LOGO_CACHE_MAX_BYTES,
+  resetLogoEngineMemoryForTests,
+  resolveStationLogo,
+  sanitizeLogoUrl,
+  selectLruEvictionIds,
+} from '../services/radioLogoEngine';
+import {
+  countOpenNexusTabs,
+  createIdleRadioSnapshot,
+  enforceRadioTabModeLifecycle,
+  ensureSingleRadioOffscreenDocument,
+  normalizeSnapshotForColdOpen,
+  RadioOffscreenPort,
+  RadioPlaybackSnapshot,
+  sanitizeRadioPlaybackSnapshot,
+} from '../background/radioController';
 
 test('normalizeUrl and extractDomain handle raw domains and full URLs', () => {
   assert.equal(normalizeUrl('github.com'), 'https://github.com');
@@ -3239,7 +3288,9 @@ import {
   compareSemver,
   dismissUpdateVersion,
   extractReleaseFromGitHubPayload,
+  getLatestReleaseApiUrl,
   GITHUB_REPO,
+  sanitizeTrustedGitHubHttpsUrl,
   UPDATE_CHECK_INTERVAL_MS,
   UpdateCacheState,
   UpdateCacheStorageAdapter,
@@ -3459,7 +3510,8 @@ test('version sync script, manifest overrides, and GitHub release workflow integ
   assert.ok(workflowContent.includes("tags:"));
   assert.ok(workflowContent.includes("'v*'"));
   assert.ok(workflowContent.includes('npm run build'));
-  assert.ok(workflowContent.includes('nexus-tab-${{ github.ref_name }}.zip'));
+  assert.ok(workflowContent.includes('TAG: ${{ steps.meta.outputs.tag }}'));
+  assert.ok(workflowContent.includes('nexus-tab-${TAG}.zip'));
 });
 
 test('browser startup, install auto-open, and openOnStartup state persistence', async () => {
@@ -4965,6 +5017,685 @@ test('session memory restore lifecycle, edge-anchored widget pinning, and side-p
     'DesktopDraggable must save edge-anchored positions when user finishes dragging'
   );
 });
+
+test('Nexus Radio: API failover, URL safety, 96h cache, favorites persistence, MV3 offscreen TAB-mode lifecycle, and CSP/manifest guards', async () => {
+  // 1. URL sanitization & HTTPS stream preference (`url_resolved` first)
+  assert.equal(sanitizeRadioUrl('javascript:alert(1)'), '');
+  assert.equal(sanitizeRadioUrl('file:///etc/passwd'), '');
+  assert.equal(
+    sanitizeRadioUrl('https://stream.example.com/live.mp3'),
+    'https://stream.example.com/live.mp3'
+  );
+  const candidates = getPreferredStreamCandidates({
+    url: 'http://legacy.example.com/a.mp3',
+    url_resolved: 'https://cdn.example.com/a.mp3',
+  });
+  assert.deepEqual(candidates, [
+    'https://cdn.example.com/a.mp3',
+    'http://legacy.example.com/a.mp3',
+  ]);
+  assert.equal(
+    pickPreferredStreamUrl({
+      url: 'https://secure.example.com/b.mp3',
+      url_resolved: 'http://plain.example.com/b.mp3',
+    }),
+    'https://secure.example.com/b.mp3'
+  );
+
+  // 2. Server host sanitization & discovery + mirror failover
+  assert.equal(sanitizeRadioServerHost('de1.api.radio-browser.info'), 'de1.api.radio-browser.info');
+  assert.equal(sanitizeRadioServerHost('https://evil.example.com/api'), '');
+  const mockDiscoveryFetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url.includes('all.api.radio-browser.info/json/servers')) {
+      return new Response(
+        JSON.stringify([
+          { name: 'fi1.api.radio-browser.info' },
+          { name: 'evil.example.com' },
+        ]),
+        { status: 200 }
+      );
+    }
+    throw new Error('unexpected');
+  }) as typeof fetch;
+  const discovered = await discoverRadioServers({
+    fetchImpl: mockDiscoveryFetch,
+    minIntervalMs: 0,
+  });
+  assert.equal(discovered[0], 'fi1.api.radio-browser.info');
+  assert.equal(discovered.includes('evil.example.com'), false);
+
+  // Failover switches from failing first mirror to healthy second mirror
+  let attempts = 0;
+  const mockFailoverFetch = (async (input: string | URL | Request) => {
+    attempts += 1;
+    const url = String(input);
+    if (url.includes('de1.api.radio-browser.info')) {
+      return new Response('down', { status: 503 });
+    }
+    return new Response(JSON.stringify([{ iso_3166_1: 'DE', name: 'Germany', stationcount: 50 }]), {
+      status: 200,
+    });
+  }) as typeof fetch;
+  const failoverRes = await fetchFromRadioMirrors('/json/countries', {
+    fetchImpl: mockFailoverFetch,
+    preferredServers: ['de1.api.radio-browser.info', 'fi1.api.radio-browser.info'],
+    minIntervalMs: 0,
+  });
+  assert.equal(failoverRes.server, 'fi1.api.radio-browser.info');
+  assert.ok(attempts >= 2);
+
+  // Strict offline mode blocks network requests immediately
+  await assert.rejects(
+    () => fetchFromRadioMirrors('/json/countries', { strictOfflineMode: true }),
+    /offline-mode/
+  );
+
+  // 3. Country & station sanitization, localization, filtering, sorting
+  const countries = sanitizeRadioCountries([
+    { iso_3166_1: 'DE', name: 'Germany', stationcount: 100 },
+    { iso_3166_1: 'de', name: 'Germany Dup', stationcount: 25 },
+    { iso_3166_1: 'JP', name: 'Japan', stationcount: 40 },
+    { iso_3166_1: 'XX', name: 'Empty', stationcount: 0 },
+  ]);
+  assert.equal(countries.length, 2);
+  assert.equal(countries[0].code, 'DE');
+  assert.equal(countries[0].stationCount, 125);
+  assert.ok(countries[0].flag.length > 0);
+  assert.ok(getLocalizedCountryName('DE', 'Germany', 'ru').length > 0);
+
+  const stations = sanitizeRadioStations([
+    {
+      stationuuid: 'uuid-1',
+      name: 'Alpha Jazz',
+      countrycode: 'DE',
+      country: 'Germany',
+      tags: 'jazz, chill',
+      favicon: 'https://img.example.com/1.png',
+      url: 'https://stream.example.com/1',
+      url_resolved: 'https://stream.example.com/1',
+      codec: 'mp3',
+      bitrate: 128,
+      lastcheckok: 1,
+      votes: 50,
+      clickcount: 20,
+    },
+    {
+      stationuuid: 'uuid-1',
+      name: 'Duplicate',
+      url: 'https://dup.example.com/1',
+    },
+    {
+      stationuuid: 'uuid-2',
+      name: 'Beta Rock',
+      countrycode: 'DE',
+      country: 'Germany',
+      tags: 'rock, classic',
+      favicon: 'javascript:alert(1)',
+      url: 'https://stream.example.com/2',
+      url_resolved: 'https://stream.example.com/2',
+      codec: 'aac',
+      bitrate: 192,
+      lastcheckok: 1,
+      votes: 200,
+      clickcount: 500,
+    },
+  ]);
+  assert.equal(stations.length, 2);
+  assert.equal(stations[1].favicon, '');
+  assert.deepEqual(extractTopGenreTags(stations, 2).length, 2);
+  assert.equal(
+    filterAndSortStations(stations, { sortBy: 'popularity' })[0].stationuuid,
+    'uuid-2'
+  );
+  assert.equal(
+    filterAndSortStations(stations, { sortBy: 'name' })[0].stationuuid,
+    'uuid-1'
+  );
+  assert.equal(
+    filterAndSortStations(stations, { tag: 'jazz' }).length,
+    1
+  );
+
+  // 4. 96-hour cache TTL math & stale-cache safety
+  const now = 1_700_000_000_000;
+  assert.equal(RADIO_DEFAULT_REFRESH_HOURS, 96);
+  assert.equal(isCatalogStale(0, 96, now), true);
+  assert.equal(isCatalogStale(now - 95 * 3600_000, 96, now), false);
+  assert.equal(isCatalogStale(now - 96 * 3600_000, 96, now), true);
+  const cleanCache = sanitizeRadioCatalogCache({
+    updatedAt: now,
+    servers: ['de1.api.radio-browser.info', 'bad.example.com'],
+    countries: [{ iso_3166_1: 'US', name: 'USA', stationcount: 10 }],
+    stationsByCountry: { US: { updatedAt: now, stations } },
+  });
+  assert.deepEqual(cleanCache.servers, ['de1.api.radio-browser.info']);
+  assert.equal(cleanCache.stationsByCountry.US.stations.length, 2);
+
+  // 5. Storage sanitization preserves radio settings & favorites
+  const stateWithRadio = sanitizeAppStateObject({
+    workspaces: [{ id: 'home', name: 'Home', items: [] }],
+    radio: {
+      enabled: true,
+      defaultVolume: 0.45,
+      autoRefresh: true,
+      refreshIntervalHours: 96,
+      rememberLastCountry: true,
+      showFavorites: true,
+      lastCountryCode: 'de',
+      lastStationUuid: 'uuid-1',
+      favorites: [
+        {
+          stationuuid: 'uuid-fav',
+          name: 'Favorite FM',
+          countrycode: 'FR',
+          country: 'France',
+          tags: 'ambient',
+          favicon: 'https://img.example.com/fav.png',
+          url: 'https://stream.example.com/fav',
+          url_resolved: 'https://stream.example.com/fav',
+          addedAt: now,
+        },
+        {
+          stationuuid: 'uuid-bad',
+          name: 'Bad URL',
+          url: 'javascript:void(0)',
+        },
+      ],
+    },
+  });
+  assert.ok(stateWithRadio?.radio);
+  assert.equal(stateWithRadio.radio.defaultVolume, 0.45);
+  assert.equal(stateWithRadio.radio.lastCountryCode, 'DE');
+  assert.equal(stateWithRadio.radio.favorites.length, 1);
+  assert.equal(stateWithRadio.radio.favorites[0].stationuuid, 'uuid-fav');
+
+  // 6. MV3 TAB-mode radioController lifecycle
+  const newTabUrl = 'chrome-extension://abcdefghijklmnop/index.html';
+  assert.equal(
+    countOpenNexusTabs(
+      [
+        { id: 1, url: newTabUrl },
+        { id: 2, url: 'https://github.com' },
+        { id: 3, url: `${newTabUrl}?tab=2` },
+      ],
+      newTabUrl
+    ),
+    2
+  );
+  // Cold open never auto-plays
+  const cold = normalizeSnapshotForColdOpen({
+    stationuuid: 'uuid-1',
+    status: 'playing',
+    volume: 0.5,
+  });
+  assert.equal(cold.status, 'paused');
+
+  let docExists = false;
+  let createCalls = 0;
+  let closeCalls = 0;
+  let stopMsgs = 0;
+  let savedRadio: RadioPlaybackSnapshot | null = {
+    ...createIdleRadioSnapshot(0.6),
+    stationuuid: 'uuid-1',
+    status: 'playing',
+  };
+  let mockTabs = [{ id: 1, url: newTabUrl }];
+
+  const port: RadioOffscreenPort = {
+    getNewTabUrl: () => newTabUrl,
+    queryAllTabs: async () => mockTabs,
+    hasOffscreenDocument: async () => docExists,
+    createOffscreenDocument: async () => {
+      createCalls += 1;
+      docExists = true;
+      return true;
+    },
+    closeOffscreenDocument: async () => {
+      closeCalls += 1;
+      docExists = false;
+    },
+    sendToOffscreen: async (msg) => {
+      if (msg.type === 'NEXUS_OFFSCREEN_RADIO_STOP') stopMsgs += 1;
+      return sanitizeRadioPlaybackSnapshot(savedRadio);
+    },
+    broadcastState: (s) => {
+      savedRadio = s;
+    },
+    saveState: async (s) => {
+      savedRadio = s;
+    },
+    loadState: async () => savedRadio,
+  };
+
+  assert.equal(await ensureSingleRadioOffscreenDocument(port), true);
+  assert.equal(await ensureSingleRadioOffscreenDocument(port), true);
+  assert.equal(createCalls, 1, 'Offscreen document must be created strictly once');
+
+  // While 1 NexusTab tab remains open, radio stays alive
+  const stillOpen = await enforceRadioTabModeLifecycle(port);
+  assert.equal(stillOpen.closed, false);
+  assert.equal(closeCalls, 0);
+
+  // Closing last NexusTab tab stops playback and closes offscreen document
+  mockTabs = [{ id: 2, url: 'https://example.com' }];
+  const closed = await enforceRadioTabModeLifecycle(port);
+  assert.equal(closed.closed, true);
+  assert.equal(stopMsgs, 1);
+  assert.equal(closeCalls, 1);
+  assert.equal(docExists, false);
+  assert.equal(savedRadio?.status, 'ready');
+
+  // 7. Security & manifest regression guards (minimal permissions, no <all_urls>, strict CSP)
+  const manifest = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf-8')
+  ) as {
+    permissions: string[];
+    optional_host_permissions: string[];
+    content_security_policy: { extension_pages: string };
+  };
+  assert.ok(manifest.permissions.includes('offscreen'));
+  assert.ok(
+    manifest.optional_host_permissions.includes('https://*.api.radio-browser.info/*')
+  );
+  assert.equal(manifest.optional_host_permissions.includes('<all_urls>'), false);
+  assert.equal(
+    manifest.content_security_policy.extension_pages,
+    "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+  );
+});
+
+test('Smart Radio Station Logo Engine: HTML discovery, quality scoring, LRU 100MB cache, TTL invalidation, and queue cancellation', async () => {
+  // 1. HTTPS upgrade candidates
+  assert.deepEqual(buildProtocolCandidates('http://radio.example.com/logo.png'), [
+    'https://radio.example.com/logo.png',
+    'http://radio.example.com/logo.png',
+  ]);
+  assert.deepEqual(buildProtocolCandidates('https://radio.example.com/logo.png'), [
+    'https://radio.example.com/logo.png',
+  ]);
+
+  // 2. HTML metadata discovery extracts apple-touch-icon, icon, shortcut icon, og:image & rejects trackers
+  const html = `
+    <html>
+      <head>
+        <link rel="shortcut icon" href="/favicon.ico" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+        <link rel="icon" type="image/svg+xml" href="/assets/brand.svg" />
+        <meta property="og:image" content="https://cdn.myradio.de/myradio-logo.png" />
+        <meta property="og:image" content="https://ads.example.com/pixel-1x1.gif" />
+        <link rel="icon" href="javascript:alert(1)" />
+      </head>
+    </html>
+  `;
+  const found = extractLogoCandidatesFromHtml(
+    html,
+    'https://myradio.de/live',
+    'MyRadio FM'
+  );
+  assert.ok(found.length >= 4);
+  assert.equal(found[0].url, 'https://myradio.de/apple-touch-icon.png');
+  assert.equal(found[0].source, 'homepage-html');
+  assert.ok(found.some((c) => c.url === 'https://myradio.de/assets/brand.svg'));
+  assert.ok(found.some((c) => c.url === 'https://cdn.myradio.de/myradio-logo.png' && c.source === 'homepage-og'));
+  assert.ok(!found.some((c) => c.url.includes('pixel-1x1')));
+  assert.ok(!found.some((c) => c.url.startsWith('javascript:')));
+
+  // 3. Well-known homepage fallbacks
+  const wk = buildHomepageWellKnownCandidates('https://swr3.de/programm/live');
+  assert.equal(wk[0].url, 'https://swr3.de/apple-touch-icon.png');
+  assert.equal(wk[1].url, 'https://swr3.de/apple-touch-icon-precomposed.png');
+  assert.equal(wk[2].url, 'https://swr3.de/favicon.ico');
+
+  // 4. Quality scoring: tiny favicons flagged low-res, crisp squares beat wide logos, banners & trackers rejected
+  assert.equal(evaluateLogoQuality(0, 0, 'radio-browser').valid, false);
+  assert.equal(evaluateLogoQuality(1, 1, 'radio-browser').valid, false);
+  assert.equal(evaluateLogoQuality(16, 16, 'radio-browser').status, 'low-res');
+  assert.equal(evaluateLogoQuality(32, 32, 'radio-browser').status, 'low-res');
+  const sq = evaluateLogoQuality(180, 180, 'homepage-html');
+  const horiz = evaluateLogoQuality(300, 120, 'radio-browser');
+  const banner = evaluateLogoQuality(1200, 120, 'homepage-og');
+  assert.equal(sq.status, 'ok');
+  assert.equal(horiz.status, 'ok');
+  assert.ok(sq.score > horiz.score);
+  assert.equal(banner.valid, false);
+
+  // 5. LRU cache eviction & expiration sweep (100 MB budget)
+  const now = Date.now();
+  const evict = selectLruEvictionIds(
+    [
+      { stationuuid: 'expired', byteSize: 500, lastAccessedAt: now, expiresAt: now - 10 },
+      { stationuuid: 'oldest', byteSize: 40_000_000, lastAccessedAt: now - 5000, expiresAt: now + 99999 },
+      { stationuuid: 'mid', byteSize: 40_000_000, lastAccessedAt: now - 2000, expiresAt: now + 99999 },
+      { stationuuid: 'newest', byteSize: 40_000_000, lastAccessedAt: now, expiresAt: now + 99999 },
+    ],
+    RADIO_LOGO_CACHE_MAX_BYTES,
+    now
+  );
+  assert.deepEqual(evict, ['expired', 'oldest']);
+
+  // 6. Freshness invalidates when Radio Browser changes original favicon URL
+  const sampleRecord = {
+    stationuuid: 'st-1',
+    originalFaviconUrl: 'https://old.example/logo.png',
+    usedUrl: 'https://old.example/logo.png',
+    blob: null,
+    mimeType: 'image/png',
+    width: 128,
+    height: 128,
+    byteSize: 1024,
+    qualityScore: 85,
+    source: 'radio-browser' as const,
+    status: 'ok' as const,
+    fetchedAt: now,
+    lastAccessedAt: now,
+    expiresAt: now + 60_000,
+  };
+  assert.equal(isLogoCacheRecordFresh(sampleRecord, 'https://old.example/logo.png', now), true);
+  assert.equal(isLogoCacheRecordFresh(sampleRecord, 'https://new.example/logo.png', now), false);
+  assert.equal(isLogoCacheRecordFresh(sampleRecord, 'https://old.example/logo.png', now + 120_000), false);
+
+  // 7. Strict offline mode returns clean fallback without fetching; cancelLowPriorityLogoRequests preserves playing/selected
+  resetLogoEngineMemoryForTests();
+  const offlineRes = await resolveStationLogo(
+    { stationuuid: 'offline-1', favicon: 'https://example.com/a.png' },
+    { strictOfflineMode: true }
+  );
+  assert.equal(offlineRes.source, 'none');
+  assert.equal(offlineRes.status, 'failed');
+  cancelLowPriorityLogoRequests(['playing-id']);
+  resetLogoEngineMemoryForTests();
+});
+
+test('Nexus Radio 10A availability filtering: hidebroken, lastcheckok, quick probe safety, playback error guard, and 96h reconciliation', async () => {
+  // 1. sanitizeRadioStations preserves 1, 0, and unconfirmed (-1) + lastchecktime
+  const raw = [
+    {
+      stationuuid: 'st-ok',
+      name: 'Working FM',
+      url_resolved: 'https://stream.example.com/ok.mp3',
+      lastcheckok: 1,
+      lastchecktime_iso8601: '2026-12-26T08:00:00Z',
+      votes: 10,
+      clickcount: 20,
+    },
+    {
+      stationuuid: 'st-broken',
+      name: 'Broken FM',
+      url_resolved: 'https://stream.example.com/broken.mp3',
+      lastcheckok: 0,
+      votes: 999,
+      clickcount: 999,
+    },
+    {
+      stationuuid: 'st-unknown',
+      name: 'Unchecked FM',
+      url_resolved: 'https://stream.example.com/unknown.mp3',
+      votes: 50,
+      clickcount: 50,
+    },
+  ];
+  const sanitized = sanitizeRadioStations(raw);
+  assert.equal(sanitized.find((s) => s.stationuuid === 'st-ok')?.lastcheckok, 1);
+  assert.equal(sanitized.find((s) => s.stationuuid === 'st-broken')?.lastcheckok, 0);
+  assert.equal(sanitized.find((s) => s.stationuuid === 'st-unknown')?.lastcheckok, -1);
+  assert.ok(parseLastCheckTimestamp(sanitized[0].lastchecktime) > 0);
+
+  // 2. filterAvailableStations drops lastcheckok=0 and excluded IDs without altering favorites
+  const available = filterAvailableStations(sanitized, new Set(['st-unknown']));
+  assert.deepEqual(
+    available.map((s) => s.stationuuid),
+    ['st-ok']
+  );
+
+  // 3. Popularity sort prefers confirmed lastcheckok=1 over unconfirmed (-1)
+  const sorted = filterAndSortStations(
+    sanitized.filter((s) => s.lastcheckok !== 0),
+    { sortBy: 'popularity' }
+  );
+  assert.equal(sorted[0].stationuuid, 'st-ok');
+
+  // 4. Probe classification never falsely condemns CORS, 403, 405, 429, or timeouts
+  assert.equal(classifyProbeResponseStatus(200), 'ok');
+  assert.equal(classifyProbeResponseStatus(206), 'ok');
+  assert.equal(classifyProbeResponseStatus(302), 'ok');
+  assert.equal(classifyProbeResponseStatus(404), 'dead');
+  assert.equal(classifyProbeResponseStatus(410), 'dead');
+  assert.equal(classifyProbeResponseStatus(403), 'unknown');
+  assert.equal(classifyProbeResponseStatus(405), 'unknown');
+  assert.equal(classifyProbeResponseStatus(429), 'unknown');
+  assert.equal(classifyProbeResponseStatus(503), 'unknown');
+
+  // 5. probeStationStreamQuick uses GET + Range (not HEAD-only) and cancels body immediately
+  let cancelledBody = false;
+  let capturedMethod = '';
+  let capturedRange = '';
+  const mockDead = await probeStationStreamQuick(
+    { url_resolved: 'https://dead.example.com/stream', url: '' },
+    {
+      fetchImpl: (async (_url: string, init?: RequestInit) => {
+        capturedMethod = init?.method || '';
+        capturedRange = (init?.headers as Record<string, string>)?.Range || '';
+        return {
+          status: 404,
+          body: { cancel: async () => { cancelledBody = true; } },
+        } as unknown as Response;
+      }) as typeof fetch,
+    }
+  );
+  assert.equal(mockDead, 'dead');
+  assert.equal(capturedMethod, 'GET');
+  assert.equal(capturedRange, 'bytes=0-1');
+  assert.equal(cancelledBody, true);
+
+  // CORS TypeError -> unknown (NOT dead)
+  const mockCors = await probeStationStreamQuick(
+    { url_resolved: 'https://cors.example.com/stream', url: '' },
+    {
+      fetchImpl: (async () => {
+        throw new TypeError('Failed to fetch');
+      }) as typeof fetch,
+    }
+  );
+  assert.equal(mockCors, 'unknown');
+
+  // probeUnconfirmedStations skips lastcheckok=1
+  let probeCalls = 0;
+  const deadIds = await probeUnconfirmedStations(sanitized, {
+    fetchImpl: (async (url: string) => {
+      probeCalls += 1;
+      return {
+        status: url.includes('unknown') ? 410 : 200,
+        body: { cancel: async () => {} },
+      } as unknown as Response;
+    }) as typeof fetch,
+  });
+  assert.equal(probeCalls, 1);
+  assert.deepEqual(deadIds, ['st-unknown']);
+
+  // 6. Playback error classifier only excludes confirmed network errors
+  assert.equal(isConfirmedNetworkPlaybackError('error', 'connection-failed'), true);
+  assert.equal(isConfirmedNetworkPlaybackError('error', 'autoplay'), false);
+  assert.equal(isConfirmedNetworkPlaybackError('error', 'mixed-content'), false);
+  assert.equal(isConfirmedNetworkPlaybackError('unavailable', 'unavailable'), false);
+  assert.equal(isConfirmedNetworkPlaybackError('paused', null), false);
+  assert.equal(isConfirmedNetworkPlaybackError('playing', null), false);
+
+  // 7. 96h refresh reconciliation restores recovered stations & keeps other countries' exclusions
+  const initialStore = sanitizeRadioExclusionStore({
+    cycleStartedAt: 1000,
+    excluded: {
+      'st-recovered': {
+        stationuuid: 'st-recovered',
+        countryCode: 'DE',
+        reason: 'playback-network-error',
+        excludedAt: 1000,
+      },
+      'st-still-dead': {
+        stationuuid: 'st-still-dead',
+        countryCode: 'DE',
+        reason: 'api-broken',
+        excludedAt: 1000,
+      },
+      'st-fr-dead': {
+        stationuuid: 'st-fr-dead',
+        countryCode: 'FR',
+        reason: 'probe-dead',
+        excludedAt: 1000,
+      },
+    },
+  });
+  const reconciled = reconcileExcludedStationsOnRefresh(
+    initialStore,
+    [
+      {
+        stationuuid: 'st-recovered',
+        name: 'Back Online FM',
+        countrycode: 'DE',
+        country: 'Germany',
+        state: '',
+        language: '',
+        tags: '',
+        favicon: '',
+        url: 'https://a.example/s',
+        url_resolved: 'https://a.example/s',
+        homepage: '',
+        codec: 'MP3',
+        bitrate: 128,
+        lastcheckok: 1,
+        votes: 10,
+        clickcount: 10,
+      },
+      {
+        stationuuid: 'st-still-dead',
+        name: 'Still Dead FM',
+        countrycode: 'DE',
+        country: 'Germany',
+        state: '',
+        language: '',
+        tags: '',
+        favicon: '',
+        url: 'https://b.example/s',
+        url_resolved: 'https://b.example/s',
+        homepage: '',
+        codec: 'MP3',
+        bitrate: 128,
+        lastcheckok: 0,
+        votes: 1,
+        clickcount: 1,
+      },
+    ],
+    'DE',
+    999999
+  );
+  assert.equal(reconciled.excluded['st-recovered'], undefined);
+  assert.ok(reconciled.excluded['st-still-dead']);
+  assert.ok(reconciled.excluded['st-fr-dead']);
+  assert.deepEqual(Object.keys(createEmptyRadioExclusionStore().excluded), []);
+});
+
+test('security hardening blocks private/loopback radio URLs, untrusted OTA download hosts, prototype keys, oversized imports, and unverified senders', () => {
+  // 1. Public host guard blocks localhost, loopback, RFC1918, link-local, CGNAT, IPv6 ULA/mapped, intranet names
+  assert.equal(isPublicHttpHostname('stream.example.com'), true);
+  assert.equal(isPublicHttpHostname('de1.api.radio-browser.info'), true);
+  assert.equal(isPublicHttpHostname('localhost'), false);
+  assert.equal(isPublicHttpHostname('sub.localhost'), false);
+  assert.equal(isPublicHttpHostname('printer.local'), false);
+  assert.equal(isPublicHttpHostname('router'), false);
+  assert.equal(isPublicHttpHostname('127.0.0.1'), false);
+  assert.equal(isPublicHttpHostname('10.0.0.5'), false);
+  assert.equal(isPublicHttpHostname('172.16.4.1'), false);
+  assert.equal(isPublicHttpHostname('192.168.1.1'), false);
+  assert.equal(isPublicHttpHostname('169.254.169.254'), false);
+  assert.equal(isPublicHttpHostname('100.64.0.1'), false);
+  assert.equal(isPublicHttpHostname('0.0.0.0'), false);
+  assert.equal(isPublicHttpHostname('[::1]'), false);
+  assert.equal(isPublicHttpHostname('[fe80::1]'), false);
+  assert.equal(isPublicHttpHostname('[fd12::1]'), false);
+  assert.equal(isPublicHttpHostname('[::ffff:127.0.0.1]'), false);
+  assert.equal(isPublicHttpHostname('[::ffff:7f00:1]'), false);
+
+  // 2. Radio stream, logo, and playback snapshot sanitizers reject private/loopback/credentialed URLs
+  assert.equal(sanitizeRadioUrl('http://127.0.0.1:8080/live.mp3'), '');
+  assert.equal(sanitizeRadioUrl('http://169.254.169.254/latest/meta-data/'), '');
+  assert.equal(sanitizeRadioUrl('http://user:pass@stream.example.com/live.mp3'), '');
+  assert.equal(sanitizeRadioUrl('https://stream.example.com/live.mp3'), 'https://stream.example.com/live.mp3');
+  assert.equal(sanitizeLogoUrl('http://192.168.1.1/logo.png'), '');
+  assert.equal(sanitizeLogoUrl('http://localhost:3000/logo.png'), '');
+  assert.equal(sanitizeLogoUrl('https://cdn.example.com/logo.png'), 'https://cdn.example.com/logo.png');
+  const cleanSnap = sanitizeRadioPlaybackSnapshot({
+    stationuuid: 'evil-1',
+    streamUrl: 'http://127.0.0.1:1080/probe',
+    fallbackUrl: 'http://169.254.169.254/latest/meta-data/',
+    favicon: 'http://10.0.0.1/f.png',
+  });
+  assert.equal(cleanSnap.streamUrl, '');
+  assert.equal(cleanSnap.fallbackUrl, '');
+  assert.equal(cleanSnap.favicon, '');
+
+  // 3. GitHub OTA updater allows only trusted GitHub hosts and sanitizes repo strings
+  assert.equal(
+    sanitizeTrustedGitHubHttpsUrl('https://github.com/askoreebipiatnica-cyber/NexusTab/releases/tag/v1.5.0'),
+    'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/tag/v1.5.0'
+  );
+  assert.equal(
+    sanitizeTrustedGitHubHttpsUrl('https://objects.githubusercontent.com/github-production-release-asset/foo.zip'),
+    'https://objects.githubusercontent.com/github-production-release-asset/foo.zip'
+  );
+  assert.equal(sanitizeTrustedGitHubHttpsUrl('https://evil.example.com/nexus-tab-v9.9.9.zip'), null);
+  assert.equal(sanitizeTrustedGitHubHttpsUrl('https://user:pass@github.com/a/b'), null);
+  const spoofedRelease = extractReleaseFromGitHubPayload({
+    tag_name: 'v9.9.9',
+    html_url: 'https://phishing.example.com/release',
+    assets: [
+      {
+        name: 'nexus-tab-v9.9.9.zip',
+        browser_download_url: 'https://phishing.example.com/malware.zip',
+      },
+    ],
+  });
+  assert.ok(spoofedRelease);
+  assert.equal(spoofedRelease.hasZipAsset, false);
+  assert.equal(
+    spoofedRelease.htmlUrl,
+    `https://github.com/${GITHUB_REPO}/releases`
+  );
+  assert.equal(
+    spoofedRelease.downloadUrl,
+    `https://github.com/${GITHUB_REPO}/releases`
+  );
+  assert.equal(
+    getLatestReleaseApiUrl('owner/repo?evil=1/../../x'),
+    `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`
+  );
+
+  // 4. Exclusion store ignores prototype pollution keys
+  const rawExcl = JSON.parse(
+    '{"cycleStartedAt":1,"excluded":{"__proto__":{"stationuuid":"__proto__"},"constructor":{"stationuuid":"constructor"},"ok-1":{"stationuuid":"ok-1","countryCode":"DE","reason":"api-broken","excludedAt":10}}}'
+  );
+  const sanitizedExcl = sanitizeRadioExclusionStore(rawExcl);
+  assert.equal(Object.prototype.hasOwnProperty.call(sanitizedExcl.excluded, '__proto__'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(sanitizedExcl.excluded, 'constructor'), false);
+  assert.ok(sanitizedExcl.excluded['ok-1']);
+
+  // 5. Oversized import files (>10 MB) are safely rejected
+  assert.equal(parseImportFileContent('a'.repeat(10 * 1024 * 1024 + 1), 'huge.json'), null);
+
+  // 6. Extension messaging sender guards and workflow injection hardening verified statically
+  const bgSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/background/index.ts'), 'utf-8');
+  assert.ok(bgSrc.includes('isExtensionPageSender()'));
+  assert.ok(bgSrc.includes('isOffscreenSender()'));
+  const switcherSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/content/tabSwitcher.ts'), 'utf-8');
+  assert.ok(switcherSrc.includes('senderId !== runtimeId'));
+  const offscreenSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/offscreen/radioAudio.ts'), 'utf-8');
+  assert.ok(offscreenSrc.includes('senderObj.tab !== undefined'));
+  const workflowSrc = fs.readFileSync(path.resolve(process.cwd(), '.github/workflows/release.yml'), 'utf-8');
+  assert.equal(workflowSrc.includes('TAG="${{ github.ref_name }}"'), false);
+  assert.equal(workflowSrc.includes('TAG="${{ inputs.tag }}"'), false);
+  assert.ok(workflowSrc.includes('npm ci'));
+});
+
 
 
 

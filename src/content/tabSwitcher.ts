@@ -763,11 +763,25 @@ export function registerTabSwitcherListener(): void {
   }
   g.__nexusTabSwitcherRegistered = true;
 
-  chromeApi.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  chromeApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    const runtimeId = (chromeApi.runtime as { id?: string } | undefined)?.id;
+    if (runtimeId) {
+      const senderId =
+        sender && typeof sender === 'object' && 'id' in sender
+          ? (sender as { id?: unknown }).id
+          : undefined;
+      if (senderId !== runtimeId) {
+        return undefined;
+      }
+    }
     if (!message || typeof message !== 'object') return undefined;
-    const msg = message as { type?: unknown; payload?: OverlayCommandPayload };
-    if (msg.type === 'NEXUS_TAB_SWITCHER_COMMAND' && msg.payload) {
-      openTabSwitcherOverlay(msg.payload);
+    const msg = message as { type?: unknown; payload?: unknown };
+    if (msg.type === 'NEXUS_TAB_SWITCHER_COMMAND' && msg.payload && typeof msg.payload === 'object') {
+      const payload = msg.payload as OverlayCommandPayload;
+      if (!Array.isArray(payload.tabs)) {
+        return undefined;
+      }
+      openTabSwitcherOverlay(payload);
       sendResponse({ ok: true });
       return true;
     }

@@ -172,6 +172,33 @@ export interface MessengerDockConfig {
   items: MessengerDockItem[];
 }
 
+export interface RadioFavoriteStation {
+  stationuuid: string;
+  name: string;
+  countrycode: string;
+  country: string;
+  tags: string;
+  favicon: string;
+  url: string;
+  url_resolved: string;
+  homepage: string;
+  codec: string;
+  bitrate: number;
+  addedAt: number;
+}
+
+export interface RadioConfig {
+  enabled: boolean;
+  defaultVolume: number; // 0 to 1
+  autoRefresh: boolean;
+  refreshIntervalHours: number; // default 96
+  rememberLastCountry: boolean;
+  showFavorites: boolean;
+  lastCountryCode: string;
+  lastStationUuid: string | null;
+  favorites: RadioFavoriteStation[];
+}
+
 export type DpiProxyProtocol = 'SOCKS5' | 'HTTP';
 
 export interface AppSettings {
@@ -224,4 +251,5 @@ export interface NexusAppState {
   activeWorkspaceId: string;
   widgets: WidgetStateMap;
   messengerDock: MessengerDockConfig;
+  radio?: RadioConfig;
 }

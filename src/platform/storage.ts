@@ -17,6 +17,8 @@ import {
   MessengerSymbolColorMode,
   NexusAppState,
   NoteItem,
+  RadioConfig,
+  RadioFavoriteStation,
   SavedWeatherLocation,
   SearchEngineId,
   SpeedDialItem,
@@ -39,7 +41,10 @@ import {
 } from '../themes/themes';
 import { resolveBootBackgroundInfo } from '../themes/applyTheme';
 import { FloatingElementId } from '../state/layoutCollision';
-import { createDefaultAppState } from '../state/defaultState';
+import {
+  createDefaultAppState,
+  createDefaultRadioConfig,
+} from '../state/defaultState';
 import {
   ensureTrashWorkspace,
   sanitizeHttpUrl,
@@ -49,6 +54,7 @@ import { isSafeRasterDataUrl } from './imageUtils';
 import { normalizeDpiProtocol, sanitizeDpiPort } from './proxyAdapter';
 import { normalizeLanguageCode } from '../i18n';
 import { isValidEncryptedPayload } from '../utils/workspaceCrypto';
+import { sanitizeRadioUrl } from '../services/radioBrowser';
 
 export const STORAGE_KEY = 'nexus_tab_state_v1';
 export const FAST_CACHE_KEY = 'nexus_tab_fast_cache';
@@ -769,6 +775,95 @@ export function sanitizeAppStateObject(
       ? raw.updatedAt
       : defaults.updatedAt ?? 0;
 
+  const radioRaw = isPlainRecord(raw.radio) ? raw.radio : {};
+  const defRadio: RadioConfig = defaults.radio ?? createDefaultRadioConfig();
+  const safeRadioHttp = (v: unknown): string => sanitizeRadioUrl(v);
+  const validRefreshHours = [24, 48, 72, 96, 168];
+  const rawRefreshHours = Number(radioRaw.refreshIntervalHours);
+  const radioFavorites: RadioFavoriteStation[] = [];
+  if (Array.isArray(radioRaw.favorites)) {
+    const seenFavs = new Set<string>();
+    for (const item of radioRaw.favorites) {
+      if (!isPlainRecord(item)) continue;
+      const uuid =
+        typeof item.stationuuid === 'string'
+          ? item.stationuuid.trim().slice(0, 80)
+          : '';
+      if (!uuid || seenFavs.has(uuid)) continue;
+      const url = safeRadioHttp(item.url);
+      const urlResolved = safeRadioHttp(item.url_resolved);
+      if (!url && !urlResolved) continue;
+      seenFavs.add(uuid);
+      radioFavorites.push({
+        stationuuid: uuid,
+        name:
+          typeof item.name === 'string' && item.name.trim()
+            ? item.name.trim().slice(0, 120)
+            : 'Radio',
+        countrycode:
+          typeof item.countrycode === 'string'
+            ? item.countrycode.trim().toUpperCase().slice(0, 2)
+            : '',
+        country:
+          typeof item.country === 'string' ? item.country.trim().slice(0, 80) : '',
+        tags: typeof item.tags === 'string' ? item.tags.trim().slice(0, 160) : '',
+        favicon: safeRadioHttp(item.favicon),
+        url: url || urlResolved,
+        url_resolved: urlResolved || url,
+        homepage: safeRadioHttp(item.homepage),
+        codec:
+          typeof item.codec === 'string'
+            ? item.codec.trim().toUpperCase().slice(0, 16)
+            : '',
+        bitrate:
+          typeof item.bitrate === 'number' && Number.isFinite(item.bitrate)
+            ? Math.max(0, Math.round(item.bitrate))
+            : 0,
+        addedAt:
+          typeof item.addedAt === 'number' && Number.isFinite(item.addedAt)
+            ? item.addedAt
+            : Date.now(),
+      });
+      if (radioFavorites.length >= 120) break;
+    }
+  }
+  const radio: RadioConfig = {
+    enabled:
+      typeof radioRaw.enabled === 'boolean' ? radioRaw.enabled : defRadio.enabled,
+    defaultVolume: clampNum(
+      radioRaw.defaultVolume,
+      0,
+      1,
+      defRadio.defaultVolume
+    ),
+    autoRefresh:
+      typeof radioRaw.autoRefresh === 'boolean'
+        ? radioRaw.autoRefresh
+        : defRadio.autoRefresh,
+    refreshIntervalHours: validRefreshHours.includes(rawRefreshHours)
+      ? rawRefreshHours
+      : defRadio.refreshIntervalHours,
+    rememberLastCountry:
+      typeof radioRaw.rememberLastCountry === 'boolean'
+        ? radioRaw.rememberLastCountry
+        : defRadio.rememberLastCountry,
+    showFavorites:
+      typeof radioRaw.showFavorites === 'boolean'
+        ? radioRaw.showFavorites
+        : defRadio.showFavorites,
+    lastCountryCode:
+      typeof radioRaw.lastCountryCode === 'string' &&
+      /^[A-Za-z]{2}$/.test(radioRaw.lastCountryCode.trim())
+        ? radioRaw.lastCountryCode.trim().toUpperCase()
+        : defRadio.lastCountryCode,
+    lastStationUuid:
+      typeof radioRaw.lastStationUuid === 'string' &&
+      radioRaw.lastStationUuid.trim().length > 0
+        ? radioRaw.lastStationUuid.trim().slice(0, 80)
+        : null,
+    favorites: radioFavorites,
+  };
+
   return {
     version: defaults.version,
     updatedAt,
@@ -785,6 +880,7 @@ export function sanitizeAppStateObject(
       positions,
     },
     messengerDock,
+    radio,
   };
 }
 

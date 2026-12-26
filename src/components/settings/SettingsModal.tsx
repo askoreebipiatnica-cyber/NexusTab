@@ -31,8 +31,10 @@ import {
   Globe,
   Keyboard,
   Info,
+  Radio,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
+import { createDefaultRadioConfig } from '../../state/defaultState';
 import { WALLPAPER_PRESETS, SEARCH_ENGINES } from '../../state/domain';
 import {
   CustomWallpaperFit,
@@ -114,6 +116,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     moveMessengerItem,
     resetMessengerItemToDefault,
     resetMessengerDockToDefaults,
+    updateRadioConfig,
     importFullState,
     resetToFactoryDefaults,
     autoBackupInfo,
@@ -2117,6 +2120,141 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="w-full macos-accent-control cursor-pointer"
                   />
                 </div>
+
+                {/* Nexus Radio Module Settings */}
+                {(() => {
+                  const radioCfg = state.radio ?? createDefaultRadioConfig();
+                  return (
+                    <div
+                      data-testid="settings-radio-card"
+                      className="macos-card-surface p-4 rounded-2xl space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="p-2 rounded-xl macos-input-surface shrink-0">
+                            <Radio className="w-4 h-4 macos-accent-text" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold">
+                              {t.radio.settingsSectionTitle}
+                            </div>
+                            <p className="text-[11px] macos-text-secondary">
+                              {t.radio.settingsSectionDesc}
+                            </p>
+                          </div>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            data-testid="settings-radio-toggle"
+                            checked={radioCfg.enabled}
+                            onChange={(e) =>
+                              updateRadioConfig({ enabled: e.target.checked })
+                            }
+                            aria-label={t.radio.settingsEnabled}
+                            className="sr-only peer macos-switch-input"
+                          />
+                          <div className="w-10 h-6 macos-switch-track rounded-full peer-checked:bg-[var(--accent)] transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow-sm after:transition-all peer-checked:after:translate-x-4" />
+                        </label>
+                      </div>
+
+                      {radioCfg.enabled && (
+                        <div className="space-y-2.5 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <span className="font-medium">
+                                {t.radio.settingsDefaultVolume}
+                              </span>
+                              <span className="font-mono tabular-nums macos-text-muted">
+                                {Math.round(radioCfg.defaultVolume * 100)}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={1}
+                              step={0.05}
+                              value={radioCfg.defaultVolume}
+                              onChange={(e) =>
+                                updateRadioConfig({
+                                  defaultVolume: Number(e.target.value),
+                                })
+                              }
+                              className="w-full macos-accent-control cursor-pointer"
+                            />
+                          </div>
+
+                          <label className="flex items-center justify-between gap-2 cursor-pointer">
+                            <span>{t.radio.settingsAutoRefresh}</span>
+                            <input
+                              type="checkbox"
+                              checked={radioCfg.autoRefresh}
+                              onChange={(e) =>
+                                updateRadioConfig({
+                                  autoRefresh: e.target.checked,
+                                })
+                              }
+                              className="accent-[var(--accent)] cursor-pointer"
+                            />
+                          </label>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <span>{t.radio.settingsRefreshInterval}</span>
+                            <select
+                              value={radioCfg.refreshIntervalHours}
+                              onChange={(e) =>
+                                updateRadioConfig({
+                                  refreshIntervalHours: Number(e.target.value),
+                                })
+                              }
+                              style={{
+                                backgroundColor: 'var(--surface-input)',
+                                borderColor: 'var(--border-subtle)',
+                              }}
+                              className="px-2.5 py-1 rounded-lg border text-xs outline-none cursor-pointer"
+                            >
+                              {[24, 48, 72, 96, 168].map((h) => (
+                                <option key={h} value={h}>
+                                  {formatText(t.radio.settingsHoursLabel, {
+                                    hours: h,
+                                  })}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <label className="flex items-center justify-between gap-2 cursor-pointer">
+                            <span>{t.radio.settingsRememberCountry}</span>
+                            <input
+                              type="checkbox"
+                              checked={radioCfg.rememberLastCountry}
+                              onChange={(e) =>
+                                updateRadioConfig({
+                                  rememberLastCountry: e.target.checked,
+                                })
+                              }
+                              className="accent-[var(--accent)] cursor-pointer"
+                            />
+                          </label>
+
+                          <label className="flex items-center justify-between gap-2 cursor-pointer">
+                            <span>{t.radio.settingsShowFavorites}</span>
+                            <input
+                              type="checkbox"
+                              checked={radioCfg.showFavorites}
+                              onChange={(e) =>
+                                updateRadioConfig({
+                                  showFavorites: e.target.checked,
+                                })
+                              }
+                              className="accent-[var(--accent)] cursor-pointer"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Reset All Floating Elements & Widgets Layout */}
                 <div className="macos-card-surface p-4 rounded-2xl flex items-center justify-between gap-3">

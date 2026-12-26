@@ -43,6 +43,16 @@ import {
   SessionMemoryTabLike,
   shouldSkipSnapshotOnTabRemove,
 } from './sessionMemory';
+import {
+  enforceRadioTabModeLifecycle,
+  ensureSingleRadioOffscreenDocument,
+  normalizeSnapshotForColdOpen,
+  RADIO_OFFSCREEN_PATH,
+  RADIO_STATE_STORAGE_KEY,
+  RadioOffscreenPort,
+  RadioPlaybackSnapshot,
+  sanitizeRadioPlaybackSnapshot,
+} from './radioController';
 
 const MRU_SESSION_KEY = 'nexus_mru_tab_ids_v1';
 const APP_STORAGE_KEY = 'nexus_tab_state_v1';
@@ -143,6 +153,10 @@ interface ChromeRuntimePortApi {
       background?: { service_worker?: string };
       chrome_url_overrides?: { newtab?: string };
     };
+    sendMessage?: (
+      message: unknown,
+      callback?: (response?: unknown) => void
+    ) => Promise<unknown> | void;
     onInstalled?: {
       addListener: (listener: (details: { reason?: string }) => void) => void;
     };
@@ -156,6 +170,15 @@ interface ChromeRuntimePortApi {
         ) => boolean | void
       ) => void;
     };
+  };
+  offscreen?: {
+    hasDocument?: () => Promise<boolean>;
+    createDocument?: (params: {
+      url: string;
+      reasons: string[];
+      justification: string;
+    }) => Promise<void>;
+    closeDocument?: () => Promise<void>;
   };
   storage?: {
     session?: ChromeSessionArea;
@@ -476,6 +499,118 @@ function scheduleLiveSessionSnapshot(): void {
     sessionSnapshotTimer = null;
     void saveLiveSessionSnapshotNow();
   }, SESSION_SNAPSHOT_DEBOUNCE_MS);
+}
+
+let radioLifecycleChain: Promise<unknown> = Promise.resolve();
+function serializeRadioWork<T>(task: () => Promise<T>): Promise<T> {
+  const next = radioLifecycleChain.then(task, task);
+  radioLifecycleChain = next.catch(() => undefined);
+  return next;
+}
+
+function sendRuntimeMessageSafe<T = unknown>(
+  message: Record<string, unknown>
+): Promise<T | null> {
+  const chromeApi = getChrome();
+  if (!chromeApi?.runtime?.sendMessage) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const maybePromise = chromeApi.runtime!.sendMessage!(message, (res) => {
+        if (chromeApi.runtime?.lastError) {
+          resolve(null);
+          return;
+        }
+        resolve((res ?? null) as T | null);
+      });
+      if (maybePromise && typeof (maybePromise as Promise<unknown>).then === 'function') {
+        (maybePromise as Promise<unknown>)
+          .then((res) => resolve((res ?? null) as T | null))
+          .catch(() => resolve(null));
+      }
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function createRadioOffscreenPort(): RadioOffscreenPort {
+  const chromeApi = getChrome();
+  const newTabUrl = getExtensionNewTabUrl();
+  return {
+    getNewTabUrl: () => newTabUrl,
+    queryAllTabs: () => queryTabs({}),
+    hasOffscreenDocument: async () => {
+      if (typeof chromeApi?.offscreen?.hasDocument === 'function') {
+        try {
+          return await chromeApi.offscreen.hasDocument();
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    },
+    createOffscreenDocument: async () => {
+      if (typeof chromeApi?.offscreen?.createDocument !== 'function') {
+        return false;
+      }
+      try {
+        await chromeApi.offscreen.createDocument({
+          url: RADIO_OFFSCREEN_PATH,
+          reasons: ['AUDIO_PLAYBACK'],
+          justification:
+            'Play user-selected Nexus Radio internet audio stream across open NexusTab tabs.',
+        });
+        return true;
+      } catch {
+        // Might already exist due to race
+        return typeof chromeApi.offscreen.hasDocument === 'function'
+          ? await chromeApi.offscreen.hasDocument().catch(() => false)
+          : false;
+      }
+    },
+    closeOffscreenDocument: async () => {
+      if (typeof chromeApi?.offscreen?.closeDocument !== 'function') return;
+      try {
+        await chromeApi.offscreen.closeDocument();
+      } catch {
+        // Ignore if already closed
+      }
+    },
+    sendToOffscreen: async (message) => {
+      const res = await sendRuntimeMessageSafe<RadioPlaybackSnapshot>(message);
+      return res ? sanitizeRadioPlaybackSnapshot(res) : null;
+    },
+    broadcastState: (snapshot) => {
+      void sendRuntimeMessageSafe({
+        type: 'NEXUS_RADIO_STATE_CHANGED',
+        state: snapshot,
+      });
+    },
+    saveState: async (snapshot) => {
+      await writeStorageArea(chromeApi?.storage?.local, {
+        [RADIO_STATE_STORAGE_KEY]: snapshot,
+      });
+    },
+    loadState: async () => {
+      const res = await readStorageArea(chromeApi?.storage?.local, [
+        RADIO_STATE_STORAGE_KEY,
+      ]);
+      const raw = res[RADIO_STATE_STORAGE_KEY];
+      return raw ? sanitizeRadioPlaybackSnapshot(raw) : null;
+    },
+  };
+}
+
+let radioCloseTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleRadioTabModeCheck(): void {
+  if (radioCloseTimer !== null) clearTimeout(radioCloseTimer);
+  // Short grace window so reloading/replacing a NexusTab tab doesn't cut audio prematurely
+  radioCloseTimer = setTimeout(() => {
+    radioCloseTimer = null;
+    void serializeRadioWork(() =>
+      enforceRadioTabModeLifecycle(createRadioOffscreenPort())
+    );
+  }, 550);
 }
 
 function focusBrowserWindow(windowId: number | undefined): Promise<void> {
@@ -880,6 +1015,9 @@ function registerBackgroundListeners(): void {
         changeInfo.status === 'complete')
     ) {
       scheduleLiveSessionSnapshot();
+      if (changeInfo.url !== undefined) {
+        scheduleRadioTabModeCheck();
+      }
     }
   });
 
@@ -901,6 +1039,7 @@ function registerBackgroundListeners(): void {
       const mru = await ensureHydratedMru();
       await saveMru(removeClosedTabFromMru(mru, tabId));
     });
+    scheduleRadioTabModeCheck();
     if (shouldSkipSnapshotOnTabRemove(removeInfo)) {
       cancelScheduledSessionSnapshot();
       return;
@@ -929,16 +1068,40 @@ function registerBackgroundListeners(): void {
   });
 
   chromeApi.runtime?.onMessage?.addListener((message, sender, sendResponse) => {
-    if (
-      sender &&
-      typeof sender === 'object' &&
-      'id' in sender &&
-      typeof (sender as { id?: unknown }).id === 'string' &&
-      chromeApi.runtime?.id &&
-      (sender as { id: string }).id !== chromeApi.runtime.id
-    ) {
+    const runtimeId = chromeApi.runtime?.id;
+    const senderObj =
+      sender && typeof sender === 'object'
+        ? (sender as { id?: unknown; url?: unknown; tab?: unknown })
+        : null;
+    if (runtimeId && (!senderObj || senderObj.id !== runtimeId)) {
       return undefined;
     }
+    const getExtUrl = (path: string): string => {
+      try {
+        const fn = (chromeApi.runtime as { getURL?: (p: string) => string } | undefined)?.getURL;
+        return typeof fn === 'function' ? fn(path) : '';
+      } catch {
+        return '';
+      }
+    };
+    const isExtensionPageSender = (): boolean => {
+      if (!senderObj) return !runtimeId;
+      if (senderObj.tab !== undefined) return false;
+      const extOrigin = getExtUrl('');
+      if (extOrigin && typeof senderObj.url === 'string' && !senderObj.url.startsWith(extOrigin)) {
+        return false;
+      }
+      return true;
+    };
+    const isOffscreenSender = (): boolean => {
+      if (!isExtensionPageSender()) return false;
+      const offscreenUrl = getExtUrl(RADIO_OFFSCREEN_PATH);
+      if (offscreenUrl && typeof senderObj?.url === 'string') {
+        return senderObj.url === offscreenUrl || senderObj.url.startsWith(`${offscreenUrl}?`) || senderObj.url.startsWith(`${offscreenUrl}#`);
+      }
+      return true;
+    };
+
     if (!message || typeof message !== 'object') return undefined;
     const msg = message as {
       type?: unknown;
@@ -949,7 +1112,11 @@ function registerBackgroundListeners(): void {
     if (msg.type === 'NEXUS_SWITCH_TAB' && isValidTabId(msg.tabId)) {
       const targetTabId = msg.tabId;
       const targetWindowId =
-        typeof msg.windowId === 'number' ? msg.windowId : undefined;
+        typeof msg.windowId === 'number' &&
+        Number.isInteger(msg.windowId) &&
+        msg.windowId >= 0
+          ? msg.windowId
+          : undefined;
       void activateTabAndPromoteMru(targetTabId, targetWindowId).then(() => {
         sendResponse({ ok: true });
       });
@@ -981,9 +1148,128 @@ function registerBackgroundListeners(): void {
     }
 
     if (msg.type === 'NEXUS_REFRESH_SESSION_SNAPSHOT') {
+      if (!isExtensionPageSender()) return undefined;
       void saveLiveSessionSnapshotNow(true).then(() => {
         sendResponse({ ok: true });
       });
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_OFFSCREEN_RADIO_STATE') {
+      if (!isOffscreenSender()) return undefined;
+      const rawState = (msg as { state?: unknown }).state;
+      const clean = sanitizeRadioPlaybackSnapshot(rawState);
+      const port = createRadioOffscreenPort();
+      void port.saveState(clean).then(() => {
+        port.broadcastState(clean);
+      });
+      return undefined;
+    }
+
+    if (msg.type === 'NEXUS_RADIO_GET_STATE') {
+      if (!isExtensionPageSender()) return undefined;
+      void serializeRadioWork(async () => {
+        const port = createRadioOffscreenPort();
+        const hasDoc = await port.hasOffscreenDocument();
+        if (hasDoc) {
+          const live = await port.sendToOffscreen({
+            type: 'NEXUS_OFFSCREEN_RADIO_GET_STATE',
+          });
+          if (live) return live;
+        }
+        const saved = await port.loadState();
+        return normalizeSnapshotForColdOpen(saved);
+      }).then((snapshot) => sendResponse(snapshot));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_RADIO_PLAY') {
+      if (!isExtensionPageSender()) return undefined;
+      const payload = (msg as { payload?: unknown }).payload;
+      void serializeRadioWork(async () => {
+        const port = createRadioOffscreenPort();
+        const ready = await ensureSingleRadioOffscreenDocument(port);
+        const clean = sanitizeRadioPlaybackSnapshot(payload);
+        if (!ready) {
+          return { ...clean, status: 'unavailable' as const, errorCode: 'no-offscreen' };
+        }
+        const res = await port.sendToOffscreen({
+          type: 'NEXUS_OFFSCREEN_RADIO_PLAY',
+          payload: clean,
+        });
+        const finalState = res ?? { ...clean, status: 'loading' as const };
+        await port.saveState(finalState);
+        port.broadcastState(finalState);
+        return finalState;
+      }).then((snapshot) => sendResponse(snapshot));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_RADIO_PAUSE') {
+      if (!isExtensionPageSender()) return undefined;
+      void serializeRadioWork(async () => {
+        const port = createRadioOffscreenPort();
+        if (await port.hasOffscreenDocument()) {
+          const res = await port.sendToOffscreen({ type: 'NEXUS_OFFSCREEN_RADIO_PAUSE' });
+          if (res) {
+            await port.saveState(res);
+            port.broadcastState(res);
+            return res;
+          }
+        }
+        const prev = normalizeSnapshotForColdOpen(await port.loadState());
+        await port.saveState(prev);
+        return prev;
+      }).then((snapshot) => sendResponse(snapshot));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_RADIO_STOP') {
+      if (!isExtensionPageSender()) return undefined;
+      void serializeRadioWork(async () => {
+        const port = createRadioOffscreenPort();
+        if (await port.hasOffscreenDocument()) {
+          await port.sendToOffscreen({ type: 'NEXUS_OFFSCREEN_RADIO_STOP' });
+          await port.closeOffscreenDocument();
+        }
+        const prev = normalizeSnapshotForColdOpen(await port.loadState());
+        const stopped = { ...prev, status: 'ready' as const, errorCode: null };
+        await port.saveState(stopped);
+        port.broadcastState(stopped);
+        return stopped;
+      }).then((snapshot) => sendResponse(snapshot));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_RADIO_SET_VOLUME') {
+      if (!isExtensionPageSender()) return undefined;
+      const vol = (msg as { volume?: unknown }).volume;
+      const muted = (msg as { muted?: unknown }).muted;
+      void serializeRadioWork(async () => {
+        const port = createRadioOffscreenPort();
+        if (await port.hasOffscreenDocument()) {
+          const res = await port.sendToOffscreen({
+            type: 'NEXUS_OFFSCREEN_RADIO_SET_VOLUME',
+            volume: vol,
+            muted,
+          });
+          if (res) {
+            await port.saveState(res);
+            port.broadcastState(res);
+            return res;
+          }
+        }
+        const prev = normalizeSnapshotForColdOpen(await port.loadState());
+        const nextVol =
+          typeof vol === 'number' && Number.isFinite(vol)
+            ? Math.min(1, Math.max(0, vol))
+            : prev.volume;
+        const nextMuted = typeof muted === 'boolean' ? muted : prev.muted;
+        const updated = { ...prev, volume: nextVol, muted: nextMuted };
+        await port.saveState(updated);
+        port.broadcastState(updated);
+        return updated;
+      }).then((snapshot) => sendResponse(snapshot));
       return true;
     }
 
