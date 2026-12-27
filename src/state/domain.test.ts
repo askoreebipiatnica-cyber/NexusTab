@@ -6004,7 +6004,11 @@ import {
   isAuthorizedExtensionPageSender,
   isAuthorizedOffscreenSender,
 } from '../background/senderAuth';
-import { extractPickedFolderName } from '../utils/folderPicker';
+import {
+  buildDirectoryPickerOptionSequence,
+  extractPickedFolderName,
+  formatUniqueFilename,
+} from '../utils/folderPicker';
 
 test('MV3 New Tab sender authorization allows extension tabs while blocking external origins and folderPicker extracts safe names', () => {
   const runtimeId = 'abc123ext';
@@ -6115,6 +6119,34 @@ test('MV3 New Tab sender authorization allows extension tabs while blocking exte
   assert.equal(extractPickedFolderName('../evil/clip.mp4'), '');
   assert.equal(extractPickedFolderName('singlefile.mp4'), '');
   assert.equal(extractPickedFolderName(''), '');
+
+  // Collision-free sanitized filename generation for FileSystemDirectoryHandle writes
+  assert.equal(formatUniqueFilename('clip.mp4', []), 'clip.mp4');
+  assert.equal(formatUniqueFilename('clip.mp4', ['clip.mp4', 'clip (1).mp4']), 'clip (2).mp4');
+  assert.equal(formatUniqueFilename('CLIP.MP4', ['clip.mp4']), 'CLIP (1).MP4');
+  const sanitized = formatUniqueFilename('../evil.mp4', []);
+  assert.equal(sanitized.includes('..'), false);
+  assert.equal(sanitized.includes('/'), false);
+
+  // Progressive showDirectoryPicker option fallbacks for Chromium compatibility
+  const optionLadder = buildDirectoryPickerOptionSequence();
+  assert.equal(optionLadder.length, 3);
+  assert.deepEqual(optionLadder[0], {
+    mode: 'readwrite',
+    id: 'nexustab-videoloader-folder',
+    startIn: 'downloads',
+  });
+  assert.deepEqual(optionLadder[1], {
+    mode: 'readwrite',
+    startIn: 'downloads',
+  });
+  assert.deepEqual(optionLadder[2], { mode: 'readwrite' });
+
+  for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
+    const dict = getDictionary(lang);
+    assert.ok(dict.videoLoader.folderPickerIframeHint.length > 0);
+    assert.ok(dict.videoLoader.openInNewTabBtn.length > 0);
+  }
 });
 
 

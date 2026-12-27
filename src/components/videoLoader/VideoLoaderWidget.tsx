@@ -30,9 +30,11 @@ import {
   isVideoLoaderExtensionRuntime,
   pauseVideoLoaderDownload,
   removeDownloadedHistoryFile,
+  resolveVideoLoaderMedia,
   resumeVideoLoaderDownload,
   showDownloadedFile,
   startVideoLoaderDownload,
+  streamMediaToDirectoryHandle,
   subscribeVideoLoaderStatus,
 } from '../../services/videoLoaderService';
 import {
@@ -40,7 +42,13 @@ import {
   humanBytes,
   sanitizeDownloadSubfolder,
 } from '../../utils/videoLoaderParser';
-import { pickDownloadFolderWithOsDialog } from '../../utils/folderPicker';
+import {
+  clearSavedDownloadDirectoryHandle,
+  ensureDirectoryWritePermission,
+  getSavedDownloadDirectoryHandle,
+  pickDownloadFolderWithOsDialog,
+  VL_FOLDER_CHANGED_EVENT,
+} from '../../utils/folderPicker';
 
 const RING_SIZE = 188;
 const RING_STROKE = 5;
@@ -191,7 +199,9 @@ export const VideoLoaderWidget: React.FC = () => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [urlInput, setUrlInput] = useState<string>('');
-  const [folderDraft, setFolderDraft] = useState<string>(cfg.downloadFolder);
+  const [customFolderName, setCustomFolderName] = useState<string>('');
+  const [folderNotice, setFolderNotice] = useState<string>('');
+  const [folderNoticeIsIframe, setFolderNoticeIsIframe] = useState<boolean>(false);
   const [status, setStatus] = useState<VideoDownloadStatus>(() =>
     createIdleVideoStatus()
   );
@@ -202,7 +212,10 @@ export const VideoLoaderWidget: React.FC = () => {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const urlInputRef = useRef<HTMLInputElement | null>(null);
-  const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const streamAbortRef = useRef<AbortController | null>(null);
+  const streamPausedRef = useRef<boolean>(false);
+  const streamResumeWaitersRef = useRef<Array<() => void>>([]);
+  const customHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
   const dragOriginRef = useRef<{
     pointerId: number;
     startX: number;
@@ -215,10 +228,23 @@ export const VideoLoaderWidget: React.FC = () => {
   const suppressClickRef = useRef<boolean>(false);
   const actionLockRef = useRef<boolean>(false);
 
-  // Sync draft when external settings modal changes folder
+  // Sync saved real OS directory handle (IndexedDB) across widget & Extension Settings
   useEffect(() => {
-    setFolderDraft(cfg.downloadFolder);
-  }, [cfg.downloadFolder]);
+    let active = true;
+    const syncHandle = () => {
+      void getSavedDownloadDirectoryHandle().then((h) => {
+        if (!active) return;
+        customHandleRef.current = h;
+        setCustomFolderName(h?.name || '');
+      });
+    };
+    syncHandle();
+    window.addEventListener(VL_FOLDER_CHANGED_EVENT, syncHandle);
+    return () => {
+      active = false;
+      window.removeEventListener(VL_FOLDER_CHANGED_EVENT, syncHandle);
+    };
+  }, []);
 
   // Throttle window resize clamping to animation frames
   useEffect(() => {
@@ -347,6 +373,7 @@ export const VideoLoaderWidget: React.FC = () => {
       }
       actionLockRef.current = true;
       setSettingsOpen(false);
+      setFolderNotice('');
       const platform = detectMediaPlatform(
         /^[a-z]+:\/\//i.test(target) ? target : `https://${target}`
       );
@@ -354,13 +381,113 @@ export const VideoLoaderWidget: React.FC = () => {
         ...prev,
         phase: 'fetching',
         progress: 8,
+        bytesReceived: 0,
+        totalBytes: 0,
         platform,
+        downloadId: null,
         errorCode: null,
         errorDetail: undefined,
         updatedAt: Date.now(),
       }));
       try {
-        const cleanFolder = sanitizeDownloadSubfolder(folderDraft);
+        const cleanFolder = sanitizeDownloadSubfolder(cfg.downloadFolder);
+        const dirHandle = customHandleRef.current ?? (await getSavedDownloadDirectoryHandle());
+
+        // When the user selected a real OS folder via Explorer/Finder/Linux,
+        // stream the downloaded file straight into that exact directory.
+        if (dirHandle && isVideoLoaderExtensionRuntime()) {
+          const allowed = await ensureDirectoryWritePermission(dirHandle);
+          if (allowed) {
+            const resolved = await resolveVideoLoaderMedia(target);
+            if (!resolved.ok || !resolved.mediaUrl) {
+              setStatus((prev) => ({
+                ...prev,
+                phase: 'error',
+                progress: 0,
+                platform: resolved.platform || platform,
+                errorCode: resolved.errorCode || 'NO_DIRECT_FILE',
+                errorDetail: resolved.errorDetail,
+                updatedAt: Date.now(),
+              }));
+              return;
+            }
+
+            const abortCtrl = new AbortController();
+            streamAbortRef.current = abortCtrl;
+            streamPausedRef.current = false;
+            setStatus((prev) => ({
+              ...prev,
+              phase: 'downloading',
+              progress: 12,
+              title: resolved.title || resolved.filename,
+              filename: resolved.filename,
+              platform: resolved.platform,
+              updatedAt: Date.now(),
+            }));
+
+            const streamed = await streamMediaToDirectoryHandle(
+              dirHandle,
+              resolved.mediaUrl,
+              resolved.filename,
+              {
+                signal: abortCtrl.signal,
+                waitWhilePaused: () => {
+                  if (!streamPausedRef.current) return Promise.resolve();
+                  return new Promise<void>((resolve) => {
+                    streamResumeWaitersRef.current.push(resolve);
+                  });
+                },
+                onProgress: (received, total, progress) => {
+                  setStatus((prev) => ({
+                    ...prev,
+                    phase: streamPausedRef.current ? 'paused' : 'downloading',
+                    bytesReceived: received,
+                    totalBytes: total,
+                    progress,
+                    updatedAt: Date.now(),
+                  }));
+                },
+              }
+            );
+            streamAbortRef.current = null;
+            streamPausedRef.current = false;
+            streamResumeWaitersRef.current.splice(0).forEach((fn) => fn());
+
+            if (streamed.ok) {
+              setStatus((prev) => ({
+                ...prev,
+                phase: 'completed',
+                progress: 100,
+                filename: streamed.filename,
+                bytesReceived: streamed.bytes,
+                totalBytes: streamed.bytes,
+                downloadId: null,
+                errorCode: null,
+                updatedAt: Date.now(),
+              }));
+              return;
+            }
+            if (streamed.reason === 'cancelled') {
+              setStatus((prev) => ({
+                ...prev,
+                phase: 'idle',
+                progress: 0,
+                errorCode: null,
+                updatedAt: Date.now(),
+              }));
+              return;
+            }
+            // Fallback for hosts blocking extension-page fetch: open OS Save As dialog
+            const fallbackRes = await startVideoLoaderDownload({
+              url: target,
+              folder: cleanFolder,
+              saveAs: true,
+            });
+            setStatus(fallbackRes);
+            return;
+          }
+        }
+
         const res = await startVideoLoaderDownload({
           url: target,
           folder: cleanFolder,
@@ -371,7 +498,7 @@ export const VideoLoaderWidget: React.FC = () => {
         actionLockRef.current = false;
       }
     },
-    [folderDraft, urlInput]
+    [cfg.downloadFolder, urlInput]
   );
 
   const handlePasteClipboard = useCallback(async () => {
@@ -387,6 +514,17 @@ export const VideoLoaderWidget: React.FC = () => {
   }, []);
 
   const handleTogglePauseResume = useCallback(async () => {
+    if (streamAbortRef.current) {
+      if (status.phase === 'downloading') {
+        streamPausedRef.current = true;
+        setStatus((prev) => ({ ...prev, phase: 'paused', updatedAt: Date.now() }));
+      } else if (status.phase === 'paused') {
+        streamPausedRef.current = false;
+        streamResumeWaitersRef.current.splice(0).forEach((fn) => fn());
+        setStatus((prev) => ({ ...prev, phase: 'downloading', updatedAt: Date.now() }));
+      }
+      return;
+    }
     if (actionLockRef.current) return;
     actionLockRef.current = true;
     try {
@@ -406,6 +544,14 @@ export const VideoLoaderWidget: React.FC = () => {
   }, [status.phase]);
 
   const handleCancel = useCallback(async () => {
+    if (streamAbortRef.current) {
+      streamPausedRef.current = false;
+      streamResumeWaitersRef.current.splice(0).forEach((fn) => fn());
+      streamAbortRef.current.abort();
+      streamAbortRef.current = null;
+      setStatus((prev) => ({ ...prev, phase: 'idle', progress: 0, errorCode: null }));
+      return;
+    }
     if (actionLockRef.current) return;
     actionLockRef.current = true;
     try {
@@ -416,25 +562,39 @@ export const VideoLoaderWidget: React.FC = () => {
     }
   }, []);
 
-  const handleSaveFolder = useCallback(() => {
-    const clean = sanitizeDownloadSubfolder(folderDraft);
-    setFolderDraft(clean);
-    if (clean !== cfg.downloadFolder) {
-      updateVideoLoaderConfig({ downloadFolder: clean });
-    }
-  }, [cfg.downloadFolder, folderDraft, updateVideoLoaderConfig]);
-
   const handlePickDownloadFolder = useCallback(async () => {
+    setFolderNotice('');
+    setFolderNoticeIsIframe(false);
     const result = await pickDownloadFolderWithOsDialog();
     if (result.status === 'picked' && result.folderName) {
-      setFolderDraft(result.folderName);
-      updateVideoLoaderConfig({ downloadFolder: result.folderName });
+      customHandleRef.current = result.handle;
+      setCustomFolderName(result.folderName);
+      updateVideoLoaderConfig({
+        downloadFolder: sanitizeDownloadSubfolder(result.folderName) || result.folderName,
+      });
       return;
     }
     if (result.status === 'unsupported') {
-      folderInputRef.current?.focus();
-      folderInputRef.current?.select();
+      if (result.reason === 'iframe_blocked') {
+        setFolderNotice(t.videoLoader.folderPickerIframeHint);
+        setFolderNoticeIsIframe(true);
+      } else {
+        setFolderNotice(t.videoLoader.folderPickerUnavailable);
+      }
     }
+  }, [
+    t.videoLoader.folderPickerIframeHint,
+    t.videoLoader.folderPickerUnavailable,
+    updateVideoLoaderConfig,
+  ]);
+
+  const handleResetDownloadFolder = useCallback(async () => {
+    setFolderNotice('');
+    setFolderNoticeIsIframe(false);
+    customHandleRef.current = null;
+    setCustomFolderName('');
+    await clearSavedDownloadDirectoryHandle();
+    updateVideoLoaderConfig({ downloadFolder: 'NexusTab' });
   }, [updateVideoLoaderConfig]);
 
   // Dragging handlers when button is unlocked via Extension Settings
@@ -752,37 +912,15 @@ export const VideoLoaderWidget: React.FC = () => {
                   {t.videoLoader.settingsTitle}
                 </div>
 
-                {/* Download Folder with Folder Picker Button */}
+                {/* Download Folder Selector — clicking opens native OS Explorer / Finder / Linux */}
                 <div className="space-y-1.5">
-                  <label
-                    htmlFor="vl-folder-input"
+                  <div
                     className="block text-[11px] font-medium"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     {t.videoLoader.folderLabel}
-                  </label>
+                  </div>
                   <div className="flex items-center gap-1.5">
-                    <input
-                      ref={folderInputRef}
-                      id="vl-folder-input"
-                      data-testid="videoloader-folder-input"
-                      type="text"
-                      value={folderDraft}
-                      onChange={(e) => setFolderDraft(e.target.value)}
-                      onBlur={handleSaveFolder}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.currentTarget.blur();
-                        }
-                      }}
-                      placeholder={t.videoLoader.folderPlaceholder}
-                      style={{
-                        backgroundColor: 'var(--surface-input)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="flex-1 min-w-0 h-9 px-3 rounded-xl border text-xs outline-none focus:border-[var(--accent)]"
-                    />
                     <button
                       type="button"
                       data-testid="videoloader-pick-folder"
@@ -790,15 +928,73 @@ export const VideoLoaderWidget: React.FC = () => {
                       title={t.videoLoader.pickFolderAria}
                       aria-label={t.videoLoader.pickFolderAria}
                       style={{
-                        backgroundColor: accentTokens.accentSoft,
-                        borderColor: accentTokens.accent,
-                        color: accentTokens.accent,
+                        backgroundColor: 'var(--surface-input)',
+                        borderColor: customFolderName
+                          ? accentTokens.accent
+                          : 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
                       }}
-                      className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                      className="flex-1 min-w-0 h-10 px-2.5 rounded-xl border flex items-center justify-between gap-2 cursor-pointer hover:brightness-110 active:scale-[0.99] transition-all focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                     >
-                      <FolderOpen className="w-4 h-4" />
+                      <span className="flex items-center gap-2 min-w-0">
+                        <FolderOpen
+                          className="w-4 h-4 shrink-0"
+                          style={{ color: accentTokens.accent }}
+                        />
+                        <span className="truncate text-xs font-medium">
+                          {customFolderName
+                            ? customFolderName
+                            : `${t.videoLoader.defaultFolderPrefix} / ${cfg.downloadFolder || 'NexusTab'}`}
+                        </span>
+                      </span>
+                      <span
+                        style={{
+                          backgroundColor: accentTokens.accentSoft,
+                          color: accentTokens.accent,
+                        }}
+                        className="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold shrink-0"
+                      >
+                        {t.videoLoader.pickFolderBtn}
+                      </span>
                     </button>
+                    {customFolderName && (
+                      <button
+                        type="button"
+                        data-testid="videoloader-reset-folder"
+                        onClick={() => void handleResetDownloadFolder()}
+                        title={t.videoLoader.resetFolderAria}
+                        aria-label={t.videoLoader.resetFolderAria}
+                        style={{
+                          backgroundColor: 'var(--surface-input)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-muted)',
+                        }}
+                        className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 transition-all"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
+                  {folderNotice && (
+                    <div
+                      className="text-[10.5px] leading-snug space-y-1"
+                      style={{ color: errorColor }}
+                      data-testid="videoloader-folder-notice"
+                    >
+                      <p>{folderNotice}</p>
+                      {folderNoticeIsIframe && typeof window !== 'undefined' && (
+                        <a
+                          href={window.location.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-block font-semibold underline hover:opacity-80"
+                          style={{ color: accentTokens.accent }}
+                        >
+                          {t.videoLoader.openInNewTabBtn} ↗
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Recent History */}

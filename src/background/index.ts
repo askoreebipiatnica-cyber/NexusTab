@@ -1376,6 +1376,32 @@ function registerBackgroundListeners(): void {
       return true;
     }
 
+    if (msg.type === 'NEXUS_VL_RESOLVE_URL') {
+      if (!isExtensionPageSender()) return undefined;
+      const rawUrl = (msg as { url?: unknown }).url;
+      if (typeof rawUrl !== 'string' || rawUrl.length > 2048) {
+        sendResponse({ ok: false, mediaUrl: '', filename: '', title: '', platform: 'generic', errorCode: 'BAD_URL' });
+        return undefined;
+      }
+      void getVideoLoaderController()
+        .resolveMediaTarget(rawUrl)
+        .then((res) => {
+          try {
+            sendResponse(res);
+          } catch {
+            // Sender closed
+          }
+        })
+        .catch(() => {
+          try {
+            sendResponse({ ok: false, mediaUrl: '', filename: '', title: '', platform: 'generic', errorCode: 'DOWNLOAD_FAILED' });
+          } catch {
+            // Sender closed
+          }
+        });
+      return true;
+    }
+
     if (msg.type === 'NEXUS_VL_PAUSE') {
       if (!isExtensionPageSender()) return undefined;
       void getVideoLoaderController().pause().then((status) => sendResponse(status));

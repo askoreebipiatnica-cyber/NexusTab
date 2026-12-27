@@ -1,13 +1,16 @@
 import {
   createIdleVideoStatus,
+  ResolvedMediaTarget,
   VideoDownloadRequestOptions,
   VideoDownloadStatus,
 } from '../background/videoLoaderController';
 import {
   detectMediaPlatform,
+  isSafePublicMediaUrl,
   normalizeVideoInputUrl,
   VideoDownloadHistoryEntry,
 } from '../utils/videoLoaderParser';
+import { getUniqueFileHandle } from '../utils/folderPicker';
 
 interface ChromeRuntimeLike {
   runtime?: {
@@ -158,4 +161,163 @@ export function subscribeVideoLoaderStatus(
   return () => {
     rt.onMessage?.removeListener?.(listener);
   };
+}
+
+function isSafeLocalHelperUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === 'http:' &&
+      parsed.hostname === '127.0.0.1' &&
+      parsed.port === '8765' &&
+      /^\/file\/[^/\\]+$/.test(parsed.pathname) &&
+      !parsed.pathname.includes('..') &&
+      !/%2e|%2f|%5c/i.test(parsed.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function resolveVideoLoaderMedia(
+  rawUrl: string
+): Promise<ResolvedMediaTarget> {
+  const normalized = normalizeVideoInputUrl(rawUrl);
+  if (!normalized) {
+    return {
+      ok: false,
+      mediaUrl: '',
+      filename: '',
+      title: '',
+      platform: 'generic',
+      errorCode: 'BAD_URL',
+    };
+  }
+  if (!isVideoLoaderExtensionRuntime()) {
+    return {
+      ok: false,
+      mediaUrl: '',
+      filename: '',
+      title: '',
+      platform: detectMediaPlatform(normalized),
+      errorCode: 'UNAVAILABLE',
+    };
+  }
+  const res = await sendVlMessage<ResolvedMediaTarget>({
+    type: 'NEXUS_VL_RESOLVE_URL',
+    url: normalized,
+  });
+  return (
+    res ?? {
+      ok: false,
+      mediaUrl: '',
+      filename: '',
+      title: '',
+      platform: detectMediaPlatform(normalized),
+      errorCode: 'UNAVAILABLE',
+    }
+  );
+}
+
+export interface StreamToDirectoryCallbacks {
+  onProgress: (received: number, total: number, progress: number) => void;
+  signal: AbortSignal;
+  waitWhilePaused: () => Promise<void>;
+}
+
+/**
+ * Streams a validated media URL straight into the exact OS directory handle
+ * chosen by the user in Windows Explorer / macOS Finder / Linux file manager.
+ * Returns { ok: true, filename, bytes } or { ok: false, reason } so callers can
+ * cleanly fall back to chrome.downloads.download if a generic host blocks fetch.
+ */
+export async function streamMediaToDirectoryHandle(
+  dirHandle: FileSystemDirectoryHandle,
+  mediaUrl: string,
+  suggestedName: string,
+  callbacks: StreamToDirectoryCallbacks
+): Promise<
+  | { ok: true; filename: string; bytes: number }
+  | { ok: false; reason: 'cancelled' | 'fetch_failed' | 'write_failed' }
+> {
+  if (!isSafePublicMediaUrl(mediaUrl) && !isSafeLocalHelperUrl(mediaUrl)) {
+    return { ok: false, reason: 'fetch_failed' };
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(mediaUrl, {
+      method: 'GET',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: callbacks.signal,
+    });
+  } catch {
+    if (callbacks.signal.aborted) return { ok: false, reason: 'cancelled' };
+    return { ok: false, reason: 'fetch_failed' };
+  }
+
+  if (!response.ok || (response.url && !isSafePublicMediaUrl(response.url) && !isSafeLocalHelperUrl(response.url))) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Ignore
+    }
+    return { ok: false, reason: 'fetch_failed' };
+  }
+
+  const totalBytes = Number(response.headers.get('content-length') || 0);
+  let createdFileName = '';
+  let writable: FileSystemWritableFileStream | null = null;
+
+  try {
+    const { fileName, fileHandle } = await getUniqueFileHandle(dirHandle, suggestedName);
+    createdFileName = fileName;
+    writable = await fileHandle.createWritable();
+
+    let received = 0;
+    if (response.body && typeof response.body.getReader === 'function') {
+      const reader = response.body.getReader();
+      let lastReportAt = 0;
+      while (true) {
+        if (callbacks.signal.aborted) {
+          await reader.cancel().catch(() => undefined);
+          throw new DOMException('cancelled', 'AbortError');
+        }
+        await callbacks.waitWhilePaused();
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0) {
+          await writable.write(value);
+          received += value.byteLength;
+          const now = Date.now();
+          if (now - lastReportAt >= 90 || (totalBytes > 0 && received >= totalBytes)) {
+            lastReportAt = now;
+            const pct =
+              totalBytes > 0
+                ? Math.min(99, Math.max(5, Math.round((received / totalBytes) * 100)))
+                : 50;
+            callbacks.onProgress(received, totalBytes, pct);
+          }
+        }
+      }
+    } else {
+      const blob = await response.blob();
+      await writable.write(blob);
+      received = blob.size;
+    }
+
+    await writable.close();
+    callbacks.onProgress(received, totalBytes || received, 100);
+    return { ok: true, filename: createdFileName, bytes: received };
+  } catch {
+    if (writable) {
+      await writable.abort().catch(() => undefined);
+    }
+    if (createdFileName) {
+      await dirHandle.removeEntry(createdFileName).catch(() => undefined);
+    }
+    if (callbacks.signal.aborted) return { ok: false, reason: 'cancelled' };
+    return { ok: false, reason: 'write_failed' };
+  }
 }

@@ -74,6 +74,16 @@ export interface VideoDownloadRequestOptions {
   saveAs?: boolean;
 }
 
+export interface ResolvedMediaTarget {
+  ok: boolean;
+  mediaUrl: string;
+  filename: string;
+  title: string;
+  platform: MediaPlatform;
+  errorCode: VideoDownloadErrorCode | null;
+  errorDetail?: string;
+}
+
 export function createIdleVideoStatus(
   history: VideoDownloadHistoryEntry[] = [],
   helperUp: boolean = false
@@ -699,6 +709,283 @@ export class VideoLoaderController {
         });
         void writeLocal(this.env.storageLocal, { [VL_ACTIVE_STORAGE_KEY]: null });
       }
+    }
+  }
+
+  private async resolveDirectUrlFromSource(
+    normalized: string,
+    platform: MediaPlatform,
+    signal: AbortSignal
+  ): Promise<{
+    mediaUrl: string;
+    filename: string;
+    title: string;
+    errorCode: VideoDownloadErrorCode | null;
+    errorDetail?: string;
+  }> {
+    const fetchImpl = this.getFetch();
+    let helperError = '';
+    const helperUp = await this.checkHelperUp();
+
+    if (helperUp) {
+      try {
+        const res = await fetchWithTimeout(
+          fetchImpl,
+          `${VL_HELPER_ORIGIN}/download`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: normalized }),
+            credentials: 'omit',
+          },
+          240_000,
+          signal
+        );
+        if (!res.ok) throw new Error(`helper-http-${res.status}`);
+        const json = (await res.json()) as {
+          ok?: unknown;
+          file?: unknown;
+          filename?: unknown;
+          error?: unknown;
+        };
+        if (
+          json &&
+          json.ok === true &&
+          typeof json.file === 'string' &&
+          /^\/file\/[^/\\]+$/.test(json.file) &&
+          !json.file.includes('..') &&
+          !/%2e|%2f|%5c/i.test(json.file)
+        ) {
+          const fname = safeFilename(
+            typeof json.filename === 'string' ? json.filename : 'video.mp4',
+            '.mp4'
+          );
+          return {
+            mediaUrl: `${VL_HELPER_ORIGIN}${json.file}`,
+            filename: fname,
+            title: fname,
+            errorCode: null,
+          };
+        }
+        throw new Error(typeof json?.error === 'string' ? json.error : 'helper-failed');
+      } catch (err) {
+        if (signal.aborted) throw signal.reason;
+        helperError = err instanceof Error ? err.message : String(err);
+      }
+    }
+
+    const ct = await headContentType(fetchImpl, normalized, signal);
+    if (isPlaylistUrl(normalized, ct)) {
+      return { mediaUrl: '', filename: '', title: '', errorCode: 'PLAYLIST' };
+    }
+    const isDirect =
+      ct.startsWith('video/') ||
+      ct.startsWith('audio/') ||
+      isDirectVideoUrl(normalized) ||
+      isDirectAudioUrl(normalized);
+    if (isDirect) {
+      const probe = await probeMediaUrl(fetchImpl, normalized, signal);
+      if (probe === 'fragment') {
+        return { mediaUrl: '', filename: '', title: '', errorCode: 'NO_DIRECT_FILE' };
+      }
+      const ext =
+        isDirectAudioUrl(normalized) || ct.startsWith('audio/')
+          ? extByContentType(ct || 'audio/mpeg')
+          : extByContentType(ct);
+      const nameFromUrl =
+        normalized.split(/[?#]/)[0].split('/').pop() || `${platform}-media${ext}`;
+      const fname = safeFilename(nameFromUrl, ext);
+      return { mediaUrl: normalized, filename: fname, title: fname, errorCode: null };
+    }
+
+    let html = '';
+    try {
+      const res = await fetchWithTimeout(
+        fetchImpl,
+        normalized,
+        {
+          method: 'GET',
+          credentials:
+            platform === 'generic' || platform === 'direct' ? 'omit' : 'include',
+          referrerPolicy: 'no-referrer',
+        },
+        18_000,
+        signal
+      );
+      if (res.url && !isSafePublicMediaUrl(res.url)) {
+        try {
+          await res.body?.cancel();
+        } catch {
+          // Ignore
+        }
+        return { mediaUrl: '', filename: '', title: '', errorCode: 'BAD_URL' };
+      }
+      html = await readTextCapped(res, VL_MAX_HTML_BYTES);
+    } catch {
+      if (signal.aborted) throw signal.reason;
+      return {
+        mediaUrl: '',
+        filename: '',
+        title: '',
+        errorCode: helperError ? 'HELPER_FAILED' : 'SITE_TIMEOUT',
+        errorDetail: helperError || undefined,
+      };
+    }
+
+    const pageTitle = extractHtmlTitle(html);
+    const makeHit = (mediaUrl: string, fallbackExt: string) => ({
+      mediaUrl,
+      filename: safeFilename(pageTitle || `${platform}-${Date.now()}`, fallbackExt),
+      title: pageTitle || safeFilename(platform, fallbackExt),
+      errorCode: null as VideoDownloadErrorCode | null,
+    });
+
+    for (const candidate of extractFromHtml(html, normalized).slice(0, 3)) {
+      if (signal.aborted) throw signal.reason;
+      if ((await probeMediaUrl(fetchImpl, candidate, signal)) !== 'fragment') {
+        const ext = isDirectAudioUrl(candidate) || platform === 'suno' ? '.mp3' : '.mp4';
+        return makeHit(candidate, ext);
+      }
+    }
+
+    for (const candidate of extractAudioUrls(html, normalized).slice(0, 3)) {
+      if (signal.aborted) throw signal.reason;
+      if ((await probeMediaUrl(fetchImpl, candidate, signal)) === 'playable') {
+        const ext = /\.wav(\?|#|$)/i.test(candidate) ? '.wav' : '.mp3';
+        return makeHit(candidate, ext);
+      }
+    }
+
+    for (const candidate of extractInlineVideoUrls(html, normalized).slice(0, 3)) {
+      if (signal.aborted) throw signal.reason;
+      if ((await probeMediaUrl(fetchImpl, candidate, signal)) === 'playable') {
+        return makeHit(candidate, '.mp4');
+      }
+    }
+
+    const igCode = instagramShortcode(normalized);
+    if (igCode) {
+      const hit = await this.tryInstagramApi(igCode, normalized, signal);
+      if (hit) return makeHit(hit, '.mp4');
+
+      const emb = instagramEmbedUrl(normalized);
+      if (emb) {
+        try {
+          const er = await fetchWithTimeout(
+            fetchImpl,
+            emb,
+            { credentials: 'include', referrerPolicy: 'no-referrer' },
+            14_000,
+            signal
+          );
+          const embHtml = await readTextCapped(er, VL_MAX_HTML_BYTES);
+          const embOg = extractFromHtml(embHtml, emb);
+          if (
+            embOg[0] &&
+            (await probeMediaUrl(fetchImpl, embOg[0], signal)) !== 'fragment'
+          ) {
+            return makeHit(embOg[0], '.mp4');
+          }
+        } catch {
+          if (signal.aborted) throw signal.reason;
+        }
+      }
+    }
+
+    if (platform === 'tiktok') {
+      for (const candidate of extractTikTok(html).slice(0, 3)) {
+        if (signal.aborted) throw signal.reason;
+        if ((await probeMediaUrl(fetchImpl, candidate, signal)) !== 'fragment') {
+          return makeHit(candidate, '.mp4');
+        }
+      }
+    }
+
+    if (platform === 'youtube') {
+      const yt = extractYouTube(html);
+      if (yt[0] && !isPlaylistUrl(yt[0])) {
+        return makeHit(yt[0], '.mp4');
+      }
+    }
+
+    return {
+      mediaUrl: '',
+      filename: '',
+      title: pageTitle || '',
+      errorCode: helperError ? 'HELPER_FAILED' : 'NO_DIRECT_FILE',
+      errorDetail: helperError || undefined,
+    };
+  }
+
+  /**
+   * Resolves a downloadable media URL without invoking chrome.downloads.
+   * Used when writing directly into an OS folder picked via File System Access API.
+   */
+  async resolveMediaTarget(rawUrl: string): Promise<ResolvedMediaTarget> {
+    const normalized = normalizeVideoInputUrl(rawUrl);
+    if (!normalized) {
+      return {
+        ok: false,
+        mediaUrl: '',
+        filename: '',
+        title: '',
+        platform: 'generic',
+        errorCode: 'BAD_URL',
+      };
+    }
+    if (isPlaylistUrl(normalized)) {
+      return {
+        ok: false,
+        mediaUrl: '',
+        filename: '',
+        title: '',
+        platform: detectMediaPlatform(normalized),
+        errorCode: 'PLAYLIST',
+      };
+    }
+    const platform = detectMediaPlatform(normalized);
+    const ctrl = new AbortController();
+    try {
+      const resolved = await this.resolveDirectUrlFromSource(normalized, platform, ctrl.signal);
+      if (!resolved.mediaUrl || resolved.errorCode) {
+        return {
+          ok: false,
+          mediaUrl: '',
+          filename: '',
+          title: resolved.title,
+          platform,
+          errorCode: resolved.errorCode ?? 'NO_DIRECT_FILE',
+          errorDetail: resolved.errorDetail,
+        };
+      }
+      if (!isSafePublicMediaUrl(resolved.mediaUrl) && !isHelperDownloadUrl(resolved.mediaUrl)) {
+        return {
+          ok: false,
+          mediaUrl: '',
+          filename: '',
+          title: resolved.title,
+          platform,
+          errorCode: 'BAD_URL',
+        };
+      }
+      return {
+        ok: true,
+        mediaUrl: resolved.mediaUrl,
+        filename: resolved.filename,
+        title: resolved.title,
+        platform,
+        errorCode: null,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        mediaUrl: '',
+        filename: '',
+        title: '',
+        platform,
+        errorCode: 'DOWNLOAD_FAILED',
+        errorDetail: err instanceof Error ? err.message : String(err),
+      };
     }
   }
 
