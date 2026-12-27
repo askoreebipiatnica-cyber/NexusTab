@@ -32,6 +32,7 @@ import {
   Keyboard,
   Info,
   Radio,
+  FolderOpen,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import {
@@ -2272,7 +2273,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-2.5 min-w-0">
                           <div className="p-2 rounded-xl macos-input-surface shrink-0">
-                            <Download className="w-4 h-4 text-[#FF7A2F]" />
+                            <Download className="w-4 h-4" style={{ color: 'var(--accent)' }} />
                           </div>
                           <div className="min-w-0">
                             <div className="text-sm font-semibold">
@@ -2300,10 +2301,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                       {vlCfg.enabled && (
                         <div
-                          className="space-y-2.5 pt-2 border-t text-xs"
+                          className="space-y-3 pt-2.5 border-t text-xs"
                           style={{ borderColor: 'var(--border-subtle)' }}
                         >
-                          <label className="flex items-center justify-between gap-2 cursor-pointer">
+                          {/* Dedicated standalone row: Pin button position */}
+                          <label className="flex items-center justify-between gap-3 cursor-pointer">
                             <span>
                               <span className="block font-medium">
                                 {t.videoLoader.settingsPinned}
@@ -2323,66 +2325,74 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             />
                           </label>
 
-                          <div className="flex items-center justify-between gap-2">
-                            <span>{t.videoLoader.themeLabel}</span>
-                            <select
-                              data-testid="settings-videoloader-theme"
-                              value={vlCfg.theme}
-                              onChange={(e) =>
-                                updateVideoLoaderConfig({
-                                  theme: e.target.value === 'light' ? 'light' : 'dark',
-                                })
-                              }
-                              style={{
-                                backgroundColor: 'var(--surface-input)',
-                                borderColor: 'var(--border-subtle)',
-                              }}
-                              className="px-2.5 py-1 rounded-lg border text-xs outline-none cursor-pointer"
-                            >
-                              <option value="dark">{t.videoLoader.themeDark}</option>
-                              <option value="light">{t.videoLoader.themeLight}</option>
-                            </select>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-2">
+                          {/* Download folder with matching picker button */}
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                             <span>{t.videoLoader.folderLabel}</span>
-                            <input
-                              key={vlCfg.downloadFolder}
-                              type="text"
-                              data-testid="settings-videoloader-folder"
-                              defaultValue={vlCfg.downloadFolder}
-                              onBlur={(e) => {
-                                const clean = sanitizeDownloadSubfolder(e.target.value);
-                                e.target.value = clean;
-                                if (clean !== vlCfg.downloadFolder) {
-                                  updateVideoLoaderConfig({ downloadFolder: clean });
-                                }
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.currentTarget.blur();
-                                }
-                              }}
-                              placeholder={t.videoLoader.folderPlaceholder}
-                              style={{
-                                backgroundColor: 'var(--surface-input)',
-                                borderColor: 'var(--border-subtle)',
-                              }}
-                              className="w-36 px-2.5 py-1 rounded-lg border text-xs outline-none focus:border-[var(--accent)]"
-                            />
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                key={vlCfg.downloadFolder}
+                                type="text"
+                                data-testid="settings-videoloader-folder"
+                                defaultValue={vlCfg.downloadFolder}
+                                onBlur={(e) => {
+                                  const clean = sanitizeDownloadSubfolder(e.target.value);
+                                  e.target.value = clean;
+                                  if (clean !== vlCfg.downloadFolder) {
+                                    updateVideoLoaderConfig({ downloadFolder: clean });
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                                placeholder={t.videoLoader.folderPlaceholder}
+                                style={{
+                                  backgroundColor: 'var(--surface-input)',
+                                  borderColor: 'var(--border-subtle)',
+                                }}
+                                className="w-36 h-8 px-2.5 rounded-lg border text-xs outline-none focus:border-[var(--accent)]"
+                              />
+                              <button
+                                type="button"
+                                data-testid="settings-videoloader-pick-folder"
+                                title={t.videoLoader.pickFolderAria}
+                                aria-label={t.videoLoader.pickFolderAria}
+                                onClick={async () => {
+                                  const win = window as unknown as {
+                                    showDirectoryPicker?: (opts?: { mode?: 'read' }) => Promise<{ name?: string }>;
+                                  };
+                                  if (typeof win.showDirectoryPicker === 'function') {
+                                    try {
+                                      const handle = await win.showDirectoryPicker({ mode: 'read' });
+                                      const picked = sanitizeDownloadSubfolder(handle?.name ?? '');
+                                      if (picked) {
+                                        updateVideoLoaderConfig({ downloadFolder: picked });
+                                      }
+                                      return;
+                                    } catch (err) {
+                                      if (err instanceof DOMException && err.name === 'AbortError') {
+                                        return;
+                                      }
+                                    }
+                                  }
+                                  const inp = document.querySelector<HTMLInputElement>(
+                                    '[data-testid="settings-videoloader-folder"]'
+                                  );
+                                  inp?.focus();
+                                  inp?.select();
+                                }}
+                                style={{
+                                  backgroundColor: 'var(--accent-soft)',
+                                  borderColor: 'var(--accent)',
+                                  color: 'var(--accent)',
+                                }}
+                                className="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 transition-all"
+                              >
+                                <FolderOpen className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
-
-                          <label className="flex items-center justify-between gap-2 cursor-pointer">
-                            <span>{t.videoLoader.saveAsLabel}</span>
-                            <input
-                              type="checkbox"
-                              checked={vlCfg.saveAs}
-                              onChange={(e) =>
-                                updateVideoLoaderConfig({ saveAs: e.target.checked })
-                              }
-                              className="accent-[var(--accent)] cursor-pointer"
-                            />
-                          </label>
 
                           {vlCfg.position && (
                             <div className="flex justify-end">

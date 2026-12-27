@@ -10,8 +10,8 @@
 - **Удалено нерабочее зеркало Radio Browser:** из резервного списка убран `nl1.api.radio-browser.info` (`502 Bad Gateway`).
 - **Очищены заголовки запросов Radio Browser:** убраны лишние заголовки при простых GET-запросах, добавлены `credentials: 'omit'` и `referrerPolicy: 'no-referrer'`, а также 15-минутная пауза при сбое фонового обновления списка стран.
 - **Новый встроенный модуль VideoLoader (видео и музыка Suno):**
-  - Кнопка **`VIDEO`** размещена симметрично напротив **`RADIO`** (в левом нижнем углу) с закреплением позиции по умолчанию; при снятии фиксации в настройках VideoLoader или в **Настройках → Виджеты** кнопку можно перетащить в любое место экрана (позиция сохраняется).
-  - Карточка с кольцевым янтарно-оранжевым индикатором прогресса (без счётчиков `fps` и оставшегося времени), кнопкой **«Настройки»** прямо под верхней левой иконкой (выбор подпапки в «Загрузках», переключатель **«Спрашивать куда сохранить»**, тёмная/светлая тема, закрепление, история загрузок) и полем **`URL:`** внизу.
+  - Кнопка **`VIDEO`** размещена симметрично напротив **`RADIO`** (в левом нижнем углу) с закреплением позиции по умолчанию; настройка закрепления вынесена отдельной строкой в **Настройки → Виджеты** (при отключении кнопку можно перетащить в любое место экрана с сохранением координат).
+  - Карточка с кольцевым индикатором прогресса (без счётчиков `fps` и оставшегося времени) автоматически подстраивается под тему и акцентный цвет расширения; под верхней левой иконкой расположена кнопка **«Настройки»** (`Папка для скачивания` с кнопкой выбора папки), а внизу — поле **`URL:`** с компактной подсказкой (`Вставьте ссылку` / `add url video`).
   - Поддерживаются **TikTok**, **Instagram**, **YouTube**, **Vimeo**, **X**, **VK**, прямые медиассылки и музыка **Suno**, а также опциональный локальный `yt-dlp`-помощник (`127.0.0.1:8765`).
   - Переведено на все 7 языков интерфейса (`RU`, `EN`, `ZH`, `DE`, `ES`, `FR`, `JA`).
 - **Безопасность и оптимизация:**
@@ -36,8 +36,8 @@
 - **Removed Dead Radio Browser Mirror:** dropped `nl1.api.radio-browser.info` (`502 Bad Gateway`) from fallback mirrors.
 - **Cleaner Radio Browser Fetches:** removed redundant `Accept` header on simple GETs, added `credentials: 'omit'` and `referrerPolicy: 'no-referrer'`, and added a 15-minute cooldown after failed background country refreshes.
 - **New Built-in VideoLoader Module (Video & Suno Audio):**
-  - Compact **`VIDEO`** button placed symmetrically opposite **`RADIO`** (bottom-left), pinned by default; unlock it inside VideoLoader Settings or **Settings → Widgets** to drag it anywhere on screen with persisted coordinates.
-  - Molten-amber circular progress ring card (no `fps` or time-left counters), a **Settings** button directly beneath the top-left media icon (Downloads subfolder, **Ask where to save** toggle, Dark/Light theme, pin toggle, recent history), and a bottom **`URL:`** input bar.
+  - Compact **`VIDEO`** button placed symmetrically opposite **`RADIO`** (bottom-left), pinned by default; the pin toggle lives as a dedicated row in **Settings → Widgets** so you can unlock and drag it anywhere with persisted coordinates.
+  - Circular progress ring card (no `fps` or time-left counters) that automatically follows the extension's active theme and accent palette, with a **Settings** button directly beneath the top-left media icon (download folder input with a folder picker button) and a bottom **`URL:`** bar (`add url video` / `Вставьте ссылку`).
   - Supports **TikTok**, **Instagram**, **YouTube**, **Vimeo**, **X**, **VK**, direct media URLs, **Suno** audio, and an optional local `yt-dlp` helper (`127.0.0.1:8765`).
   - Localized across all 7 UI languages (`RU`, `EN`, `ZH`, `DE`, `ES`, `FR`, `JA`).
 - **Security & Optimization:**

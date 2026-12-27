@@ -5953,16 +5953,30 @@ test('VideoLoader parser, controller, storage sanitization, i18n, and manifest b
     saveAs: true,
   });
 
-  // 7. All 7 i18n dictionaries include videoLoader strings
+  // 7. All 7 i18n dictionaries include updated videoLoader strings
+  assert.equal(getDictionary('ru').videoLoader.urlPlaceholder, 'Вставьте ссылку');
+  assert.equal(getDictionary('en').videoLoader.urlPlaceholder, 'add url video');
+  assert.equal(getDictionary('ru').videoLoader.folderLabel, 'Папка для скачивания');
+  assert.equal(getDictionary('ru').videoLoader.pickFolderAria, 'Выбор папки для скачивания');
   for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
     const dict = getDictionary(lang);
     assert.ok(dict.videoLoader.title.length > 0);
     assert.ok(dict.videoLoader.urlLabel.length > 0);
+    assert.ok(dict.videoLoader.urlPlaceholder.length > 0 && dict.videoLoader.urlPlaceholder.length <= 20);
     assert.ok(dict.videoLoader.settingsTitle.length > 0);
     assert.ok(dict.videoLoader.folderLabel.length > 0);
-    assert.ok(dict.videoLoader.themeDark.length > 0);
-    assert.ok(dict.videoLoader.themeLight.length > 0);
+    assert.ok(dict.videoLoader.pickFolderAria.length > 0);
   }
+  const vlWidgetSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/videoLoader/VideoLoaderWidget.tsx'),
+    'utf-8'
+  );
+  assert.ok(vlWidgetSrc.includes('resolveAccentTokens('));
+  assert.ok(vlWidgetSrc.includes('videoloader-pick-folder'));
+  assert.equal(vlWidgetSrc.includes('videoloader-theme-dark'), false);
+  assert.equal(vlWidgetSrc.includes('videoloader-saveas-toggle'), false);
+  assert.equal(vlWidgetSrc.includes('videoloader-pin-toggle'), false);
+  assert.equal(vlWidgetSrc.includes('helperOptional'), false);
 
   // 8. manifest.json includes downloads + explicit video hosts without wildcards
   const manifest = JSON.parse(

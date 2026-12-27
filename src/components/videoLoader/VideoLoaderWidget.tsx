@@ -6,20 +6,16 @@ import {
   Download,
   Film,
   FolderOpen,
-  Lock,
-  Moon,
   Music,
   Pause,
   Play,
-  RotateCcw,
   Settings,
-  Sun,
   Trash2,
-  Unlock,
   X,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { createDefaultVideoLoaderConfig } from '../../state/defaultState';
+import { resolveAccentTokens } from '../../themes/themes';
 import { formatText } from '../../i18n';
 import { useStaticObstacleZone } from '../layout/DesktopDraggable';
 import {
@@ -31,6 +27,7 @@ import {
   cancelVideoLoaderDownload,
   clearVideoLoaderHistory,
   getVideoLoaderStatus,
+  isVideoLoaderExtensionRuntime,
   pauseVideoLoaderDownload,
   removeDownloadedHistoryFile,
   resumeVideoLoaderDownload,
@@ -62,6 +59,16 @@ const PLATFORM_LABELS: Record<string, string> = {
   generic: 'VideoLoader',
 };
 
+interface DirectoryPickerHandle {
+  name?: string;
+}
+
+interface WindowWithDirectoryPicker {
+  showDirectoryPicker?: (options?: {
+    mode?: 'read' | 'readwrite';
+  }) => Promise<DirectoryPickerHandle>;
+}
+
 function clampButtonPosition(
   x: number,
   y: number,
@@ -78,11 +85,44 @@ function clampButtonPosition(
   };
 }
 
+function parseHexRgb(hex: string): [number, number, number] {
+  const cleaned = String(hex || '').trim().replace(/^#/, '');
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : cleaned;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) {
+    return [56, 189, 248];
+  }
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+function mixHex(baseHex: string, targetHex: string, amount: number): string {
+  const [r1, g1, b1] = parseHexRgb(baseHex);
+  const [r2, g2, b2] = parseHexRgb(targetHex);
+  const t = Math.max(0, Math.min(1, amount));
+  const r = Math.round(r1 + (r2 - r1) * t);
+  const g = Math.round(g1 + (g2 - g1) * t);
+  const b = Math.round(b1 + (b2 - b1) * t);
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const [r, g, b] = parseHexRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
+}
+
 /**
- * Generates subtle ember particles fanned behind the glowing arc head
- * matching the warm comet spark trail in the reference video.
+ * Generates subtle spark particles fanned behind the glowing arc head.
  */
-function buildEmberDots(progress: number): Array<{
+function buildSparkDots(progress: number): Array<{
   cx: number;
   cy: number;
   r: number;
@@ -94,7 +134,7 @@ function buildEmberDots(progress: number): Array<{
   for (let i = 1; i <= 16; i += 1) {
     const trailAngleDeg = headAngleDeg - i * 2.15;
     const rad = (trailAngleDeg * Math.PI) / 180;
-    const radialJitter = ((i * 7) % 5) - 2; // deterministic spread around ring edge
+    const radialJitter = ((i * 7) % 5) - 2;
     const rOuter = RING_RADIUS + radialJitter * 3.1;
     dots.push({
       cx: RING_CENTER + Math.cos(rad) * rOuter,
@@ -106,12 +146,54 @@ function buildEmberDots(progress: number): Array<{
   return dots;
 }
 
+function isSameStatusSnapshot(
+  prev: VideoDownloadStatus,
+  next: VideoDownloadStatus
+): boolean {
+  return (
+    prev.phase === next.phase &&
+    prev.progress === next.progress &&
+    prev.bytesReceived === next.bytesReceived &&
+    prev.totalBytes === next.totalBytes &&
+    prev.filename === next.filename &&
+    prev.title === next.title &&
+    prev.platform === next.platform &&
+    prev.downloadId === next.downloadId &&
+    prev.errorCode === next.errorCode &&
+    prev.helperUp === next.helperUp &&
+    prev.history.length === next.history.length &&
+    (prev.history.length === 0 ||
+      prev.history[0]?.downloadId === next.history[0]?.downloadId)
+  );
+}
+
 export const VideoLoaderWidget: React.FC = () => {
-  const { state, t, updateVideoLoaderConfig } = useApp();
+  const { state, activeTheme, t, updateVideoLoaderConfig } = useApp();
   const cfg = state.videoLoader ?? createDefaultVideoLoaderConfig();
   const isEnabled = cfg.enabled !== false;
-  const isDark = cfg.theme !== 'light';
   const isPinned = cfg.pinned !== false;
+  const isDark = activeTheme.contrast === 'dark';
+
+  const accentTokens = useMemo(
+    () =>
+      resolveAccentTokens(
+        activeTheme,
+        state.settings.accentColor,
+        state.settings.customAccentColor
+      ),
+    [activeTheme, state.settings.accentColor, state.settings.customAccentColor]
+  );
+
+  const ringStartHex = useMemo(
+    () => mixHex(accentTokens.accent, isDark ? '#000000' : accentTokens.accentHover, isDark ? 0.12 : 0.18),
+    [accentTokens.accent, accentTokens.accentHover, isDark]
+  );
+  const ringMidHex = accentTokens.accent;
+  const ringEndHex = useMemo(
+    () => mixHex(accentTokens.accent, '#FFFFFF', isDark ? 0.55 : 0.35),
+    [accentTokens.accent, isDark]
+  );
+  const errorColor = isDark ? '#FF7A66' : '#DC2626';
 
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
@@ -122,10 +204,12 @@ export const VideoLoaderWidget: React.FC = () => {
   );
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const [viewportTick, setViewportTick] = useState<number>(0);
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const urlInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const dragOriginRef = useRef<{
     pointerId: number;
     startX: number;
@@ -136,19 +220,29 @@ export const VideoLoaderWidget: React.FC = () => {
   } | null>(null);
   const dragPosRef = useRef<{ x: number; y: number } | null>(null);
   const suppressClickRef = useRef<boolean>(false);
-  const [viewportTick, setViewportTick] = useState<number>(0);
-
-  // Re-clamp custom button position smoothly when browser window resizes
-  useEffect(() => {
-    const onResize = () => setViewportTick((v) => v + 1);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const actionLockRef = useRef<boolean>(false);
 
   // Sync draft when external settings modal changes folder
   useEffect(() => {
     setFolderDraft(cfg.downloadFolder);
   }, [cfg.downloadFolder]);
+
+  // Throttle window resize clamping to animation frames
+  useEffect(() => {
+    let rafId = 0;
+    const onResize = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        setViewportTick((v) => v + 1);
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   // Register bottom-left VideoLoader capsule as static collision obstacle when enabled & pinned
   useStaticObstacleZone(
@@ -157,15 +251,21 @@ export const VideoLoaderWidget: React.FC = () => {
     isEnabled && isPinned && !cfg.position
   );
 
-  // Hydrate initial status & listen for service worker status broadcasts
+  // Hydrate initial status & listen for service worker broadcasts
   useEffect(() => {
-    if (!isEnabled) return;
+    if (!isEnabled || !isVideoLoaderExtensionRuntime()) return;
     let mounted = true;
     void getVideoLoaderStatus().then((initial) => {
-      if (mounted) setStatus(initial);
+      if (mounted) {
+        setStatus((prev) =>
+          isSameStatusSnapshot(prev, initial) ? prev : initial
+        );
+      }
     });
     const unsubscribe = subscribeVideoLoaderStatus((next) => {
-      if (mounted) setStatus(next);
+      if (mounted) {
+        setStatus((prev) => (isSameStatusSnapshot(prev, next) ? prev : next));
+      }
     });
     return () => {
       mounted = false;
@@ -173,16 +273,22 @@ export const VideoLoaderWidget: React.FC = () => {
     };
   }, [isEnabled]);
 
-  // Poll Chrome download progress while fetching or downloading
+  // Poll Chrome download progress only while actively fetching or downloading inside extension
   useEffect(() => {
-    if (status.phase !== 'fetching' && status.phase !== 'downloading') return;
+    if (
+      !isVideoLoaderExtensionRuntime() ||
+      (status.phase !== 'fetching' && status.phase !== 'downloading')
+    ) {
+      return;
+    }
     let active = true;
     const timer = window.setInterval(() => {
       void getVideoLoaderStatus().then((next) => {
         if (!active) return;
-        setStatus((prev) =>
-          next.updatedAt >= prev.updatedAt ? next : prev
-        );
+        setStatus((prev) => {
+          if (next.updatedAt < prev.updatedAt) return prev;
+          return isSameStatusSnapshot(prev, next) ? prev : next;
+        });
       });
     }, 650);
     return () => {
@@ -240,11 +346,13 @@ export const VideoLoaderWidget: React.FC = () => {
   const handleStartDownload = useCallback(
     async (e?: React.FormEvent) => {
       e?.preventDefault();
+      if (actionLockRef.current) return;
       const target = urlInput.trim();
       if (!target) {
         urlInputRef.current?.focus();
         return;
       }
+      actionLockRef.current = true;
       setSettingsOpen(false);
       const platform = detectMediaPlatform(
         /^[a-z]+:\/\//i.test(target) ? target : `https://${target}`
@@ -256,16 +364,21 @@ export const VideoLoaderWidget: React.FC = () => {
         platform,
         errorCode: null,
         errorDetail: undefined,
+        updatedAt: Date.now(),
       }));
-      const cleanFolder = sanitizeDownloadSubfolder(folderDraft);
-      const res = await startVideoLoaderDownload({
-        url: target,
-        folder: cleanFolder,
-        saveAs: cfg.saveAs,
-      });
-      setStatus(res);
+      try {
+        const cleanFolder = sanitizeDownloadSubfolder(folderDraft);
+        const res = await startVideoLoaderDownload({
+          url: target,
+          folder: cleanFolder,
+          saveAs: false,
+        });
+        setStatus(res);
+      } finally {
+        actionLockRef.current = false;
+      }
     },
-    [cfg.saveAs, folderDraft, urlInput]
+    [folderDraft, urlInput]
   );
 
   const handlePasteClipboard = useCallback(async () => {
@@ -281,32 +394,68 @@ export const VideoLoaderWidget: React.FC = () => {
   }, []);
 
   const handleTogglePauseResume = useCallback(async () => {
-    if (status.phase === 'downloading') {
-      const next = await pauseVideoLoaderDownload();
-      if (next) setStatus(next);
-    } else if (status.phase === 'paused') {
-      const next = await resumeVideoLoaderDownload();
-      if (next) setStatus(next);
-    } else if (status.phase === 'fetching') {
-      const next = await cancelVideoLoaderDownload();
-      if (next) setStatus(next);
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
+    try {
+      if (status.phase === 'downloading') {
+        const next = await pauseVideoLoaderDownload();
+        if (next) setStatus(next);
+      } else if (status.phase === 'paused') {
+        const next = await resumeVideoLoaderDownload();
+        if (next) setStatus(next);
+      } else if (status.phase === 'fetching') {
+        const next = await cancelVideoLoaderDownload();
+        if (next) setStatus(next);
+      }
+    } finally {
+      actionLockRef.current = false;
     }
   }, [status.phase]);
 
   const handleCancel = useCallback(async () => {
-    const next = await cancelVideoLoaderDownload();
-    if (next) setStatus(next);
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
+    try {
+      const next = await cancelVideoLoaderDownload();
+      if (next) setStatus(next);
+    } finally {
+      actionLockRef.current = false;
+    }
   }, []);
 
   const handleSaveFolder = useCallback(() => {
     const clean = sanitizeDownloadSubfolder(folderDraft);
     setFolderDraft(clean);
-    updateVideoLoaderConfig({ downloadFolder: clean });
-  }, [folderDraft, updateVideoLoaderConfig]);
+    if (clean !== cfg.downloadFolder) {
+      updateVideoLoaderConfig({ downloadFolder: clean });
+    }
+  }, [cfg.downloadFolder, folderDraft, updateVideoLoaderConfig]);
 
-  // Dragging handlers when button is unlocked (pinned === false)
+  const handlePickDownloadFolder = useCallback(async () => {
+    const win = window as unknown as WindowWithDirectoryPicker;
+    if (typeof win.showDirectoryPicker === 'function') {
+      try {
+        const handle = await win.showDirectoryPicker({ mode: 'read' });
+        const picked = sanitizeDownloadSubfolder(handle?.name ?? '');
+        if (picked) {
+          setFolderDraft(picked);
+          updateVideoLoaderConfig({ downloadFolder: picked });
+        }
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+    // Fallback when directory picker API is unavailable or restricted
+    folderInputRef.current?.focus();
+    folderInputRef.current?.select();
+  }, [updateVideoLoaderConfig]);
+
+  // Dragging handlers when button is unlocked via Extension Settings
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (isPinned || e.button !== 0) return;
+    if (isPinned || e.button !== 0 || !e.isPrimary) return;
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
     dragOriginRef.current = {
@@ -346,7 +495,7 @@ export const VideoLoaderWidget: React.FC = () => {
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
-      // Ignore
+      // Ignore if pointer capture already released
     }
     const finalPos = dragPosRef.current;
     if (d.moved && finalPos) {
@@ -373,7 +522,7 @@ export const VideoLoaderWidget: React.FC = () => {
   const headAngleRad = ((-90 + (pct / 100) * 360) * Math.PI) / 180;
   const headX = RING_CENTER + Math.cos(headAngleRad) * RING_RADIUS;
   const headY = RING_CENTER + Math.sin(headAngleRad) * RING_RADIUS;
-  const emberDots = useMemo(() => buildEmberDots(pct), [pct]);
+  const sparkDots = useMemo(() => buildSparkDots(pct), [pct]);
 
   const activePlatform =
     urlInput.trim() && status.phase === 'idle'
@@ -446,7 +595,6 @@ export const VideoLoaderWidget: React.FC = () => {
 
   if (!isEnabled) return null;
 
-  // Determine button & popover coordinates (default: bottom-left opposite Radio!)
   const wrapperStyle: React.CSSProperties = activePos
     ? { left: `${activePos.x}px`, top: `${activePos.y}px` }
     : { left: '16px', bottom: '16px' };
@@ -455,26 +603,13 @@ export const VideoLoaderWidget: React.FC = () => {
     activePos && typeof window !== 'undefined'
       ? activePos.x > window.innerWidth / 2
       : false;
-  const popoverOpenDown = activePos ? activePos.y < 430 : false;
+  const popoverOpenDown = activePos
+    ? activePos.y < (settingsOpen ? 310 : 430)
+    : false;
 
-  // Matte obsidian dark (reference video) vs warm matte ceramic light
-  const cardBg = isDark
-    ? 'linear-gradient(165deg, #171513 0%, #0E0D0C 52%, #0B0A09 100%)'
-    : 'linear-gradient(165deg, #FAF8F5 0%, #F2EEE9 55%, #ECE6DE 100%)';
-  const cardBorder = isDark
-    ? 'rgba(255, 255, 255, 0.11)'
-    : 'rgba(24, 21, 18, 0.12)';
-  const cardShadow = isDark
-    ? '0 26px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.10)'
-    : '0 22px 60px rgba(28, 22, 16, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9)';
-  const textMain = isDark ? '#F5F3F0' : '#191614';
-  const textMuted = isDark ? 'rgba(245, 243, 240, 0.56)' : 'rgba(25, 22, 20, 0.62)';
-  const accentText = isDark ? '#FF8A45' : '#C2410C';
-  const errorText = isDark ? '#FF7557' : '#C2410C';
-  const tileBg = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(25, 22, 20, 0.07)';
-  const tileBorder = isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(25, 22, 20, 0.11)';
-  const trackStroke = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(25, 22, 20, 0.10)';
-  const inputBg = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.85)';
+  const trackStroke = isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(15, 23, 42, 0.12)';
+  const accentGlowSoft = hexToRgba(accentTokens.accent, isDark ? 0.24 : 0.16);
+  const accentGlowFaint = hexToRgba(accentTokens.accent, isDark ? 0.06 : 0.04);
 
   return (
     <div
@@ -489,48 +624,49 @@ export const VideoLoaderWidget: React.FC = () => {
           role="dialog"
           aria-label={t.videoLoader.title}
           data-testid="videoloader-panel"
-          data-videoloader-theme={isDark ? 'dark' : 'light'}
+          data-videoloader-theme={activeTheme.id}
           style={{
-            background: cardBg,
-            borderColor: cardBorder,
-            boxShadow: cardShadow,
-            color: textMain,
+            backgroundColor: 'var(--surface-modal)',
+            borderColor: 'var(--border-subtle)',
+            boxShadow: 'var(--panel-shadow)',
+            color: 'var(--text-primary)',
+            backdropFilter: 'blur(26px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(26px) saturate(180%)',
             position: 'absolute',
             ...(popoverOpenDown ? { top: '54px' } : { bottom: '54px' }),
             ...(popoverAlignRight ? { right: 0 } : { left: 0 }),
           }}
-          className="w-[352px] rounded-[28px] border p-5 overflow-hidden relative"
+          className="w-[348px] rounded-[28px] border p-5 overflow-hidden relative"
         >
-          {/* Ambient warm amber glow radiating from active progress ring */}
+          {/* Ambient radial glow tinted with the active extension accent */}
           <div
             aria-hidden="true"
             style={{
               background:
                 pct > 0 || isCompleted
-                  ? isDark
-                    ? 'radial-gradient(circle at 58% 48%, rgba(255, 92, 28, 0.22) 0%, rgba(255, 92, 28, 0.05) 42%, transparent 72%)'
-                    : 'radial-gradient(circle at 58% 48%, rgba(255, 92, 28, 0.16) 0%, rgba(255, 92, 28, 0.04) 44%, transparent 72%)'
+                  ? `radial-gradient(circle at 54% 48%, ${accentGlowSoft} 0%, ${accentGlowFaint} 44%, transparent 74%)`
                   : 'none',
             }}
-            className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+            className="pointer-events-none absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none"
           />
 
           <div className="relative z-10 flex flex-col">
-            {/* Header Row (Top-left icon + title/subtitle + right Pause/Close button) */}
+            {/* Header Row */}
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
                 <div className="flex flex-col items-center gap-2 shrink-0">
                   <div
                     style={{
-                      backgroundColor: tileBg,
-                      borderColor: tileBorder,
+                      backgroundColor: 'var(--surface-input)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
                     }}
                     className="w-11 h-11 rounded-[14px] border flex items-center justify-center"
                   >
                     {isAudioPlatform ? (
-                      <Music className="w-5 h-5" style={{ color: textMain }} />
+                      <Music className="w-5 h-5" />
                     ) : (
-                      <Film className="w-5 h-5" style={{ color: textMain }} />
+                      <Film className="w-5 h-5" />
                     )}
                   </div>
 
@@ -543,14 +679,16 @@ export const VideoLoaderWidget: React.FC = () => {
                     onClick={() => setSettingsOpen((prev) => !prev)}
                     style={{
                       backgroundColor: settingsOpen
-                        ? 'rgba(255, 98, 36, 0.22)'
-                        : tileBg,
+                        ? accentTokens.accentSoft
+                        : 'var(--surface-input)',
                       borderColor: settingsOpen
-                        ? 'rgba(255, 112, 48, 0.55)'
-                        : tileBorder,
-                      color: settingsOpen ? accentText : textMuted,
+                        ? accentTokens.accent
+                        : 'var(--border-subtle)',
+                      color: settingsOpen
+                        ? accentTokens.accent
+                        : 'var(--text-muted)',
                     }}
-                    className="w-8 h-8 rounded-[10px] border flex items-center justify-center transition-colors hover:brightness-110 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF6B2B]"
+                    className="w-8 h-8 rounded-[10px] border flex items-center justify-center transition-colors hover:brightness-110 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                   >
                     <Settings className="w-4 h-4" />
                   </button>
@@ -562,7 +700,7 @@ export const VideoLoaderWidget: React.FC = () => {
                   </div>
                   <div
                     className="text-[11.5px] mt-1 leading-snug line-clamp-2"
-                    style={{ color: isError ? errorText : textMuted }}
+                    style={{ color: isError ? errorColor : 'var(--text-muted)' }}
                     data-testid="videoloader-subtitle"
                   >
                     {subtitle}
@@ -584,11 +722,11 @@ export const VideoLoaderWidget: React.FC = () => {
                     }
                     onClick={() => void handleTogglePauseResume()}
                     style={{
-                      backgroundColor: tileBg,
-                      borderColor: tileBorder,
-                      color: textMain,
+                      backgroundColor: 'var(--surface-input)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
                     }}
-                    className="w-9 h-9 rounded-full border flex items-center justify-center hover:brightness-110 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF6B2B]"
+                    className="w-9 h-9 rounded-full border flex items-center justify-center hover:brightness-110 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                   >
                     {isPaused ? (
                       <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
@@ -609,11 +747,11 @@ export const VideoLoaderWidget: React.FC = () => {
                     setIsOpen(false);
                   }}
                   style={{
-                    backgroundColor: tileBg,
-                    borderColor: tileBorder,
-                    color: textMuted,
+                    backgroundColor: 'var(--surface-input)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-muted)',
                   }}
-                  className="w-9 h-9 rounded-full border flex items-center justify-center hover:brightness-110 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF6B2B]"
+                  className="w-9 h-9 rounded-full border flex items-center justify-center hover:brightness-110 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -624,30 +762,24 @@ export const VideoLoaderWidget: React.FC = () => {
             {settingsOpen ? (
               <div
                 data-testid="videoloader-settings-panel"
-                className="mt-2 space-y-3 text-xs"
+                className="mt-3 space-y-3 text-xs"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[13px]">
-                    {t.videoLoader.settingsTitle}
-                  </span>
-                  <span className="text-[10.5px]" style={{ color: textMuted }}>
-                    {status.helperUp
-                      ? t.videoLoader.helperOnline
-                      : t.videoLoader.helperOptional}
-                  </span>
+                <div className="font-semibold text-[13px]">
+                  {t.videoLoader.settingsTitle}
                 </div>
 
-                {/* Download Directory / Folder Selection */}
+                {/* Download Folder with Folder Picker Button */}
                 <div className="space-y-1.5">
                   <label
                     htmlFor="vl-folder-input"
                     className="block text-[11px] font-medium"
-                    style={{ color: textMuted }}
+                    style={{ color: 'var(--text-muted)' }}
                   >
                     {t.videoLoader.folderLabel}
                   </label>
                   <div className="flex items-center gap-1.5">
                     <input
+                      ref={folderInputRef}
                       id="vl-folder-input"
                       data-testid="videoloader-folder-input"
                       type="text"
@@ -655,137 +787,47 @@ export const VideoLoaderWidget: React.FC = () => {
                       onChange={(e) => setFolderDraft(e.target.value)}
                       onBlur={handleSaveFolder}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSaveFolder();
+                        if (e.key === 'Enter') {
+                          e.currentTarget.blur();
+                        }
                       }}
                       placeholder={t.videoLoader.folderPlaceholder}
                       style={{
-                        backgroundColor: inputBg,
-                        borderColor: tileBorder,
-                        color: textMain,
+                        backgroundColor: 'var(--surface-input)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
                       }}
-                      className="flex-1 h-8 px-2.5 rounded-xl border text-xs outline-none focus:border-[#FF6B2B]"
+                      className="flex-1 min-w-0 h-9 px-3 rounded-xl border text-xs outline-none focus:border-[var(--accent)]"
                     />
                     <button
                       type="button"
-                      onClick={handleSaveFolder}
-                      aria-label={t.videoLoader.settingsTitle}
+                      data-testid="videoloader-pick-folder"
+                      onClick={() => void handlePickDownloadFolder()}
+                      title={t.videoLoader.pickFolderAria}
+                      aria-label={t.videoLoader.pickFolderAria}
                       style={{
-                        backgroundColor: 'rgba(255, 98, 36, 0.2)',
-                        borderColor: 'rgba(255, 112, 48, 0.45)',
-                        color: accentText,
+                        backgroundColor: accentTokens.accentSoft,
+                        borderColor: accentTokens.accent,
+                        color: accentTokens.accent,
                       }}
-                      className="h-8 px-2.5 rounded-xl border flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                     >
-                      <Check className="w-3.5 h-3.5" />
+                      <FolderOpen className="w-4 h-4" />
                     </button>
                   </div>
-                  <label className="flex items-start gap-2 pt-0.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      data-testid="videoloader-saveas-toggle"
-                      checked={cfg.saveAs}
-                      onChange={(e) =>
-                        updateVideoLoaderConfig({ saveAs: e.target.checked })
-                      }
-                      className="mt-0.5 accent-[#FF6B2B] cursor-pointer"
-                    />
-                    <span className="leading-snug">
-                      <span className="block font-medium">
-                        {t.videoLoader.saveAsLabel}
-                      </span>
-                      <span className="text-[10.5px]" style={{ color: textMuted }}>
-                        {t.videoLoader.saveAsHint}
-                      </span>
-                    </span>
-                  </label>
-                </div>
-
-                {/* Dark / Light Theme Switcher */}
-                <div className="space-y-1.5">
-                  <span className="block text-[11px] font-medium" style={{ color: textMuted }}>
-                    {t.videoLoader.themeLabel}
-                  </span>
-                  <div
-                    style={{ backgroundColor: inputBg, borderColor: tileBorder }}
-                    className="grid grid-cols-2 gap-1 p-1 rounded-xl border"
-                  >
-                    <button
-                      type="button"
-                      data-testid="videoloader-theme-dark"
-                      onClick={() => updateVideoLoaderConfig({ theme: 'dark' })}
-                      style={{
-                        backgroundColor: isDark ? 'rgba(255, 98, 36, 0.25)' : 'transparent',
-                        color: isDark ? '#FF9452' : textMuted,
-                      }}
-                      className="h-7 rounded-lg inline-flex items-center justify-center gap-1.5 text-[11px] font-medium cursor-pointer transition-colors"
-                    >
-                      <Moon className="w-3.5 h-3.5" />
-                      <span>{t.videoLoader.themeDark}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="videoloader-theme-light"
-                      onClick={() => updateVideoLoaderConfig({ theme: 'light' })}
-                      style={{
-                        backgroundColor: !isDark ? 'rgba(255, 98, 36, 0.16)' : 'transparent',
-                        color: !isDark ? '#D9480F' : textMuted,
-                      }}
-                      className="h-7 rounded-lg inline-flex items-center justify-center gap-1.5 text-[11px] font-medium cursor-pointer transition-colors"
-                    >
-                      <Sun className="w-3.5 h-3.5" />
-                      <span>{t.videoLoader.themeLight}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Pin / Unlock Button Position */}
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <button
-                    type="button"
-                    data-testid="videoloader-pin-toggle"
-                    onClick={() => updateVideoLoaderConfig({ pinned: !isPinned })}
-                    style={{
-                      backgroundColor: tileBg,
-                      borderColor: tileBorder,
-                      color: textMain,
-                    }}
-                    className="flex-1 h-8 px-2.5 rounded-xl border inline-flex items-center justify-center gap-1.5 text-[11px] font-medium cursor-pointer hover:brightness-110"
-                  >
-                    {isPinned ? (
-                      <Lock className="w-3.5 h-3.5" style={{ color: accentText }} />
-                    ) : (
-                      <Unlock className="w-3.5 h-3.5" />
-                    )}
-                    <span>
-                      {isPinned
-                        ? t.videoLoader.pinnedState
-                        : t.videoLoader.movableState}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateVideoLoaderConfig({ position: null })}
-                    style={{
-                      backgroundColor: tileBg,
-                      borderColor: tileBorder,
-                      color: textMuted,
-                    }}
-                    className="h-8 px-2.5 rounded-xl border inline-flex items-center justify-center gap-1 text-[11px] cursor-pointer hover:brightness-110"
-                    title={t.videoLoader.resetPositionBtn}
-                    aria-label={t.videoLoader.resetPositionBtn}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
                 </div>
 
                 {/* Recent History */}
                 {status.history.length > 0 && (
                   <div
-                    className="pt-2 border-t space-y-1.5"
-                    style={{ borderColor: tileBorder }}
+                    className="pt-2.5 border-t space-y-1.5"
+                    style={{ borderColor: 'var(--border-subtle)' }}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-medium" style={{ color: textMuted }}>
+                      <span
+                        className="text-[11px] font-medium"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
                         {t.videoLoader.historyTitle}
                       </span>
                       <button
@@ -796,7 +838,7 @@ export const VideoLoaderWidget: React.FC = () => {
                           });
                         }}
                         className="text-[10.5px] cursor-pointer hover:underline"
-                        style={{ color: accentText }}
+                        style={{ color: accentTokens.accent }}
                       >
                         {t.videoLoader.clearHistoryBtn}
                       </button>
@@ -805,7 +847,7 @@ export const VideoLoaderWidget: React.FC = () => {
                       {status.history.slice(0, 5).map((entry) => (
                         <div
                           key={entry.downloadId}
-                          style={{ backgroundColor: inputBg }}
+                          style={{ backgroundColor: 'var(--surface-input)' }}
                           className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg text-[11px]"
                         >
                           <span className="truncate flex-1">{entry.filename}</span>
@@ -814,7 +856,8 @@ export const VideoLoaderWidget: React.FC = () => {
                               type="button"
                               aria-label={t.videoLoader.showItemAria}
                               onClick={() => void showDownloadedFile(entry.downloadId)}
-                              className="p-0.5 cursor-pointer hover:text-[#FF8742]"
+                              className="p-0.5 cursor-pointer hover:opacity-80"
+                              style={{ color: 'var(--text-secondary)' }}
                             >
                               <FolderOpen className="w-3.5 h-3.5" />
                             </button>
@@ -847,19 +890,21 @@ export const VideoLoaderWidget: React.FC = () => {
                 <div className="flex justify-end pt-1">
                   <button
                     type="button"
+                    data-testid="videoloader-hide-button"
                     onClick={() => {
                       setIsOpen(false);
                       setSettingsOpen(false);
                       updateVideoLoaderConfig({ enabled: false });
                     }}
-                    className="text-[11px] font-medium text-rose-400 hover:underline cursor-pointer"
+                    className="text-[11px] font-medium hover:underline cursor-pointer"
+                    style={{ color: errorColor }}
                   >
                     {t.videoLoader.hideModuleBtn}
                   </button>
                 </div>
               </div>
             ) : (
-              /* Center Molten-Amber Progress Ring (matching attached video 00:00 -> 00:08) */
+              /* Center Progress Ring synced with active Extension Theme */
               <div className="flex flex-col items-center justify-center my-1">
                 <div
                   className="relative flex items-center justify-center"
@@ -872,12 +917,12 @@ export const VideoLoaderWidget: React.FC = () => {
                     aria-hidden="true"
                   >
                     <defs>
-                      <linearGradient id="vl-ember-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#FF3D00" />
-                        <stop offset="60%" stopColor="#FF7A24" />
-                        <stop offset="100%" stopColor="#FFD07B" />
+                      <linearGradient id="vl-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor={ringStartHex} />
+                        <stop offset="60%" stopColor={ringMidHex} />
+                        <stop offset="100%" stopColor={ringEndHex} />
                       </linearGradient>
-                      <filter id="vl-ember-glow" x="-40%" y="-40%" width="180%" height="180%">
+                      <filter id="vl-ring-glow" x="-40%" y="-40%" width="180%" height="180%">
                         <feGaussianBlur stdDeviation="4.5" result="blur" />
                         <feMerge>
                           <feMergeNode in="blur" />
@@ -896,55 +941,61 @@ export const VideoLoaderWidget: React.FC = () => {
                       strokeWidth={RING_STROKE}
                     />
 
-                    {/* Completed concentric subtle glow ring (video frame 00:07) */}
+                    {/* Completed concentric glow ring */}
                     {isCompleted && (
                       <circle
                         cx={RING_CENTER}
                         cy={RING_CENTER}
                         r={RING_RADIUS - 14}
-                        fill="rgba(255, 92, 28, 0.08)"
-                        stroke="rgba(255, 118, 48, 0.25)"
+                        fill={hexToRgba(accentTokens.accent, 0.1)}
+                        stroke={hexToRgba(accentTokens.accent, 0.3)}
                         strokeWidth={1.5}
                       />
                     )}
 
-                    {/* Active fiery progress arc */}
+                    {/* Active progress arc */}
                     {pct > 0 && (
                       <circle
                         cx={RING_CENTER}
                         cy={RING_CENTER}
                         r={RING_RADIUS}
                         fill="none"
-                        stroke="url(#vl-ember-grad)"
+                        stroke="url(#vl-ring-grad)"
                         strokeWidth={isCompleted ? RING_STROKE + 1 : RING_STROKE}
                         strokeLinecap="round"
                         strokeDasharray={RING_CIRCUMFERENCE}
                         strokeDashoffset={dashOffset}
                         transform={`rotate(-90 ${RING_CENTER} ${RING_CENTER})`}
-                        filter="url(#vl-ember-glow)"
+                        filter="url(#vl-ring-glow)"
                         style={{ transition: 'stroke-dashoffset 280ms ease-out' }}
                         className="motion-reduce:transition-none"
                       />
                     )}
 
-                    {/* Trailing dotted ember particles behind arc head */}
+                    {/* Trailing dotted spark particles behind arc head */}
                     {!isCompleted &&
-                      emberDots.map((dot, idx) => (
+                      sparkDots.map((dot, idx) => (
                         <circle
                           key={idx}
                           cx={dot.cx}
                           cy={dot.cy}
                           r={dot.r}
-                          fill="#FF9844"
+                          fill={ringEndHex}
                           opacity={dot.opacity}
                         />
                       ))}
 
-                    {/* Glowing comet head dot */}
+                    {/* Glowing spark head */}
                     {pct > 0 && !isCompleted && (
-                      <g filter="url(#vl-ember-glow)">
-                        <circle cx={headX} cy={headY} r={5.2} fill="#FF9C47" opacity={0.55} />
-                        <circle cx={headX} cy={headY} r={2.8} fill="#FFF4DE" />
+                      <g filter="url(#vl-ring-glow)">
+                        <circle
+                          cx={headX}
+                          cy={headY}
+                          r={5.2}
+                          fill={accentTokens.accent}
+                          opacity={0.6}
+                        />
+                        <circle cx={headX} cy={headY} r={2.8} fill="#FFFFFF" />
                       </g>
                     )}
                   </svg>
@@ -955,18 +1006,16 @@ export const VideoLoaderWidget: React.FC = () => {
                       <div
                         data-testid="videoloader-done-check"
                         style={{
-                          backgroundColor: isDark
-                            ? 'rgba(255, 92, 28, 0.20)'
-                            : 'rgba(255, 92, 28, 0.14)',
-                          borderColor: 'rgba(255, 118, 48, 0.55)',
-                          boxShadow: '0 0 28px rgba(255, 92, 28, 0.35)',
+                          backgroundColor: hexToRgba(accentTokens.accent, isDark ? 0.22 : 0.14),
+                          borderColor: hexToRgba(accentTokens.accent, 0.55),
+                          boxShadow: `0 0 28px ${hexToRgba(accentTokens.accent, 0.35)}`,
                         }}
                         className="w-16 h-16 rounded-full border flex items-center justify-center"
                       >
                         <Check
                           className="w-7 h-7"
                           strokeWidth={2.5}
-                          style={{ color: isDark ? '#FFF2E8' : '#C2410C' }}
+                          style={{ color: isDark ? '#FFFFFF' : accentTokens.accent }}
                         />
                       </div>
                     ) : (
@@ -975,13 +1024,13 @@ export const VideoLoaderWidget: React.FC = () => {
                           <span
                             data-testid="videoloader-percent"
                             className="text-[42px] font-semibold tracking-tight tabular-nums"
-                            style={{ color: textMain }}
+                            style={{ color: 'var(--text-primary)' }}
                           >
                             {pct}
                           </span>
                           <span
                             className="text-base font-medium ml-0.5 tabular-nums"
-                            style={{ color: textMuted }}
+                            style={{ color: 'var(--text-muted)' }}
                           >
                             %
                           </span>
@@ -989,7 +1038,7 @@ export const VideoLoaderWidget: React.FC = () => {
                         <span
                           data-testid="videoloader-status-label"
                           className="text-[11.5px] font-medium mt-1.5"
-                          style={{ color: isError ? errorText : textMuted }}
+                          style={{ color: isError ? errorColor : 'var(--text-muted)' }}
                         >
                           {centerStatusLabel}
                         </span>
@@ -998,16 +1047,16 @@ export const VideoLoaderWidget: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Action button when completed (matching video frame 00:07 "Play film") */}
+                {/* Action button when completed */}
                 {isCompleted && status.downloadId && (
                   <button
                     type="button"
                     data-testid="videoloader-show-file"
                     onClick={() => void showDownloadedFile(status.downloadId!)}
                     style={{
-                      backgroundColor: 'rgba(255, 92, 28, 0.18)',
-                      borderColor: 'rgba(255, 122, 56, 0.55)',
-                      color: isDark ? '#FFF2E8' : '#9A3412',
+                      backgroundColor: accentTokens.accentSoft,
+                      borderColor: accentTokens.accent,
+                      color: isDark ? 'var(--text-primary)' : accentTokens.accent,
                     }}
                     className="mb-2.5 h-8 px-4 rounded-full border inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer hover:brightness-110 transition-all"
                   >
@@ -1016,21 +1065,19 @@ export const VideoLoaderWidget: React.FC = () => {
                   </button>
                 )}
 
-                {/* Bottom URL Input Bar (NO fps / NO left counters per annotated screenshots!) */}
+                {/* Bottom URL Input Bar */}
                 <form
                   onSubmit={handleStartDownload}
                   style={{
-                    backgroundColor: inputBg,
-                    borderColor: isError
-                      ? 'rgba(255, 95, 70, 0.55)'
-                      : tileBorder,
+                    backgroundColor: 'var(--surface-input)',
+                    borderColor: isError ? errorColor : 'var(--border-subtle)',
                   }}
-                  className="w-full h-11 rounded-2xl border pl-3 pr-1.5 flex items-center gap-2 transition-colors focus-within:border-[#FF6B2B]"
+                  className="w-full h-11 rounded-2xl border pl-3 pr-1.5 flex items-center gap-2 transition-colors focus-within:border-[var(--accent)]"
                 >
                   <label
                     htmlFor="vl-url-input"
                     className="text-[11.5px] font-semibold tracking-wide shrink-0"
-                    style={{ color: accentText }}
+                    style={{ color: accentTokens.accent }}
                   >
                     {t.videoLoader.urlLabel}
                   </label>
@@ -1052,8 +1099,8 @@ export const VideoLoaderWidget: React.FC = () => {
                       }
                     }}
                     placeholder={t.videoLoader.urlPlaceholder}
-                    className={`flex-1 min-w-0 bg-transparent text-xs outline-none ${isDark ? 'placeholder:opacity-50' : 'placeholder:opacity-65'}`}
-                    style={{ color: textMain }}
+                    className="flex-1 min-w-0 bg-transparent text-xs outline-none placeholder:opacity-60"
+                    style={{ color: 'var(--text-primary)' }}
                   />
                   {urlInput ? (
                     <button
@@ -1091,10 +1138,9 @@ export const VideoLoaderWidget: React.FC = () => {
                     aria-label={t.videoLoader.downloadBtn}
                     disabled={isBusy}
                     style={{
-                      background:
-                        'linear-gradient(135deg, #FF4D12 0%, #FF822E 100%)',
-                      color: '#FFFFFF',
-                      boxShadow: '0 4px 14px rgba(255, 90, 24, 0.35)',
+                      background: `linear-gradient(135deg, ${ringStartHex} 0%, ${accentTokens.accent} 100%)`,
+                      color: accentTokens.accentContrast,
+                      boxShadow: `0 4px 14px ${hexToRgba(accentTokens.accent, 0.35)}`,
                     }}
                     className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 active:scale-95 transition-all disabled:opacity-50"
                   >
@@ -1127,10 +1173,12 @@ export const VideoLoaderWidget: React.FC = () => {
         style={{
           backgroundColor:
             isOpen || isBusy || isCompleted
-              ? 'color-mix(in srgb, #FF6B2B 20%, var(--surface-card))'
+              ? accentTokens.accentSoft
               : 'var(--surface-card)',
           borderColor:
-            isOpen || isBusy || isCompleted ? '#FF6B2B' : 'var(--border-subtle)',
+            isOpen || isBusy || isCompleted
+              ? accentTokens.accent
+              : 'var(--border-subtle)',
           color: 'var(--text-primary)',
           boxShadow: 'var(--panel-shadow)',
           backdropFilter: 'blur(22px) saturate(180%)',
@@ -1138,17 +1186,24 @@ export const VideoLoaderWidget: React.FC = () => {
           cursor: isDragging ? 'grabbing' : !isPinned ? 'grab' : 'pointer',
           touchAction: 'none',
         }}
-        className="h-11 px-3.5 rounded-[18px] border inline-flex items-center gap-2 text-xs font-semibold tracking-tight transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#FF6B2B] whitespace-nowrap"
+        className="h-11 px-3.5 rounded-[18px] border inline-flex items-center gap-2 text-xs font-semibold tracking-tight transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[var(--accent)] whitespace-nowrap"
       >
         {isBusy && (
           <span
             aria-hidden="true"
-            className="w-2 h-2 rounded-full bg-[#FF6B2B] shrink-0 shadow-[0_0_8px_rgba(255,107,43,0.8)] animate-pulse motion-reduce:animate-none"
+            style={{
+              backgroundColor: accentTokens.accent,
+              boxShadow: `0 0 8px ${hexToRgba(accentTokens.accent, 0.8)}`,
+            }}
+            className="w-2 h-2 rounded-full shrink-0 animate-pulse motion-reduce:animate-none"
           />
         )}
         <Download
           className="w-3.5 h-3.5 shrink-0"
-          style={{ color: isOpen || isBusy || isCompleted ? '#FF7A2F' : undefined }}
+          style={{
+            color:
+              isOpen || isBusy || isCompleted ? accentTokens.accent : undefined,
+          }}
         />
         <span>{isBusy ? `${pct}%` : t.videoLoader.buttonLabel}</span>
       </button>
