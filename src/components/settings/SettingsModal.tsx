@@ -34,7 +34,10 @@ import {
   Radio,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
-import { createDefaultRadioConfig } from '../../state/defaultState';
+import {
+  createDefaultRadioConfig,
+  createDefaultVideoLoaderConfig,
+} from '../../state/defaultState';
 import { WALLPAPER_PRESETS, SEARCH_ENGINES } from '../../state/domain';
 import {
   CustomWallpaperFit,
@@ -72,6 +75,7 @@ import {
   parseImportFileContent,
 } from '../../import/importers';
 import { stripProtectedWorkspaceItemsForStorage } from '../../platform/storage';
+import { sanitizeDownloadSubfolder } from '../../utils/videoLoaderParser';
 
 export type SettingsTabId =
   | 'appearance'
@@ -117,6 +121,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     resetMessengerItemToDefault,
     resetMessengerDockToDefaults,
     updateRadioConfig,
+    updateVideoLoaderConfig,
     importFullState,
     resetToFactoryDefaults,
     autoBackupInfo,
@@ -2250,6 +2255,147 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               className="accent-[var(--accent)] cursor-pointer"
                             />
                           </label>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* VideoLoader Module Settings */}
+                {(() => {
+                  const vlCfg = state.videoLoader ?? createDefaultVideoLoaderConfig();
+                  return (
+                    <div
+                      data-testid="settings-videoloader-card"
+                      className="macos-card-surface p-4 rounded-2xl space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="p-2 rounded-xl macos-input-surface shrink-0">
+                            <Download className="w-4 h-4 text-[#FF7A2F]" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold">
+                              {t.videoLoader.settingsSectionTitle}
+                            </div>
+                            <p className="text-[11px] macos-text-secondary">
+                              {t.videoLoader.settingsSectionDesc}
+                            </p>
+                          </div>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            data-testid="settings-videoloader-toggle"
+                            checked={vlCfg.enabled}
+                            onChange={(e) =>
+                              updateVideoLoaderConfig({ enabled: e.target.checked })
+                            }
+                            aria-label={t.videoLoader.settingsEnabled}
+                            className="sr-only peer macos-switch-input"
+                          />
+                          <div className="w-10 h-6 macos-switch-track rounded-full peer-checked:bg-[var(--accent)] transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow-sm after:transition-all peer-checked:after:translate-x-4" />
+                        </label>
+                      </div>
+
+                      {vlCfg.enabled && (
+                        <div
+                          className="space-y-2.5 pt-2 border-t text-xs"
+                          style={{ borderColor: 'var(--border-subtle)' }}
+                        >
+                          <label className="flex items-center justify-between gap-2 cursor-pointer">
+                            <span>
+                              <span className="block font-medium">
+                                {t.videoLoader.settingsPinned}
+                              </span>
+                              <span className="block text-[10.5px] macos-text-muted">
+                                {t.videoLoader.settingsPinnedHint}
+                              </span>
+                            </span>
+                            <input
+                              type="checkbox"
+                              data-testid="settings-videoloader-pin-toggle"
+                              checked={vlCfg.pinned}
+                              onChange={(e) =>
+                                updateVideoLoaderConfig({ pinned: e.target.checked })
+                              }
+                              className="accent-[var(--accent)] cursor-pointer shrink-0"
+                            />
+                          </label>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <span>{t.videoLoader.themeLabel}</span>
+                            <select
+                              data-testid="settings-videoloader-theme"
+                              value={vlCfg.theme}
+                              onChange={(e) =>
+                                updateVideoLoaderConfig({
+                                  theme: e.target.value === 'light' ? 'light' : 'dark',
+                                })
+                              }
+                              style={{
+                                backgroundColor: 'var(--surface-input)',
+                                borderColor: 'var(--border-subtle)',
+                              }}
+                              className="px-2.5 py-1 rounded-lg border text-xs outline-none cursor-pointer"
+                            >
+                              <option value="dark">{t.videoLoader.themeDark}</option>
+                              <option value="light">{t.videoLoader.themeLight}</option>
+                            </select>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <span>{t.videoLoader.folderLabel}</span>
+                            <input
+                              key={vlCfg.downloadFolder}
+                              type="text"
+                              data-testid="settings-videoloader-folder"
+                              defaultValue={vlCfg.downloadFolder}
+                              onBlur={(e) => {
+                                const clean = sanitizeDownloadSubfolder(e.target.value);
+                                e.target.value = clean;
+                                if (clean !== vlCfg.downloadFolder) {
+                                  updateVideoLoaderConfig({ downloadFolder: clean });
+                                }
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.currentTarget.blur();
+                                }
+                              }}
+                              placeholder={t.videoLoader.folderPlaceholder}
+                              style={{
+                                backgroundColor: 'var(--surface-input)',
+                                borderColor: 'var(--border-subtle)',
+                              }}
+                              className="w-36 px-2.5 py-1 rounded-lg border text-xs outline-none focus:border-[var(--accent)]"
+                            />
+                          </div>
+
+                          <label className="flex items-center justify-between gap-2 cursor-pointer">
+                            <span>{t.videoLoader.saveAsLabel}</span>
+                            <input
+                              type="checkbox"
+                              checked={vlCfg.saveAs}
+                              onChange={(e) =>
+                                updateVideoLoaderConfig({ saveAs: e.target.checked })
+                              }
+                              className="accent-[var(--accent)] cursor-pointer"
+                            />
+                          </label>
+
+                          {vlCfg.position && (
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => updateVideoLoaderConfig({ position: null })}
+                                className="px-2.5 py-1 rounded-lg macos-input-surface macos-row-hover inline-flex items-center gap-1.5 text-[11px] font-medium cursor-pointer"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>{t.videoLoader.resetPositionBtn}</span>
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

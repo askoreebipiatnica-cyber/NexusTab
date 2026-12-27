@@ -1,6 +1,6 @@
 import { isNexusTabExtensionUrl } from './startup';
 import { isValidTabId, RawChromeTab } from './mru';
-import { sanitizeRadioUrl } from '../services/radioBrowser';
+import { sanitizeRadioUrl } from '../utils/radioUrl';
 
 export type RadioPlaybackStatus =
   | 'ready'

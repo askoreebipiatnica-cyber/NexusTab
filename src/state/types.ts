@@ -201,6 +201,17 @@ export interface RadioConfig {
 
 export type DpiProxyProtocol = 'SOCKS5' | 'HTTP';
 
+export type VideoLoaderTheme = 'dark' | 'light';
+
+export interface VideoLoaderConfig {
+  enabled: boolean;
+  theme: VideoLoaderTheme;
+  pinned: boolean;
+  position: { x: number; y: number } | null;
+  downloadFolder: string;
+  saveAs: boolean;
+}
+
 export interface AppSettings {
   theme: ThemeMode;
   accentColor: AccentPresetId;
@@ -252,4 +263,5 @@ export interface NexusAppState {
   widgets: WidgetStateMap;
   messengerDock: MessengerDockConfig;
   radio?: RadioConfig;
+  videoLoader?: VideoLoaderConfig;
 }

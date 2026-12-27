@@ -1,6 +1,60 @@
-# Nexus Tab v1.6.0 — Release Notes
+# Nexus Tab v1.6.1 — Release Notes
 
 ---
+
+## 🇷🇺 Русский
+
+### Что нового в v1.6.1 — Исправление CORS в MV3, встроенный VideoLoader и обновлённый скриншот
+
+- **Исправлена ошибка CORS в `chrome://extensions` → Ошибки (Radio Browser и внешние API):** явные HTTPS-домены API (включая `https://*.api.radio-browser.info/*`) перенесены из `optional_host_permissions` в `host_permissions` (без `<all_urls>`). Ранее `optional_host_permissions` нигде не запрашивались, из-за чего Chrome применял строгий CORS к запросам расширения.
+- **Удалено нерабочее зеркало Radio Browser:** из резервного списка убран `nl1.api.radio-browser.info` (`502 Bad Gateway`).
+- **Очищены заголовки запросов Radio Browser:** убраны лишние заголовки при простых GET-запросах, добавлены `credentials: 'omit'` и `referrerPolicy: 'no-referrer'`, а также 15-минутная пауза при сбое фонового обновления списка стран.
+- **Новый встроенный модуль VideoLoader (видео и музыка Suno):**
+  - Кнопка **`VIDEO`** размещена симметрично напротив **`RADIO`** (в левом нижнем углу) с закреплением позиции по умолчанию; при снятии фиксации в настройках VideoLoader или в **Настройках → Виджеты** кнопку можно перетащить в любое место экрана (позиция сохраняется).
+  - Карточка с кольцевым янтарно-оранжевым индикатором прогресса (без счётчиков `fps` и оставшегося времени), кнопкой **«Настройки»** прямо под верхней левой иконкой (выбор подпапки в «Загрузках», переключатель **«Спрашивать куда сохранить»**, тёмная/светлая тема, закрепление, история загрузок) и полем **`URL:`** внизу.
+  - Поддерживаются **TikTok**, **Instagram**, **YouTube**, **Vimeo**, **X**, **VK**, прямые медиассылки и музыка **Suno**, а также опциональный локальный `yt-dlp`-помощник (`127.0.0.1:8765`).
+  - Переведено на все 7 языков интерфейса (`RU`, `EN`, `ZH`, `DE`, `ES`, `FR`, `JA`).
+- **Безопасность и оптимизация:**
+  - Чистые проверки URL вынесены в `src/utils/radioUrl.ts` (`offscreen.js` уменьшен до `5.1 KB`).
+  - Добавлено разрешение `downloads` и только явные домены видеосервисов + `http://127.0.0.1/*` для опционального локального помощника (без `<all_urls>` и `*://*/*`).
+  - В VideoLoader заблокированы опасные схемы, локальные/приватные IP, редиректы на внутренние адреса, обход каталогов (`..`, `%2e`, `%2f`, `C:`), зарезервированные имена файлов Windows и плейлисты `.m3u8`/`.mpd`; ограничены размеры HTML (2 МБ) и проверки заголовков (64 КБ); проверено отсутствие секретов и уязвимостей в зависимостях (`0 vulnerabilities`).
+  - Проведена двойная проверка: **54/54** автотестов, статический скан безопасности (`148` файлов), `tsc --noEmit`, сборка и визуальное тестирование в Chromium (`1440×900`).
+- **Обновлён скриншот** на главной странице репозитория (`docs/preview.png`) с актуальным интерфейсом `VIDEO` / `RADIO` / `DPI`.
+
+### Установка / Обновление
+1. Скачайте **`nexus-tab-v1.6.1.zip`** из раздела **Assets** ниже.
+2. Распакуйте архив в удобную папку.
+3. Откройте `chrome://extensions`, включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите распакованную папку (при обновлении замените файлы и нажмите кнопку обновления расширения).
+
+---
+
+## 🇬🇧 English
+
+### What's New in v1.6.1 — MV3 CORS Fix, Built-in VideoLoader & Refreshed Screenshot
+
+- **Fixed CORS Error in `chrome://extensions` → Errors (Radio Browser & APIs):** moved explicit HTTPS API hosts (including `https://*.api.radio-browser.info/*`) from `optional_host_permissions` to `host_permissions` (still zero `<all_urls>`). Previously those optional host permissions were never requested, so Chrome enforced strict CORS on extension fetches.
+- **Removed Dead Radio Browser Mirror:** dropped `nl1.api.radio-browser.info` (`502 Bad Gateway`) from fallback mirrors.
+- **Cleaner Radio Browser Fetches:** removed redundant `Accept` header on simple GETs, added `credentials: 'omit'` and `referrerPolicy: 'no-referrer'`, and added a 15-minute cooldown after failed background country refreshes.
+- **New Built-in VideoLoader Module (Video & Suno Audio):**
+  - Compact **`VIDEO`** button placed symmetrically opposite **`RADIO`** (bottom-left), pinned by default; unlock it inside VideoLoader Settings or **Settings → Widgets** to drag it anywhere on screen with persisted coordinates.
+  - Molten-amber circular progress ring card (no `fps` or time-left counters), a **Settings** button directly beneath the top-left media icon (Downloads subfolder, **Ask where to save** toggle, Dark/Light theme, pin toggle, recent history), and a bottom **`URL:`** input bar.
+  - Supports **TikTok**, **Instagram**, **YouTube**, **Vimeo**, **X**, **VK**, direct media URLs, **Suno** audio, and an optional local `yt-dlp` helper (`127.0.0.1:8765`).
+  - Localized across all 7 UI languages (`RU`, `EN`, `ZH`, `DE`, `ES`, `FR`, `JA`).
+- **Security & Optimization:**
+  - Extracted dependency-free URL validators into `src/utils/radioUrl.ts` (`offscreen.js` shrunk to `5.1 KB`).
+  - Added `downloads` permission with explicit video-service HTTPS hosts plus `http://127.0.0.1/*` for the optional local helper (zero `<all_urls>` or `*://*/*`).
+  - Hardened VideoLoader against non-http schemes, loopback/private hosts, post-redirect jumps to internal addresses, path traversal (`..`, `%2e`, `%2f`, `C:`), reserved Windows filenames, and `.m3u8`/`.mpd` playlists; capped HTML reads (2 MB) and header probes (64 KB); verified zero secrets and `0` dependency vulnerabilities.
+  - Completed two full verification passes: **54/54** tests, static security scan (`148` files), `tsc --noEmit`, production build, and live Chromium checks (`1440×900`).
+- **Updated Repository Screenshot:** refreshed `docs/preview.png` (`1440×900`) showing `VIDEO`, Messenger Dock, `RADIO`, and `DPI`.
+
+### Install / Update
+1. Download **`nexus-tab-v1.6.1.zip`** from **Assets** below.
+2. Extract the archive to a folder.
+3. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
+
+---
+
+## Previous Release — v1.6.0
 
 ## 🇷🇺 Русский
 

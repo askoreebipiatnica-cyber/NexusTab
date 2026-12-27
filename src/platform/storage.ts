@@ -24,6 +24,7 @@ import {
   SpeedDialItem,
   ThemeTextureIntensity,
   TileSize,
+  VideoLoaderConfig,
   WallpaperType,
   WeatherDisplayMode,
   WeatherFloatingPosition,
@@ -44,6 +45,7 @@ import { FloatingElementId } from '../state/layoutCollision';
 import {
   createDefaultAppState,
   createDefaultRadioConfig,
+  createDefaultVideoLoaderConfig,
 } from '../state/defaultState';
 import {
   ensureTrashWorkspace,
@@ -54,7 +56,8 @@ import { isSafeRasterDataUrl } from './imageUtils';
 import { normalizeDpiProtocol, sanitizeDpiPort } from './proxyAdapter';
 import { normalizeLanguageCode } from '../i18n';
 import { isValidEncryptedPayload } from '../utils/workspaceCrypto';
-import { sanitizeRadioUrl } from '../services/radioBrowser';
+import { sanitizeRadioUrl } from '../utils/radioUrl';
+import { sanitizeDownloadSubfolder } from '../utils/videoLoaderParser';
 
 export const STORAGE_KEY = 'nexus_tab_state_v1';
 export const FAST_CACHE_KEY = 'nexus_tab_fast_cache';
@@ -864,6 +867,37 @@ export function sanitizeAppStateObject(
     favorites: radioFavorites,
   };
 
+  const vlRaw = isPlainRecord(raw.videoLoader) ? raw.videoLoader : {};
+  const defVl: VideoLoaderConfig =
+    defaults.videoLoader ?? createDefaultVideoLoaderConfig();
+  let vlPos: { x: number; y: number } | null = null;
+  if (
+    isPlainRecord(vlRaw.position) &&
+    typeof vlRaw.position.x === 'number' &&
+    Number.isFinite(vlRaw.position.x) &&
+    typeof vlRaw.position.y === 'number' &&
+    Number.isFinite(vlRaw.position.y)
+  ) {
+    vlPos = {
+      x: Math.max(0, Math.min(8000, Math.round(vlRaw.position.x))),
+      y: Math.max(0, Math.min(8000, Math.round(vlRaw.position.y))),
+    };
+  }
+  const videoLoader: VideoLoaderConfig = {
+    enabled:
+      typeof vlRaw.enabled === 'boolean' ? vlRaw.enabled : defVl.enabled,
+    theme: vlRaw.theme === 'light' || vlRaw.theme === 'dark' ? vlRaw.theme : defVl.theme,
+    pinned:
+      typeof vlRaw.pinned === 'boolean' ? vlRaw.pinned : defVl.pinned,
+    position: vlPos,
+    downloadFolder:
+      typeof vlRaw.downloadFolder === 'string'
+        ? sanitizeDownloadSubfolder(vlRaw.downloadFolder)
+        : defVl.downloadFolder,
+    saveAs:
+      typeof vlRaw.saveAs === 'boolean' ? vlRaw.saveAs : defVl.saveAs,
+  };
+
   return {
     version: defaults.version,
     updatedAt,
@@ -881,6 +915,7 @@ export function sanitizeAppStateObject(
     },
     messengerDock,
     radio,
+    videoLoader,
   };
 }
 

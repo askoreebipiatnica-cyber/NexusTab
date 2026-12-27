@@ -3,7 +3,7 @@ import {
   RadioPlaybackSnapshot,
   sanitizeRadioPlaybackSnapshot,
 } from '../background/radioController';
-import { sanitizeRadioUrl } from '../services/radioBrowser';
+import { sanitizeRadioUrl } from '../utils/radioUrl';
 
 /**
  * MV3 Offscreen Document audio host for Nexus Radio (reason: AUDIO_PLAYBACK).

@@ -10,7 +10,7 @@
     Local new-tab start page extension for Chromium-based browsers featuring visual bookmarks, collision-aware widgets, and a web messenger dock.
   </p>
   <p>
-    <a href="https://github.com/askoreebipiatnica-cyber/NexusTab/releases/latest"><img src="https://img.shields.io/badge/Release-v1.6.0-0EA5E9?style=flat-square" alt="Release v1.6.0" /></a>
+    <a href="https://github.com/askoreebipiatnica-cyber/NexusTab/releases/latest"><img src="https://img.shields.io/badge/Release-v1.6.1-0EA5E9?style=flat-square" alt="Release v1.6.1" /></a>
     <img src="https://img.shields.io/badge/Manifest-V3-2563EB?style=flat-square" alt="Manifest V3" />
     <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square" alt="TypeScript" />
     <img src="https://img.shields.io/badge/React-19-087EA4?style=flat-square" alt="React" />
@@ -41,6 +41,7 @@
 - **Collision-Aware, Edge-Pinned Widgets:** multi-provider weather widget with city search and geolocation, keyboard-ready calculator with history, local notes, and currency converter — freely draggable without overlapping each other and anchored to viewport edges so they stay pinned after opening/closing a browser side panel.
 - **10 Themes with Abstract Textures & Zero-Flash Boot:** instant palette switching, unique offline SVG patterns per theme with intensity controls, pure solid background mode, uncropped two-layer custom wallpapers, and instant new-tab rendering with zero template flash.
 - **Built-in Nexus Radio:** compact floating internet radio player beside the DPI button — worldwide countries via Radio Browser API, search & genre filters, cached station logos, favorites, 96-hour background catalog refresh, and continuous playback across Nexus Tab tabs (MV3 Offscreen Document).
+- **Built-in VideoLoader Downloader:** compact `VIDEO` button on the bottom-left (opposite `RADIO`) with pin/free-drag positioning — one-click downloads from TikTok, Instagram, YouTube, Vimeo, X, VK, other video sites, and Suno tracks. Dark and light themes, configurable Downloads subfolder or Save As dialog, recent history, and optional local `yt-dlp` helper support (`127.0.0.1:8765`).
 - **Local DPI Switch (`127.0.0.1`):** bottom-right quick toggle routing browser traffic to a local SOCKS5/HTTP port of a DPI-bypass utility running on the user's machine.
 - **Account-Free Privacy, Import & Updates:** zero API keys or telemetry, strict offline mode, direct import of open tabs and browser bookmarks to desktop, `.html`/`.json` migration wizard, automatic disk backups, browser-profile sync, and built-in GitHub Releases update checking.
 

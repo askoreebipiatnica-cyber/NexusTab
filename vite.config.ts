@@ -3,7 +3,10 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import {fileURLToPath} from 'url';
 import {defineConfig} from 'vite';
+
+const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(() => {
   return {
@@ -21,17 +24,17 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
+          const distDir = path.resolve(ROOT_DIR, 'dist');
           const distAiStudioAssets = path.resolve(distDir, 'assets/aistudio');
           if (fs.existsSync(distAiStudioAssets)) {
             fs.rmSync(distAiStudioAssets, {recursive: true, force: true});
           }
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const srcAssets = path.resolve(ROOT_DIR, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
-          const manifestSrc = path.resolve(__dirname, 'manifest.json');
+          const manifestSrc = path.resolve(ROOT_DIR, 'manifest.json');
           const manifestDest = path.resolve(distDir, 'manifest.json');
           if (fs.existsSync(distDir) && fs.existsSync(manifestSrc)) {
             const stripExtPrefix = (p: unknown) =>
@@ -75,7 +78,7 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir)) {
             // Build MV3 Service Worker & standalone Shadow DOM overlay without shared chunks
             await esbuild.build({
-              entryPoints: [path.resolve(__dirname, 'src/background/index.ts')],
+              entryPoints: [path.resolve(ROOT_DIR, 'src/background/index.ts')],
               outfile: path.resolve(distDir, 'background.js'),
               bundle: true,
               format: 'esm',
@@ -84,7 +87,7 @@ export default defineConfig(() => {
               minify: true,
             });
             await esbuild.build({
-              entryPoints: [path.resolve(__dirname, 'src/content/tabSwitcher.ts')],
+              entryPoints: [path.resolve(ROOT_DIR, 'src/content/tabSwitcher.ts')],
               outfile: path.resolve(distDir, 'tab-switcher.js'),
               bundle: true,
               format: 'iife',
@@ -93,7 +96,7 @@ export default defineConfig(() => {
               minify: true,
             });
             await esbuild.build({
-              entryPoints: [path.resolve(__dirname, 'src/offscreen/radioAudio.ts')],
+              entryPoints: [path.resolve(ROOT_DIR, 'src/offscreen/radioAudio.ts')],
               outfile: path.resolve(distDir, 'offscreen.js'),
               bundle: true,
               format: 'esm',
@@ -101,13 +104,13 @@ export default defineConfig(() => {
               target: 'es2022',
               minify: true,
             });
-            const offscreenHtmlSrc = path.resolve(__dirname, 'offscreen.html');
+            const offscreenHtmlSrc = path.resolve(ROOT_DIR, 'offscreen.html');
             if (fs.existsSync(offscreenHtmlSrc)) {
               fs.copyFileSync(offscreenHtmlSrc, path.resolve(distDir, 'offscreen.html'));
             }
             // Mirror built extension into tracked `extension/` folder so GitHub
             // "Code -> Download ZIP" (`NexusTab-main`) works directly in Chrome without CLI
-            const extensionDir = path.resolve(__dirname, 'extension');
+            const extensionDir = path.resolve(ROOT_DIR, 'extension');
             fs.rmSync(extensionDir, {recursive: true, force: true});
             fs.cpSync(distDir, extensionDir, {recursive: true, force: true});
           }
@@ -116,14 +119,14 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(ROOT_DIR, '.'),
       },
     },
     build: {
       rollupOptions: {
         input: {
-          main: path.resolve(__dirname, 'index.html'),
-          popup: path.resolve(__dirname, 'popup.html'),
+          main: path.resolve(ROOT_DIR, 'index.html'),
+          popup: path.resolve(ROOT_DIR, 'popup.html'),
         },
       },
     },

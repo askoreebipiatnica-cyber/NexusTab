@@ -4,6 +4,7 @@ import {
   MessengerPresetKey,
   NexusAppState,
   RadioConfig,
+  VideoLoaderConfig,
 } from './types';
 import { detectBrowserLanguage } from '../i18n';
 
@@ -113,6 +114,17 @@ export function createDefaultRadioConfig(): RadioConfig {
     lastCountryCode: '',
     lastStationUuid: null,
     favorites: [],
+  };
+}
+
+export function createDefaultVideoLoaderConfig(): VideoLoaderConfig {
+  return {
+    enabled: true,
+    theme: 'dark',
+    pinned: true,
+    position: null,
+    downloadFolder: 'NexusTab',
+    saveAs: false,
   };
 }
 
@@ -477,5 +489,6 @@ export function createDefaultAppState(): NexusAppState {
     },
     messengerDock: createDefaultMessengerDockConfig(),
     radio: createDefaultRadioConfig(),
+    videoLoader: createDefaultVideoLoaderConfig(),
   };
 }

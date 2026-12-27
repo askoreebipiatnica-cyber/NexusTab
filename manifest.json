@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Nexus Tab — Speed Dial & Tab Manager",
   "short_name": "Nexus Tab",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Быстрая стартовая страница новой вкладки (Speed Dial), панель мессенджеров и менеджер открытых вкладок для браузера.",
   "chrome_url_overrides": {
     "newtab": "extension/index.html"
@@ -36,12 +36,13 @@
     "favicon",
     "proxy",
     "scripting",
-    "offscreen"
+    "offscreen",
+    "downloads"
   ],
   "optional_permissions": [
     "bookmarks"
   ],
-  "optional_host_permissions": [
+  "host_permissions": [
     "https://api.met.no/*",
     "https://api.open-meteo.com/*",
     "https://geocoding-api.open-meteo.com/*",
@@ -52,7 +53,26 @@
     "https://www.google.com/*",
     "https://icons.duckduckgo.com/*",
     "https://api.github.com/*",
-    "https://*.api.radio-browser.info/*"
+    "https://*.api.radio-browser.info/*",
+    "https://www.tiktok.com/*",
+    "https://vm.tiktok.com/*",
+    "https://vt.tiktok.com/*",
+    "https://*.tiktokcdn.com/*",
+    "https://*.tiktokv.com/*",
+    "https://www.instagram.com/*",
+    "https://*.cdninstagram.com/*",
+    "https://*.fbcdn.net/*",
+    "https://www.youtube.com/*",
+    "https://youtu.be/*",
+    "https://*.googlevideo.com/*",
+    "https://suno.com/*",
+    "https://*.suno.com/*",
+    "https://*.suno.ai/*",
+    "https://vimeo.com/*",
+    "https://x.com/*",
+    "https://twitter.com/*",
+    "https://vk.com/*",
+    "http://127.0.0.1/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"

@@ -422,6 +422,11 @@ export const NexusRadio: React.FC = () => {
         };
         await persistCatalog(next);
         setApiNotice('none');
+        try {
+          sessionStorage.removeItem('nexus_radio_last_country_fail_at');
+        } catch {
+          // Ignore storage errors
+        }
 
         setSelectedCountryCode((prev) => {
           if (prev) return prev;
@@ -431,6 +436,11 @@ export const NexusRadio: React.FC = () => {
           return res.countries[0]?.code ?? '';
         });
       } catch {
+        try {
+          sessionStorage.setItem('nexus_radio_last_country_fail_at', String(Date.now()));
+        } catch {
+          // Ignore storage errors
+        }
         setApiNotice(strictOffline ? 'offline' : 'error');
       } finally {
         setLoadingCountries(false);
@@ -552,6 +562,16 @@ export const NexusRadio: React.FC = () => {
       isCatalogStale(catalog.updatedAt, radioConfig.refreshIntervalHours);
 
     if (!shouldRefresh) return;
+
+    // Avoid retrying on every new tab open if Radio Browser mirrors recently failed
+    try {
+      const lastFail = Number(sessionStorage.getItem('nexus_radio_last_country_fail_at') || 0);
+      if (lastFail > 0 && Date.now() - lastFail < 15 * 60 * 1000) {
+        return;
+      }
+    } catch {
+      // Ignore storage errors
+    }
 
     const timer = setTimeout(() => {
       void refreshCountries(true);

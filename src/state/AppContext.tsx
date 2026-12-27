@@ -20,6 +20,7 @@ import {
   RadioConfig,
   RadioFavoriteStation,
   SpeedDialItem,
+  VideoLoaderConfig,
   WeatherFloatingPosition,
   WeatherWidgetConfig,
   WidgetId,
@@ -30,6 +31,7 @@ import {
   createDefaultAppState,
   createDefaultMessengerDockConfig,
   createDefaultRadioConfig,
+  createDefaultVideoLoaderConfig,
   getDefaultPresetMessenger,
 } from './defaultState';
 import {
@@ -192,6 +194,7 @@ interface AppContextValue {
   resetMessengerDockToDefaults: () => void;
   updateRadioConfig: (partial: Partial<RadioConfig>) => void;
   toggleRadioFavorite: (station: RadioFavoriteStation) => void;
+  updateVideoLoaderConfig: (partial: Partial<VideoLoaderConfig>) => void;
   importFullState: (jsonString: string) => boolean;
   applyImportedState: (nextState: NexusAppState) => void;
   resetToFactoryDefaults: () => void;
@@ -1547,17 +1550,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const resetAllElementPositions = useCallback(() => {
-    mutateRawState((prev) => ({
-      ...prev,
-      widgets: {
-        ...prev.widgets,
-        weather: {
-          ...prev.widgets.weather,
+    mutateRawState((prev) => {
+      const currentVl = prev.videoLoader ?? createDefaultVideoLoaderConfig();
+      return {
+        ...prev,
+        widgets: {
+          ...prev.widgets,
+          weather: {
+            ...prev.widgets.weather,
+            position: null,
+          },
+          positions: {},
+        },
+        videoLoader: {
+          ...currentVl,
           position: null,
         },
-        positions: {},
-      },
-    }));
+      };
+    });
   }, [mutateRawState]);
 
   const updateMessengerDock = useCallback(
@@ -1580,6 +1590,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         return {
           ...prev,
           radio: {
+            ...current,
+            ...partial,
+          },
+        };
+      });
+    },
+    [mutateRawState]
+  );
+
+  const updateVideoLoaderConfig = useCallback(
+    (partial: Partial<VideoLoaderConfig>) => {
+      mutateRawState((prev) => {
+        const current = prev.videoLoader ?? createDefaultVideoLoaderConfig();
+        return {
+          ...prev,
+          videoLoader: {
             ...current,
             ...partial,
           },
@@ -2103,6 +2129,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         resetMessengerDockToDefaults,
         updateRadioConfig,
         toggleRadioFavorite,
+        updateVideoLoaderConfig,
         importFullState,
         applyImportedState,
         resetToFactoryDefaults,

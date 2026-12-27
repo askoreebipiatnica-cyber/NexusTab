@@ -53,6 +53,7 @@ import {
   RadioPlaybackSnapshot,
   sanitizeRadioPlaybackSnapshot,
 } from './radioController';
+import { VideoLoaderController } from './videoLoaderController';
 
 const MRU_SESSION_KEY = 'nexus_mru_tab_ids_v1';
 const APP_STORAGE_KEY = 'nexus_tab_state_v1';
@@ -179,6 +180,53 @@ interface ChromeRuntimePortApi {
       justification: string;
     }) => Promise<void>;
     closeDocument?: () => Promise<void>;
+  };
+  downloads?: {
+    download?: (
+      options: {
+        url: string;
+        filename?: string;
+        saveAs?: boolean;
+        conflictAction?: 'uniquify' | 'overwrite' | 'prompt';
+      },
+      callback?: (downloadId?: number) => void
+    ) => Promise<number> | void;
+    search?: (
+      query: { id: number },
+      callback?: (results: Array<{
+        id: number;
+        filename?: string;
+        state?: 'in_progress' | 'interrupted' | 'complete';
+        paused?: boolean;
+        bytesReceived?: number;
+        totalBytes?: number;
+        fileSize?: number;
+        error?: string;
+      }>) => void
+    ) => Promise<Array<{
+      id: number;
+      filename?: string;
+      state?: 'in_progress' | 'interrupted' | 'complete';
+      paused?: boolean;
+      bytesReceived?: number;
+      totalBytes?: number;
+      fileSize?: number;
+      error?: string;
+    }>> | void;
+    pause?: (downloadId: number, callback?: () => void) => Promise<void> | void;
+    resume?: (downloadId: number, callback?: () => void) => Promise<void> | void;
+    cancel?: (downloadId: number, callback?: () => void) => Promise<void> | void;
+    erase?: (query: { id: number }, callback?: () => void) => Promise<number[]> | void;
+    show?: (downloadId: number) => void;
+    removeFile?: (downloadId: number, callback?: () => void) => Promise<void> | void;
+    onChanged?: {
+      addListener: (listener: (delta: {
+        id: number;
+        state?: { current?: string };
+        paused?: { current?: boolean };
+        error?: { current?: string };
+      }) => void) => void;
+    };
   };
   storage?: {
     session?: ChromeSessionArea;
@@ -611,6 +659,25 @@ function scheduleRadioTabModeCheck(): void {
       enforceRadioTabModeLifecycle(createRadioOffscreenPort())
     );
   }, 550);
+}
+
+let videoLoaderControllerInstance: VideoLoaderController | null = null;
+function getVideoLoaderController(): VideoLoaderController {
+  if (!videoLoaderControllerInstance) {
+    const chromeApi = getChrome();
+    videoLoaderControllerInstance = new VideoLoaderController({
+      downloads: chromeApi?.downloads,
+      storageLocal: chromeApi?.storage?.local,
+      onStatusBroadcast: (status) => {
+        void sendRuntimeMessageSafe({
+          type: 'NEXUS_VL_STATUS_CHANGED',
+          status,
+        });
+      },
+      getLastError: () => chromeApi?.runtime?.lastError?.message,
+    });
+  }
+  return videoLoaderControllerInstance;
 }
 
 function focusBrowserWindow(windowId: number | undefined): Promise<void> {
@@ -1270,6 +1337,83 @@ function registerBackgroundListeners(): void {
         port.broadcastState(updated);
         return updated;
       }).then((snapshot) => sendResponse(snapshot));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_VL_GET_STATUS') {
+      if (!isExtensionPageSender()) return undefined;
+      void getVideoLoaderController()
+        .getStatus()
+        .then((status) => sendResponse(status));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_VL_RESOLVE_DOWNLOAD') {
+      if (!isExtensionPageSender()) return undefined;
+      const rawUrl = (msg as { url?: unknown }).url;
+      const rawFolder = (msg as { folder?: unknown }).folder;
+      const rawSaveAs = (msg as { saveAs?: unknown }).saveAs;
+      if (typeof rawUrl !== 'string' || rawUrl.length > 2048) {
+        sendResponse({ phase: 'error', progress: 0, errorCode: 'BAD_URL' });
+        return undefined;
+      }
+      void getVideoLoaderController()
+        .resolveAndDownload({
+          url: rawUrl,
+          folder: typeof rawFolder === 'string' ? rawFolder : '',
+          saveAs: Boolean(rawSaveAs),
+        })
+        .then((status) => sendResponse(status));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_VL_PAUSE') {
+      if (!isExtensionPageSender()) return undefined;
+      void getVideoLoaderController().pause().then((status) => sendResponse(status));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_VL_RESUME') {
+      if (!isExtensionPageSender()) return undefined;
+      void getVideoLoaderController().resume().then((status) => sendResponse(status));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_VL_CANCEL') {
+      if (!isExtensionPageSender()) return undefined;
+      void getVideoLoaderController().cancel().then((status) => sendResponse(status));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_VL_SHOW_FILE') {
+      if (!isExtensionPageSender()) return undefined;
+      const id = (msg as { downloadId?: unknown }).downloadId;
+      const ok =
+        typeof id === 'number' && Number.isInteger(id) && id > 0
+          ? getVideoLoaderController().showFile(id)
+          : false;
+      sendResponse({ ok });
+      return undefined;
+    }
+
+    if (msg.type === 'NEXUS_VL_REMOVE_FILE') {
+      if (!isExtensionPageSender()) return undefined;
+      const id = (msg as { downloadId?: unknown }).downloadId;
+      if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
+        sendResponse({ history: [] });
+        return undefined;
+      }
+      void getVideoLoaderController()
+        .removeHistoryFile(id)
+        .then((history) => sendResponse({ history }));
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_VL_CLEAR_HISTORY') {
+      if (!isExtensionPageSender()) return undefined;
+      void getVideoLoaderController()
+        .clearHistory()
+        .then(() => sendResponse({ ok: true }));
       return true;
     }
 

@@ -49,6 +49,7 @@ import { MessengerDock } from './components/dock/MessengerDock';
 import { MessengerEditorModal } from './components/dock/MessengerEditorModal';
 import { DpiToggleButton } from './components/layout/DpiToggleButton';
 import { NexusRadio } from './components/radio/NexusRadio';
+import { VideoLoaderWidget } from './components/videoLoader/VideoLoaderWidget';
 
 const NexusTabDesktop: React.FC = () => {
   const {
@@ -526,6 +527,9 @@ const NexusTabDesktop: React.FC = () => {
           })
         }
       />
+
+      {/* Opposite Bottom-Left Quick Video & Suno Downloader (pinnable / movable) */}
+      <VideoLoaderWidget />
 
       {/* Pinned Bottom-Right Local DPI Proxy Switch (127.0.0.1) & Nexus Radio */}
       <NexusRadio />

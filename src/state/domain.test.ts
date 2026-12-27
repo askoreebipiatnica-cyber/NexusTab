@@ -80,6 +80,7 @@ import {
   probeStationStreamQuick,
   probeUnconfirmedStations,
   RADIO_DEFAULT_REFRESH_HOURS,
+  RADIO_FALLBACK_SERVERS,
   reconcileExcludedStationsOnRefresh,
   sanitizeRadioCatalogCache,
   sanitizeRadioCountries,
@@ -1851,7 +1852,7 @@ test('manifest.json complies with MV3 permissions, icons, and contains zero stat
     key?: unknown;
     permissions: string[];
     optional_permissions: string[];
-    optional_host_permissions: string[];
+    host_permissions: string[];
     icons: Record<string, string>;
   };
 
@@ -1861,8 +1862,8 @@ test('manifest.json complies with MV3 permissions, icons, and contains zero stat
     assert.ok(manifest.permissions.includes(perm), `Missing MV3 permission: ${perm}`);
   }
   assert.ok(manifest.optional_permissions.includes('bookmarks'));
-  assert.ok(manifest.optional_host_permissions.includes('https://api.open-meteo.com/*'));
-  assert.ok(manifest.optional_host_permissions.includes('https://www.google.com/*'));
+  assert.ok(manifest.host_permissions.includes('https://api.open-meteo.com/*'));
+  assert.ok(manifest.host_permissions.includes('https://www.google.com/*'));
   for (const size of ['16', '32', '48', '128']) {
     assert.equal(manifest.icons[size], `extension/icons/icon-${size}.png`);
   }
@@ -3472,13 +3473,13 @@ test('version sync script, manifest overrides, and GitHub release workflow integ
   ) as {
     version: string;
     chrome_url_overrides?: { newtab?: string };
-    optional_host_permissions?: string[];
+    host_permissions?: string[];
   };
 
   assert.equal(rootPkg.version, rootManifest.version);
   assert.equal(rootManifest.chrome_url_overrides?.newtab, 'extension/index.html');
   assert.ok(
-    rootManifest.optional_host_permissions?.includes('https://api.github.com/*')
+    rootManifest.host_permissions?.includes('https://api.github.com/*')
   );
 
   // Verify sync-version.mjs copies package.json version into manifest.json in an isolated temp dir
@@ -4723,13 +4724,13 @@ test('final audit regression guards: currency cross-conversion, SearchBar Trash 
   // 6. manifest.json omits legacy unused host permissions
   const manifest = JSON.parse(
     fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf-8')
-  ) as { optional_host_permissions: string[] };
+  ) as { host_permissions: string[] };
   assert.equal(
-    manifest.optional_host_permissions.includes('https://api.frankfurter.app/*'),
+    manifest.host_permissions.includes('https://api.frankfurter.app/*'),
     false
   );
   assert.equal(
-    manifest.optional_host_permissions.includes('https://favicon.yandex.net/*'),
+    manifest.host_permissions.includes('https://favicon.yandex.net/*'),
     false
   );
 
@@ -5291,14 +5292,21 @@ test('Nexus Radio: API failover, URL safety, 96h cache, favorites persistence, M
     fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf-8')
   ) as {
     permissions: string[];
-    optional_host_permissions: string[];
+    host_permissions: string[];
+    optional_host_permissions?: string[];
     content_security_policy: { extension_pages: string };
   };
   assert.ok(manifest.permissions.includes('offscreen'));
   assert.ok(
-    manifest.optional_host_permissions.includes('https://*.api.radio-browser.info/*')
+    manifest.host_permissions.includes('https://*.api.radio-browser.info/*')
   );
-  assert.equal(manifest.optional_host_permissions.includes('<all_urls>'), false);
+  assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
+  assert.equal(manifest.host_permissions.includes('*://*/*'), false);
+  assert.equal(manifest.optional_host_permissions?.length ?? 0, 0);
+  assert.equal(
+    RADIO_FALLBACK_SERVERS.includes('nl1.api.radio-browser.info'),
+    false
+  );
   assert.equal(
     manifest.content_security_policy.extension_pages,
     "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
@@ -5695,6 +5703,289 @@ test('security hardening blocks private/loopback radio URLs, untrusted OTA downl
   assert.equal(workflowSrc.includes('TAG="${{ inputs.tag }}"'), false);
   assert.ok(workflowSrc.includes('npm ci'));
 });
+
+import {
+  checkMp4Head,
+  detectMediaPlatform,
+  extByContentType,
+  extractAudioUrls,
+  extractFromHtml,
+  extractHtmlTitle,
+  extractInlineVideoUrls,
+  extractLsdToken,
+  extractTikTok,
+  extractVideoVersions,
+  extractYouTube,
+  hasAudioHead,
+  hasEbmlHead,
+  humanBytes,
+  instagramEmbedUrl,
+  instagramShortcode,
+  isPlaylistUrl,
+  isSafePublicMediaUrl,
+  normalizeVideoInputUrl,
+  pushDownloadHistory,
+  safeFilename,
+  sanitizeDownloadSubfolder,
+  shortcodeToPk,
+  VideoDownloadHistoryEntry,
+} from '../utils/videoLoaderParser';
+import {
+  VideoLoaderController,
+  VL_HISTORY_STORAGE_KEY,
+} from '../background/videoLoaderController';
+
+test('VideoLoader parser, controller, storage sanitization, i18n, and manifest boundaries work safely', async () => {
+  // 1. URL normalization & public-host security guards
+  assert.equal(normalizeVideoInputUrl('https://www.tiktok.com/@u/video/123'), 'https://www.tiktok.com/@u/video/123');
+  assert.equal(normalizeVideoInputUrl('suno.com/song/abc'), 'https://suno.com/song/abc');
+  assert.equal(normalizeVideoInputUrl('javascript:alert(1)'), null);
+  assert.equal(normalizeVideoInputUrl('data:text/html,hi'), null);
+  assert.equal(normalizeVideoInputUrl('file:///etc/passwd'), null);
+  assert.equal(normalizeVideoInputUrl('http://localhost:8765/file/a.mp4'), null);
+  assert.equal(normalizeVideoInputUrl('http://127.0.0.1:8765/file/a.mp4'), null);
+  assert.equal(normalizeVideoInputUrl('http://169.254.169.254/latest/meta-data/'), null);
+  assert.equal(normalizeVideoInputUrl('http://user:pass@example.com/v.mp4'), null);
+  assert.equal(isSafePublicMediaUrl('https://cdn.example.com/v.mp4'), true);
+  assert.equal(isSafePublicMediaUrl('http://10.0.0.2/v.mp4'), false);
+  assert.equal(isSafePublicMediaUrl('http://192.168.1.5/v.mp4'), false);
+
+  // 2. Platform detection & playlist guards
+  assert.equal(detectMediaPlatform('https://www.tiktok.com/@a/video/1'), 'tiktok');
+  assert.equal(detectMediaPlatform('https://www.instagram.com/reel/Cx123/'), 'instagram');
+  assert.equal(detectMediaPlatform('https://youtu.be/dQw4w9WgXcQ'), 'youtube');
+  assert.equal(detectMediaPlatform('https://suno.com/song/12345'), 'suno');
+  assert.equal(detectMediaPlatform('https://cdn.suno.ai/track.mp3'), 'suno');
+  assert.equal(detectMediaPlatform('https://vimeo.com/12345'), 'vimeo');
+  assert.equal(detectMediaPlatform('https://x.com/user/status/1'), 'x');
+  assert.equal(detectMediaPlatform('https://vk.com/video-1_2'), 'vk');
+  assert.equal(isPlaylistUrl('https://cdn.example.com/live/master.m3u8'), 'hls');
+  assert.equal(isPlaylistUrl('https://cdn.example.com/stream.mpd'), 'dash');
+  assert.equal(isPlaylistUrl('https://cdn.example.com/video.mp4', 'video/mp4'), null);
+
+  // 3. HTML/JSON extractors (OpenGraph, Suno audio, TikTok, YouTube, Instagram)
+  const ogHtml = `
+    <meta content="Cool Track" property="og:title" />
+    <meta property="og:audio" content="https://cdn1.suno.ai/song.mp3?a=1&amp;b=2" />
+    <meta property="og:video" content="http://127.0.0.1/evil.mp4" />
+  `;
+  assert.equal(extractHtmlTitle(ogHtml), 'Cool Track');
+  assert.deepEqual(extractFromHtml(ogHtml, 'https://suno.com/song/1'), [
+    'https://cdn1.suno.ai/song.mp3?a=1&b=2',
+  ]);
+  assert.deepEqual(
+    extractAudioUrls('{"audio_url":"https:\\/\\/cdn1.suno.ai\\/x.wav","audioUrl":"http://10.0.0.1/a.mp3"}', 'https://suno.com'),
+    ['https://cdn1.suno.ai/x.wav']
+  );
+  assert.deepEqual(
+    extractInlineVideoUrls('{"video_url":"https:\\/\\/scontent.cdninstagram.com\\/v.mp4"}', 'https://www.instagram.com'),
+    ['https://scontent.cdninstagram.com/v.mp4']
+  );
+  assert.deepEqual(
+    extractTikTok('{"playAddr":"https:\\/\\/v16.tiktokcdn.com\\/clip.mp4","downloadAddr":"http://127.0.0.1/x.mp4"}'),
+    ['https://v16.tiktokcdn.com/clip.mp4']
+  );
+  const ytHtml = 'var ytInitialPlayerResponse = {"streamingData":{"formats":[{"url":"https://rr1.googlevideo.com/v.mp4","mimeType":"video/mp4; codecs=avc1"},{"url":"http://127.0.0.1/x.mp4","mimeType":"video/mp4"}]}};';
+  assert.deepEqual(extractYouTube(ytHtml), ['https://rr1.googlevideo.com/v.mp4']);
+  assert.equal(instagramShortcode('https://www.instagram.com/reel/Cxyz_123/'), 'Cxyz_123');
+  assert.equal(instagramEmbedUrl('https://www.instagram.com/reel/Cxyz_123/'), 'https://www.instagram.com/p/Cxyz_123/embed/captioned/');
+  assert.ok(shortcodeToPk('Cxyz_123') && /^\d+$/.test(shortcodeToPk('Cxyz_123')!));
+  assert.equal(extractLsdToken('["LSD",[],{"token":"abc123"}]'), 'abc123');
+  assert.deepEqual(
+    extractVideoVersions({
+      __proto__: { evil: true },
+      data: {
+        video_versions: [
+          { url: 'https://scontent.cdninstagram.com/a.mp4' },
+          { url: 'http://169.254.169.254/b.mp4' },
+        ],
+      },
+    }),
+    ['https://scontent.cdninstagram.com/a.mp4']
+  );
+
+  // 4. Filename, subfolder traversal, magic bytes, formatting & history cap
+  assert.equal(safeFilename('CON.mp4'), '_CON.mp4');
+  assert.equal(safeFilename('../../evil:name?.mp4'), 'evil_name.mp4');
+  assert.equal(safeFilename('evil:name*clip.mp4'), 'evil_name_clip.mp4');
+  assert.equal(safeFilename('my clip', '.mp3'), 'my clip.mp3');
+  assert.equal(sanitizeDownloadSubfolder('..\\C:\\NexusTab/./TikTok/'), 'NexusTab/TikTok');
+  assert.equal(sanitizeDownloadSubfolder('CON/NUL'), '_CON/_NUL');
+  assert.equal(extByContentType('audio/wav'), '.wav');
+  assert.equal(extByContentType('video/webm'), '.webm');
+  assert.equal(humanBytes(0), '');
+  assert.equal(humanBytes(512 * 1024), '512 KB');
+  assert.equal(humanBytes(2.5 * 1024 * 1024), '2.5 MB');
+  assert.equal(checkMp4Head([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x64, 0x61, 0x74]), true);
+  assert.equal(hasAudioHead([0x49, 0x44, 0x33, 0x04]), true); // ID3
+  assert.equal(hasEbmlHead([0x1a, 0x45, 0xdf, 0xa3]), true); // WebM
+  const h = Array.from({ length: 10 }, (_, i): VideoDownloadHistoryEntry => ({
+    downloadId: i + 1,
+    filename: `f${i}.mp4`,
+    url: 'https://example.com',
+    platform: 'generic',
+    bytes: 100,
+    state: 'done',
+    at: i,
+  })).reduce<VideoDownloadHistoryEntry[]>((acc, entry) => pushDownloadHistory(acc, entry, 7), []);
+  assert.equal(h.length, 7);
+  assert.equal(h[0].downloadId, 10);
+
+  // 5. Controller flow: rejects bad URL, playlist, redirect to loopback, and handles valid download lifecycle
+  const store: Record<string, unknown> = {};
+  const startedDownloads: Array<{ url: string; filename?: string }> = [];
+  const listeners: Array<(d: { id: number; state?: { current?: string }; paused?: { current?: boolean } }) => void> = [];
+  const ctrl = new VideoLoaderController({
+    storageLocal: {
+      get: (keys, cb) => {
+        const out: Record<string, unknown> = {};
+        for (const k of keys) if (k in store) out[k] = store[k];
+        cb?.(out);
+      },
+      set: (items, cb) => {
+        Object.assign(store, items);
+        cb?.();
+      },
+    },
+    downloads: {
+      download: (opts, cb) => {
+        startedDownloads.push({ url: opts.url, filename: opts.filename });
+        cb?.(42);
+      },
+      search: (_q, cb) => {
+        cb?.([{ id: 42, state: 'in_progress', bytesReceived: 500, totalBytes: 1000, filename: 'NexusTab/clip.mp4' }]);
+      },
+      pause: async () => undefined,
+      resume: async () => undefined,
+      cancel: async () => undefined,
+      erase: async () => [],
+      show: () => undefined,
+      removeFile: async () => undefined,
+      onChanged: {
+        addListener: (l) => {
+          listeners.push(l);
+        },
+      },
+    },
+    fetchImpl: (async (input: string | URL | Request) => {
+      const u = String(input);
+      if (u.startsWith('http://127.0.0.1:8765')) {
+        throw new Error('helper-offline');
+      }
+      if (u.includes('redirect-to-local.example')) {
+        return {
+          ok: true,
+          url: 'http://127.0.0.1:8765/secret',
+          headers: new Headers({ 'content-type': 'text/html' }),
+          text: async () => 'secret',
+        } as unknown as Response;
+      }
+      if (u.includes('suno.com/song/demo')) {
+        return {
+          ok: true,
+          url: u,
+          headers: new Headers({ 'content-type': 'text/html' }),
+          text: async () => '<meta property="og:title" content="Neon Suno" /><meta property="og:audio" content="https://cdn1.suno.ai/neon.mp3" />',
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        url: u,
+        headers: new Headers({ 'content-type': 'audio/mpeg' }),
+        text: async () => '',
+      } as unknown as Response;
+    }) as typeof fetch,
+  });
+
+  const badRes = await ctrl.resolveAndDownload({ url: 'javascript:alert(1)' });
+  assert.equal(badRes.phase, 'error');
+  assert.equal(badRes.errorCode, 'BAD_URL');
+
+  const plRes = await ctrl.resolveAndDownload({ url: 'https://cdn.example.com/a.m3u8' });
+  assert.equal(plRes.errorCode, 'PLAYLIST');
+
+  const ssrfRes = await ctrl.resolveAndDownload({ url: 'https://redirect-to-local.example/watch' });
+  assert.equal(ssrfRes.errorCode, 'BAD_URL');
+  assert.equal(startedDownloads.length, 0);
+
+  const okRes = await ctrl.resolveAndDownload({
+    url: 'https://suno.com/song/demo',
+    folder: '../NexusTab/Music',
+    saveAs: false,
+  });
+  assert.equal(okRes.phase, 'downloading');
+  assert.equal(okRes.downloadId, 42);
+  assert.equal(startedDownloads[0].url, 'https://cdn1.suno.ai/neon.mp3');
+  assert.equal(startedDownloads[0].filename, 'NexusTab/Music/Neon Suno.mp3');
+  assert.ok(Array.isArray(store[VL_HISTORY_STORAGE_KEY]));
+
+  const paused = await ctrl.pause();
+  assert.equal(paused.phase, 'paused');
+  const resumed = await ctrl.resume();
+  assert.equal(resumed.phase, 'downloading');
+  for (const fn of listeners) fn({ id: 42, state: { current: 'complete' } });
+  const done = await ctrl.getStatus();
+  assert.equal(done.progress, 50); // search mock returns 500/1000 in_progress
+  const cancelled = await ctrl.cancel();
+  assert.equal(cancelled.phase, 'idle');
+
+  // 6. Storage sanitizer clamps videoLoader config cleanly
+  const sanitizedState = parseAndSanitizeAppState(
+    JSON.stringify({
+      version: 3,
+      workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
+      videoLoader: {
+        enabled: true,
+        theme: 'light',
+        pinned: false,
+        position: { x: 120, y: 240 },
+        downloadFolder: '../../CON/Clips',
+        saveAs: true,
+      },
+    })
+  );
+  assert.deepEqual(sanitizedState?.videoLoader, {
+    enabled: true,
+    theme: 'light',
+    pinned: false,
+    position: { x: 120, y: 240 },
+    downloadFolder: '_CON/Clips',
+    saveAs: true,
+  });
+
+  // 7. All 7 i18n dictionaries include videoLoader strings
+  for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
+    const dict = getDictionary(lang);
+    assert.ok(dict.videoLoader.title.length > 0);
+    assert.ok(dict.videoLoader.urlLabel.length > 0);
+    assert.ok(dict.videoLoader.settingsTitle.length > 0);
+    assert.ok(dict.videoLoader.folderLabel.length > 0);
+    assert.ok(dict.videoLoader.themeDark.length > 0);
+    assert.ok(dict.videoLoader.themeLight.length > 0);
+  }
+
+  // 8. manifest.json includes downloads + explicit video hosts without wildcards
+  const manifest = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf-8')
+  ) as {
+    permissions: string[];
+    host_permissions: string[];
+    content_security_policy: { extension_pages: string };
+  };
+  assert.ok(manifest.permissions.includes('downloads'));
+  assert.ok(manifest.host_permissions.includes('https://www.tiktok.com/*'));
+  assert.ok(manifest.host_permissions.includes('https://www.instagram.com/*'));
+  assert.ok(manifest.host_permissions.includes('https://www.youtube.com/*'));
+  assert.ok(manifest.host_permissions.includes('https://suno.com/*'));
+  assert.ok(manifest.host_permissions.includes('http://127.0.0.1/*'));
+  assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
+  assert.equal(manifest.host_permissions.includes('*://*/*'), false);
+  assert.equal(
+    manifest.content_security_policy.extension_pages,
+    "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+  );
+});
+
 
 
 

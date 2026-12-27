@@ -6,7 +6,7 @@
  * Zero external dependencies, zero proxies, zero unsafe CORS bypasses, strict MV3 CSP compliant.
  */
 
-import { isPublicHttpHostname } from './radioBrowser';
+import { isPublicHttpHostname } from '../utils/radioUrl';
 
 export type RadioLogoSource =
   | 'radio-browser'
