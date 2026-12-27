@@ -770,7 +770,11 @@ export function registerTabSwitcherListener(): void {
         sender && typeof sender === 'object' && 'id' in sender
           ? (sender as { id?: unknown }).id
           : undefined;
-      if (senderId !== runtimeId) {
+      const senderTab =
+        sender && typeof sender === 'object' && 'tab' in sender
+          ? (sender as { tab?: unknown }).tab
+          : undefined;
+      if (senderId !== runtimeId || senderTab !== undefined) {
         return undefined;
       }
     }

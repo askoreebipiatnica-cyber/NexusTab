@@ -6241,11 +6241,95 @@ test('VideoLoader smooth 60fps canvas animator glides briskly without stalling o
   assert.equal(done.dashOffset, 0);
 });
 
+test('full security & privacy audit regressions: isolated external fetches, post-redirect safety, background-only overlay origin, and zero dead handlers', async () => {
+  // 1. All external telemetry-free API clients explicitly set credentials: 'omit' and referrerPolicy: 'no-referrer'
+  const externalFetchFiles = [
+    'src/widgets/CurrencyWidget.tsx',
+    'src/services/geocoding.ts',
+    'src/services/weatherProviders.ts',
+    'src/services/updateChecker.ts',
+    'src/services/radioBrowser.ts',
+    'src/services/radioLogoEngine.ts',
+  ];
+  for (const relPath of externalFetchFiles) {
+    const src = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+    assert.ok(
+      src.includes("credentials: 'omit'"),
+      `${relPath} must pass credentials: 'omit' on external requests`
+    );
+    assert.ok(
+      src.includes("referrerPolicy: 'no-referrer'"),
+      `${relPath} must pass referrerPolicy: 'no-referrer' on external requests`
+    );
+  }
 
+  // 2. checkForUpdates sends credentials: 'omit' and referrerPolicy: 'no-referrer' at runtime
+  let capturedInit: RequestInit | undefined;
+  const mockUpdateFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    capturedInit = init;
+    return new Response(JSON.stringify({ tag_name: 'v1.6.1', html_url: 'https://github.com/askoreebipiatnica-cyber/NexusTab/releases/tag/v1.6.1' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+  await checkForUpdates(true, {
+    currentVersion: '1.6.1',
+    fetchImpl: mockUpdateFetch,
+    storage: {
+      get: async () => ({ lastCheckedAt: 0, latestRelease: null, dismissedVersion: null }),
+      set: async () => undefined,
+    },
+  });
+  assert.equal(capturedInit?.credentials, 'omit');
+  assert.equal(capturedInit?.referrerPolicy, 'no-referrer');
 
+  // 3. VideoLoaderController blocks Instagram embed redirects targeting private/loopback networks
+  const vlController = new VideoLoaderController({
+    fetchImpl: (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('http://127.0.0.1:8765')) {
+        throw new Error('offline');
+      }
+      if (url.includes('/embed/captioned/')) {
+        const res = new Response('<meta property="og:video" content="https://cdn.example/video.mp4">', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        });
+        Object.defineProperty(res, 'url', { value: 'http://127.0.0.1:9000/internal-admin' });
+        return res;
+      }
+      if (url.includes('/api/v1/media/') || url.includes('/api/graphql')) {
+        const res = new Response('{"items":[]}', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+        Object.defineProperty(res, 'url', { value: 'http://169.254.169.254/latest/meta-data/' });
+        return res;
+      }
+      return new Response('<html><title>Reel</title></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }) as typeof fetch,
+    downloads: {
+      download: async () => {
+        throw new Error('Download must not start from an unsafe redirect target');
+      },
+    },
+  });
+  const redirectRes = await vlController.resolveAndDownload({
+    url: 'https://www.instagram.com/reel/Cx12345678/',
+  });
+  assert.equal(redirectRes.phase, 'error');
+  assert.equal(redirectRes.errorCode, 'NO_DIRECT_FILE');
 
+  // 4. Unused NEXUS_VL_RESOLVE_URL background route is removed
+  const bgSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/background/index.ts'), 'utf8');
+  const vlSvcSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/services/videoLoaderService.ts'), 'utf8');
+  assert.equal(bgSrc.includes('NEXUS_VL_RESOLVE_URL'), false);
+  assert.equal(vlSvcSrc.includes('NEXUS_VL_RESOLVE_URL'), false);
 
-
-
-
-
+  // 5. Tab-switcher content script rejects messages coming from any tab (requires background SW origin)
+  const tabSwitcherSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/content/tabSwitcher.ts'), 'utf8');
+  assert.ok(tabSwitcherSrc.includes('senderTab !== undefined'));
+});

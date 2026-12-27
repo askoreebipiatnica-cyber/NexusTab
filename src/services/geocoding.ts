@@ -105,6 +105,8 @@ export async function searchWorldwideLocations(params: {
   try {
     const response = await fetch(url, {
       signal: controller.signal,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       headers: { Accept: 'application/json' },
     });
     if (!response.ok) {
@@ -203,6 +205,8 @@ export async function detectCurrentBrowserLocation(params: {
     )}`;
     const revRes = await fetch(revUrl, {
       signal: revController.signal,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       headers: { Accept: 'application/json' },
     });
     if (revRes.ok) {

@@ -61,7 +61,11 @@ export const CurrencyWidget: React.FC = () => {
     try {
       const fiatRes = await fetch(
         `https://open.er-api.com/v6/latest/${encodeURIComponent(currency.baseCurrency)}`,
-        { signal: controller.signal }
+        {
+          signal: controller.signal,
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+        }
       );
       if (!fiatRes.ok) throw new Error('Fiat API error');
       const fiatJson = (await fiatRes.json()) as {
@@ -98,7 +102,11 @@ export const CurrencyWidget: React.FC = () => {
           `https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=${encodeURIComponent(
             currency.baseCurrency.toLowerCase()
           )}`,
-          { signal: controller.signal }
+          {
+            signal: controller.signal,
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+          }
         );
         if (cryptoRes.ok) {
           const cryptoJson = (await cryptoRes.json()) as {

@@ -1,6 +1,5 @@
 import {
   createIdleVideoStatus,
-  ResolvedMediaTarget,
   VideoDownloadRequestOptions,
   VideoDownloadStatus,
 } from '../background/videoLoaderController';
@@ -162,44 +161,4 @@ export function subscribeVideoLoaderStatus(
   return () => {
     rt.onMessage?.removeListener?.(listener);
   };
-}
-
-export async function resolveVideoLoaderMedia(
-  rawUrl: string
-): Promise<ResolvedMediaTarget> {
-  const normalized = normalizeVideoInputUrl(rawUrl);
-  if (!normalized) {
-    return {
-      ok: false,
-      mediaUrl: '',
-      filename: '',
-      title: '',
-      platform: 'generic',
-      errorCode: 'BAD_URL',
-    };
-  }
-  if (!isVideoLoaderExtensionRuntime()) {
-    return {
-      ok: false,
-      mediaUrl: '',
-      filename: '',
-      title: '',
-      platform: detectMediaPlatform(normalized),
-      errorCode: 'UNAVAILABLE',
-    };
-  }
-  const res = await sendVlMessage<ResolvedMediaTarget>({
-    type: 'NEXUS_VL_RESOLVE_URL',
-    url: normalized,
-  });
-  return (
-    res ?? {
-      ok: false,
-      mediaUrl: '',
-      filename: '',
-      title: '',
-      platform: detectMediaPlatform(normalized),
-      errorCode: 'UNAVAILABLE',
-    }
-  );
 }

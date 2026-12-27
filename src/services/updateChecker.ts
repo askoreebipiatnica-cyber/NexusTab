@@ -509,6 +509,8 @@ export async function checkForUpdates(
   try {
     const response = await fetchFn(getLatestReleaseApiUrl(), {
       method: 'GET',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       headers: {
         Accept: 'application/vnd.github+json',
       },

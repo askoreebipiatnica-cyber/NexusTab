@@ -153,6 +153,8 @@ async function fetchJsonWithTimeout<T>(
   try {
     const response = await fetch(url, {
       signal: controller.signal,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       headers: {
         Accept: 'application/json',
       },
