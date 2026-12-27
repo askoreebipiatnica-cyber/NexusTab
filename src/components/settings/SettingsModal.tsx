@@ -77,6 +77,7 @@ import {
 } from '../../import/importers';
 import { stripProtectedWorkspaceItemsForStorage } from '../../platform/storage';
 import { sanitizeDownloadSubfolder } from '../../utils/videoLoaderParser';
+import { pickDownloadFolderWithOsDialog } from '../../utils/folderPicker';
 
 export type SettingsTabId =
   | 'appearance'
@@ -2359,28 +2360,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 title={t.videoLoader.pickFolderAria}
                                 aria-label={t.videoLoader.pickFolderAria}
                                 onClick={async () => {
-                                  const win = window as unknown as {
-                                    showDirectoryPicker?: (opts?: { mode?: 'read' }) => Promise<{ name?: string }>;
-                                  };
-                                  if (typeof win.showDirectoryPicker === 'function') {
-                                    try {
-                                      const handle = await win.showDirectoryPicker({ mode: 'read' });
-                                      const picked = sanitizeDownloadSubfolder(handle?.name ?? '');
-                                      if (picked) {
-                                        updateVideoLoaderConfig({ downloadFolder: picked });
-                                      }
-                                      return;
-                                    } catch (err) {
-                                      if (err instanceof DOMException && err.name === 'AbortError') {
-                                        return;
-                                      }
-                                    }
+                                  const result = await pickDownloadFolderWithOsDialog();
+                                  if (result.status === 'picked' && result.folderName) {
+                                    updateVideoLoaderConfig({ downloadFolder: result.folderName });
+                                    return;
                                   }
-                                  const inp = document.querySelector<HTMLInputElement>(
-                                    '[data-testid="settings-videoloader-folder"]'
-                                  );
-                                  inp?.focus();
-                                  inp?.select();
+                                  if (result.status === 'unsupported') {
+                                    const inp = document.querySelector<HTMLInputElement>(
+                                      '[data-testid="settings-videoloader-folder"]'
+                                    );
+                                    inp?.focus();
+                                    inp?.select();
+                                  }
                                 }}
                                 style={{
                                   backgroundColor: 'var(--accent-soft)',

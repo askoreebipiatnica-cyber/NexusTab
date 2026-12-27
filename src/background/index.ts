@@ -54,6 +54,10 @@ import {
   sanitizeRadioPlaybackSnapshot,
 } from './radioController';
 import { VideoLoaderController } from './videoLoaderController';
+import {
+  isAuthorizedExtensionPageSender,
+  isAuthorizedOffscreenSender,
+} from './senderAuth';
 
 const MRU_SESSION_KEY = 'nexus_mru_tab_ids_v1';
 const APP_STORAGE_KEY = 'nexus_tab_state_v1';
@@ -1151,23 +1155,15 @@ function registerBackgroundListeners(): void {
         return '';
       }
     };
-    const isExtensionPageSender = (): boolean => {
-      if (!senderObj) return !runtimeId;
-      if (senderObj.tab !== undefined) return false;
-      const extOrigin = getExtUrl('');
-      if (extOrigin && typeof senderObj.url === 'string' && !senderObj.url.startsWith(extOrigin)) {
-        return false;
-      }
-      return true;
-    };
-    const isOffscreenSender = (): boolean => {
-      if (!isExtensionPageSender()) return false;
-      const offscreenUrl = getExtUrl(RADIO_OFFSCREEN_PATH);
-      if (offscreenUrl && typeof senderObj?.url === 'string') {
-        return senderObj.url === offscreenUrl || senderObj.url.startsWith(`${offscreenUrl}?`) || senderObj.url.startsWith(`${offscreenUrl}#`);
-      }
-      return true;
-    };
+    const isExtensionPageSender = (): boolean =>
+      isAuthorizedExtensionPageSender(sender, runtimeId, getExtUrl(''));
+    const isOffscreenSender = (): boolean =>
+      isAuthorizedOffscreenSender(
+        sender,
+        runtimeId,
+        getExtUrl(''),
+        getExtUrl(RADIO_OFFSCREEN_PATH)
+      );
 
     if (!message || typeof message !== 'object') return undefined;
     const msg = message as {
@@ -1363,7 +1359,20 @@ function registerBackgroundListeners(): void {
           folder: typeof rawFolder === 'string' ? rawFolder : '',
           saveAs: Boolean(rawSaveAs),
         })
-        .then((status) => sendResponse(status));
+        .then((status) => {
+          try {
+            sendResponse(status);
+          } catch {
+            // Sender tab closed before response
+          }
+        })
+        .catch(() => {
+          try {
+            sendResponse({ phase: 'error', progress: 0, errorCode: 'DOWNLOAD_FAILED' });
+          } catch {
+            // Sender tab closed before response
+          }
+        });
       return true;
     }
 

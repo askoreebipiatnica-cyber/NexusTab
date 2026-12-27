@@ -40,6 +40,7 @@ import {
   humanBytes,
   sanitizeDownloadSubfolder,
 } from '../../utils/videoLoaderParser';
+import { pickDownloadFolderWithOsDialog } from '../../utils/folderPicker';
 
 const RING_SIZE = 188;
 const RING_STROKE = 5;
@@ -59,15 +60,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   generic: 'VideoLoader',
 };
 
-interface DirectoryPickerHandle {
-  name?: string;
-}
 
-interface WindowWithDirectoryPicker {
-  showDirectoryPicker?: (options?: {
-    mode?: 'read' | 'readwrite';
-  }) => Promise<DirectoryPickerHandle>;
-}
 
 function clampButtonPosition(
   x: number,
@@ -432,25 +425,16 @@ export const VideoLoaderWidget: React.FC = () => {
   }, [cfg.downloadFolder, folderDraft, updateVideoLoaderConfig]);
 
   const handlePickDownloadFolder = useCallback(async () => {
-    const win = window as unknown as WindowWithDirectoryPicker;
-    if (typeof win.showDirectoryPicker === 'function') {
-      try {
-        const handle = await win.showDirectoryPicker({ mode: 'read' });
-        const picked = sanitizeDownloadSubfolder(handle?.name ?? '');
-        if (picked) {
-          setFolderDraft(picked);
-          updateVideoLoaderConfig({ downloadFolder: picked });
-        }
-        return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          return;
-        }
-      }
+    const result = await pickDownloadFolderWithOsDialog();
+    if (result.status === 'picked' && result.folderName) {
+      setFolderDraft(result.folderName);
+      updateVideoLoaderConfig({ downloadFolder: result.folderName });
+      return;
     }
-    // Fallback when directory picker API is unavailable or restricted
-    folderInputRef.current?.focus();
-    folderInputRef.current?.select();
+    if (result.status === 'unsupported') {
+      folderInputRef.current?.focus();
+      folderInputRef.current?.select();
+    }
   }, [updateVideoLoaderConfig]);
 
   // Dragging handlers when button is unlocked via Extension Settings

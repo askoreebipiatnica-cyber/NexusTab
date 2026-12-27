@@ -6000,6 +6000,123 @@ test('VideoLoader parser, controller, storage sanitization, i18n, and manifest b
   );
 });
 
+import {
+  isAuthorizedExtensionPageSender,
+  isAuthorizedOffscreenSender,
+} from '../background/senderAuth';
+import { extractPickedFolderName } from '../utils/folderPicker';
+
+test('MV3 New Tab sender authorization allows extension tabs while blocking external origins and folderPicker extracts safe names', () => {
+  const runtimeId = 'abc123ext';
+  const extRoot = 'chrome-extension://abc123ext/';
+  const offscreenUrl = 'chrome-extension://abc123ext/offscreen.html';
+
+  // New Tab override page carries sender.tab in Chromium MV3 — MUST be allowed
+  assert.equal(
+    isAuthorizedExtensionPageSender(
+      {
+        id: runtimeId,
+        tab: { id: 42, url: 'chrome-extension://abc123ext/index.html' },
+        url: 'chrome-extension://abc123ext/index.html',
+      },
+      runtimeId,
+      extRoot
+    ),
+    true
+  );
+
+  // Extension popup (no sender.tab) — allowed
+  assert.equal(
+    isAuthorizedExtensionPageSender(
+      { id: runtimeId, url: 'chrome-extension://abc123ext/popup.html' },
+      runtimeId,
+      extRoot
+    ),
+    true
+  );
+
+  // Tab sender with only tab.url (no top-level sender.url) — allowed if origin matches
+  assert.equal(
+    isAuthorizedExtensionPageSender(
+      { id: runtimeId, tab: { id: 9, url: 'chrome-extension://abc123ext/index.html' } },
+      runtimeId,
+      extRoot
+    ),
+    true
+  );
+
+  // Content script injected into a normal website — BLOCKED
+  assert.equal(
+    isAuthorizedExtensionPageSender(
+      {
+        id: runtimeId,
+        tab: { id: 7, url: 'https://www.instagram.com/reel/abc/' },
+        url: 'https://www.instagram.com/reel/abc/',
+      },
+      runtimeId,
+      extRoot
+    ),
+    false
+  );
+
+  // Tab sender missing URL — BLOCKED
+  assert.equal(
+    isAuthorizedExtensionPageSender({ id: runtimeId, tab: { id: 7 } }, runtimeId, extRoot),
+    false
+  );
+
+  // Foreign extension ID — BLOCKED
+  assert.equal(
+    isAuthorizedExtensionPageSender(
+      { id: 'otherext', url: 'chrome-extension://otherext/index.html' },
+      runtimeId,
+      extRoot
+    ),
+    false
+  );
+
+  // Origin prefix spoof without trailing slash — BLOCKED
+  assert.equal(
+    isAuthorizedExtensionPageSender(
+      {
+        id: runtimeId,
+        tab: { id: 1, url: 'chrome-extension://abc123extevil/index.html' },
+        url: 'chrome-extension://abc123extevil/index.html',
+      },
+      runtimeId,
+      'chrome-extension://abc123ext'
+    ),
+    false
+  );
+
+  // Offscreen sender strictly forbids sender.tab
+  assert.equal(
+    isAuthorizedOffscreenSender(
+      { id: runtimeId, url: offscreenUrl },
+      runtimeId,
+      extRoot,
+      offscreenUrl
+    ),
+    true
+  );
+  assert.equal(
+    isAuthorizedOffscreenSender(
+      { id: runtimeId, tab: { id: 1, url: offscreenUrl }, url: offscreenUrl },
+      runtimeId,
+      extRoot,
+      offscreenUrl
+    ),
+    false
+  );
+
+  // Folder picker relative path extraction across Windows / macOS / Linux
+  assert.equal(extractPickedFolderName('My Videos/reel.mp4'), 'My Videos');
+  assert.equal(extractPickedFolderName('NexusTab\\clip.mp4'), 'NexusTab');
+  assert.equal(extractPickedFolderName('../evil/clip.mp4'), '');
+  assert.equal(extractPickedFolderName('singlefile.mp4'), '');
+  assert.equal(extractPickedFolderName(''), '');
+});
+
 
 
 

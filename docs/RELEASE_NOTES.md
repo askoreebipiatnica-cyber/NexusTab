@@ -13,12 +13,14 @@
   - Кнопка **`VIDEO`** размещена симметрично напротив **`RADIO`** (в левом нижнем углу) с закреплением позиции по умолчанию; настройка закрепления вынесена отдельной строкой в **Настройки → Виджеты** (при отключении кнопку можно перетащить в любое место экрана с сохранением координат).
   - Карточка с кольцевым индикатором прогресса (без счётчиков `fps` и оставшегося времени) автоматически подстраивается под тему и акцентный цвет расширения; под верхней левой иконкой расположена кнопка **«Настройки»** (`Папка для скачивания` с кнопкой выбора папки), а внизу — поле **`URL:`** с компактной подсказкой (`Вставьте ссылку` / `add url video`).
   - Поддерживаются **TikTok**, **Instagram**, **YouTube**, **Vimeo**, **X**, **VK**, прямые медиассылки и музыка **Suno**, а также опциональный локальный `yt-dlp`-помощник (`127.0.0.1:8765`).
+  - **Исправлено сообщение «Скачивание доступно в установленном расширении» на новой вкладке Chrome/Edge/Yandex:** в сервис-воркере MV3 (`isAuthorizedExtensionPageSender`) теперь корректно разрешены запросы от страницы новой вкладки (`chrome-extension://<id>/index.html`, у которой в Chromium задан `sender.tab`), при этом любые сторонние сайты и content-скрипты по-прежнему строго заблокированы.
+  - **Нативный выбор папки (Проводник Windows / Finder macOS / файловый менеджер Linux):** кнопка с иконкой папки рядом с полем «Папка для скачивания» открывает системный проводник через `showDirectoryPicker` (с переходом в «Загрузки») и мгновенно переключается на `<input webkitdirectory>` в браузерах или фреймах без этого API.
   - Переведено на все 7 языков интерфейса (`RU`, `EN`, `ZH`, `DE`, `ES`, `FR`, `JA`).
 - **Безопасность и оптимизация:**
-  - Чистые проверки URL вынесены в `src/utils/radioUrl.ts` (`offscreen.js` уменьшен до `5.1 KB`).
+  - Чистые проверки URL вынесены в `src/utils/radioUrl.ts` (`offscreen.js` уменьшен до `5.1 KB`), проверки отправителя MV3 — в `src/background/senderAuth.ts`.
   - Добавлено разрешение `downloads` и только явные домены видеосервисов + `http://127.0.0.1/*` для опционального локального помощника (без `<all_urls>` и `*://*/*`).
   - В VideoLoader заблокированы опасные схемы, локальные/приватные IP, редиректы на внутренние адреса, обход каталогов (`..`, `%2e`, `%2f`, `C:`), зарезервированные имена файлов Windows и плейлисты `.m3u8`/`.mpd`; ограничены размеры HTML (2 МБ) и проверки заголовков (64 КБ); проверено отсутствие секретов и уязвимостей в зависимостях (`0 vulnerabilities`).
-  - Проведена двойная проверка: **54/54** автотестов, статический скан безопасности (`148` файлов), `tsc --noEmit`, сборка и визуальное тестирование в Chromium (`1440×900`).
+  - Проверка: **55/55** автотестов, статический скан безопасности, `tsc --noEmit`, сборка `dist/` + зеркало `extension/` и визуальное тестирование в Chromium (`1440×900`).
 - **Обновлён скриншот** на главной странице репозитория (`docs/preview.png`) с актуальным интерфейсом `VIDEO` / `RADIO` / `DPI`.
 
 ### Установка / Обновление
@@ -39,12 +41,14 @@
   - Compact **`VIDEO`** button placed symmetrically opposite **`RADIO`** (bottom-left), pinned by default; the pin toggle lives as a dedicated row in **Settings → Widgets** so you can unlock and drag it anywhere with persisted coordinates.
   - Circular progress ring card (no `fps` or time-left counters) that automatically follows the extension's active theme and accent palette, with a **Settings** button directly beneath the top-left media icon (download folder input with a folder picker button) and a bottom **`URL:`** bar (`add url video` / `Вставьте ссылку`).
   - Supports **TikTok**, **Instagram**, **YouTube**, **Vimeo**, **X**, **VK**, direct media URLs, **Suno** audio, and an optional local `yt-dlp` helper (`127.0.0.1:8765`).
+  - **Fixed "Downloads are available inside the installed extension" error on the New Tab page:** the MV3 service worker sender check (`isAuthorizedExtensionPageSender`) now properly allows requests from our New Tab extension page (`chrome-extension://<id>/index.html`, which carries `sender.tab` in Chromium) while keeping content scripts on external origins strictly blocked.
+  - **Native OS Folder Chooser (Windows Explorer / macOS Finder / Linux file manager):** clicking the folder button beside "Download folder" opens the system directory dialog via `showDirectoryPicker` (starting in Downloads) and falls back synchronously to `<input webkitdirectory>` when unavailable or inside restricted frames.
   - Localized across all 7 UI languages (`RU`, `EN`, `ZH`, `DE`, `ES`, `FR`, `JA`).
 - **Security & Optimization:**
-  - Extracted dependency-free URL validators into `src/utils/radioUrl.ts` (`offscreen.js` shrunk to `5.1 KB`).
+  - Extracted dependency-free URL validators into `src/utils/radioUrl.ts` (`offscreen.js` shrunk to `5.1 KB`) and MV3 sender verification into `src/background/senderAuth.ts`.
   - Added `downloads` permission with explicit video-service HTTPS hosts plus `http://127.0.0.1/*` for the optional local helper (zero `<all_urls>` or `*://*/*`).
   - Hardened VideoLoader against non-http schemes, loopback/private hosts, post-redirect jumps to internal addresses, path traversal (`..`, `%2e`, `%2f`, `C:`), reserved Windows filenames, and `.m3u8`/`.mpd` playlists; capped HTML reads (2 MB) and header probes (64 KB); verified zero secrets and `0` dependency vulnerabilities.
-  - Completed two full verification passes: **54/54** tests, static security scan (`148` files), `tsc --noEmit`, production build, and live Chromium checks (`1440×900`).
+  - Verified with **55/55** unit tests, static security scan, `tsc --noEmit`, production `dist/` + `extension/` mirror build, and live Chromium checks (`1440×900`).
 - **Updated Repository Screenshot:** refreshed `docs/preview.png` (`1440×900`) showing `VIDEO`, Messenger Dock, `RADIO`, and `DPI`.
 
 ### Install / Update
