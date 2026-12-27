@@ -8,6 +8,7 @@ import {
   Music,
   Pause,
   Play,
+  RotateCcw,
   Settings,
   Trash2,
   X,
@@ -38,7 +39,10 @@ import {
   detectMediaPlatform,
   humanBytes,
 } from '../../utils/videoLoaderParser';
-import { openDownloadFolderSettings } from '../../utils/folderPicker';
+import {
+  openDownloadFolderSettings,
+  resolveEffectiveDownloadFolder,
+} from '../../utils/folderPicker';
 import { ProgressRing } from './ProgressRing';
 
 const RING_SIZE = 188;
@@ -122,6 +126,7 @@ function isSameStatusSnapshot(
     prev.platform === next.platform &&
     prev.downloadId === next.downloadId &&
     prev.errorCode === next.errorCode &&
+    prev.resolvedDownloadDir === next.resolvedDownloadDir &&
     prev.helperUp === next.helperUp &&
     prev.history.length === next.history.length &&
     (prev.history.length === 0 ||
@@ -247,7 +252,7 @@ export const VideoLoaderWidget: React.FC = () => {
           return isSameStatusSnapshot(prev, next) ? prev : next;
         });
       });
-    }, 150);
+    }, 80);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -328,18 +333,20 @@ export const VideoLoaderWidget: React.FC = () => {
         updatedAt: Date.now(),
       }));
       try {
-        // Write-only native browser download: saves directly to the folder
-        // configured in browser download settings (no Downloads subfolder, no folder-read prompts).
+        // Default after install uses "NexusTab"; once the user changes the folder
+        // via settings (downloadFolder === ''), pass '' so files save directly into
+        // the exact chosen directory without adding a "NexusTab" subfolder.
+        const effectiveFolder = resolveEffectiveDownloadFolder(cfg.downloadFolder);
         const res = await startVideoLoaderDownload({
           url: target,
-          folder: '',
+          folder: effectiveFolder,
         });
         setStatus(res);
       } finally {
         actionLockRef.current = false;
       }
     },
-    [urlInput]
+    [urlInput, cfg.downloadFolder]
   );
 
   const handlePasteClipboard = useCallback(async () => {
@@ -386,11 +393,19 @@ export const VideoLoaderWidget: React.FC = () => {
 
   const handlePickDownloadFolder = useCallback(() => {
     setFolderNotice('');
+    // Switch out of the default "NexusTab" subfolder so future downloads go
+    // directly into the exact folder selected by the user without "NexusTab".
+    if (cfg.downloadFolder !== '') {
+      updateVideoLoaderConfig({ downloadFolder: '' });
+    }
+    setStatus((prev) =>
+      prev.resolvedDownloadDir ? { ...prev, resolvedDownloadDir: undefined } : prev
+    );
     const result = openDownloadFolderSettings();
     if (result === 'unavailable') {
       setFolderNotice(t.videoLoader.folderPickerUnavailable);
     }
-  }, [t.videoLoader.folderPickerUnavailable]);
+  }, [cfg.downloadFolder, updateVideoLoaderConfig, t.videoLoader.folderPickerUnavailable]);
 
   // Dragging handlers when button is unlocked via Extension Settings
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -745,8 +760,13 @@ export const VideoLoaderWidget: React.FC = () => {
                           className="w-4 h-4 shrink-0"
                           style={{ color: accentTokens.accent }}
                         />
-                        <span className="truncate text-xs font-medium">
-                          {t.videoLoader.folderSelectPrompt}
+                        <span
+                          className="truncate text-xs font-medium"
+                          data-testid="videoloader-active-folder-label"
+                        >
+                          {cfg.downloadFolder ||
+                            status.resolvedDownloadDir ||
+                            t.videoLoader.folderSelectPrompt}
                         </span>
                       </span>
                       <span
@@ -759,6 +779,23 @@ export const VideoLoaderWidget: React.FC = () => {
                         {t.videoLoader.pickFolderBtn}
                       </span>
                     </button>
+                    {cfg.downloadFolder !== 'NexusTab' && (
+                      <button
+                        type="button"
+                        data-testid="videoloader-reset-folder"
+                        onClick={() => updateVideoLoaderConfig({ downloadFolder: 'NexusTab' })}
+                        title={t.videoLoader.resetFolderAria}
+                        aria-label={t.videoLoader.resetFolderAria}
+                        style={{
+                          backgroundColor: 'var(--surface-input)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-muted)',
+                        }}
+                        className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 transition-all"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                   {folderNotice && (
                     <p

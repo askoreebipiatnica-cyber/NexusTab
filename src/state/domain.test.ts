@@ -6005,14 +6005,17 @@ import {
   isAuthorizedOffscreenSender,
 } from '../background/senderAuth';
 import {
+  extractParentDirectory,
   extractPickedFolderName,
   formatUniqueFilename,
   openDownloadFolderSettings,
+  resolveEffectiveDownloadFolder,
 } from '../utils/folderPicker';
 import {
   computeContinuousTarget,
   computeSmoothArcMetrics,
   stepAnimatedProgress,
+  stepSpringProgress,
 } from '../utils/progressAnimator';
 
 test('MV3 New Tab sender authorization allows extension tabs while blocking external origins and folderPicker uses zero folder-read permissions', () => {
@@ -6333,3 +6336,64 @@ test('full security & privacy audit regressions: isolated external fetches, post
   const tabSwitcherSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/content/tabSwitcher.ts'), 'utf8');
   assert.ok(tabSwitcherSrc.includes('senderTab !== undefined'));
 });
+
+test('VideoLoader folder resolution (default NexusTab vs custom user folder), velocity-smoothed spring ring, and main-branch release auto-sync', () => {
+  // 1. Default folder is NexusTab; once user selects custom folder (''), no NexusTab subfolder is appended
+  assert.equal(resolveEffectiveDownloadFolder(undefined), 'NexusTab');
+  assert.equal(resolveEffectiveDownloadFolder('NexusTab'), 'NexusTab');
+  assert.equal(resolveEffectiveDownloadFolder(''), '');
+  assert.equal(resolveEffectiveDownloadFolder('   '), '');
+  assert.equal(resolveEffectiveDownloadFolder('../MyClips/'), 'MyClips');
+
+  // 2. Parent OS directory extraction handles Windows, Windows root, and POSIX paths
+  assert.equal(extractParentDirectory('D:\\Reels\\video.mp4'), 'D:\\Reels');
+  assert.equal(extractParentDirectory('D:\\video.mp4'), 'D:\\');
+  assert.equal(extractParentDirectory('/Users/alex/Videos/clip.mp4'), '/Users/alex/Videos');
+  assert.equal(extractParentDirectory('clip.mp4'), '');
+
+  // 3. Critically damped spring ring accelerates smoothly from rest with zero jumps or overshoot
+  let spring = { value: 16, velocity: 0 };
+  const firstStep = stepSpringProgress(spring, 64, 16.6);
+  // First 16.6ms frame from rest accelerates gently (< 0.8% delta — zero harsh snap)
+  assert.ok(
+    firstStep.value - 16 > 0 && firstStep.value - 16 < 0.8,
+    `Expected gentle initial acceleration, got delta ${firstStep.value - 16}`
+  );
+  assert.ok(firstStep.velocity > 0 && firstStep.velocity < 30);
+
+  let prevVal = 16;
+  const deltas: number[] = [];
+  for (let i = 0; i < 90; i += 1) {
+    spring = stepSpringProgress(spring, 64, 16.6);
+    assert.ok(spring.value >= prevVal, 'Spring progress must never move backwards');
+    assert.ok(spring.value <= 64, 'Spring progress must never overshoot target');
+    deltas.push(spring.value - prevVal);
+    prevVal = spring.value;
+  }
+  // Max single-frame delta stays under 1.25% so digits roll smoothly without skipping chunks
+  const maxDelta = Math.max(...deltas);
+  assert.ok(maxDelta < 1.25, `Single-frame delta too spiky: ${maxDelta}`);
+  assert.ok(spring.value > 63.5 && spring.value <= 64, `Expected smooth convergence to 64, got ${spring.value}`);
+
+  // Completion sweep 64 -> 100 finishes cleanly at 100 without overshoot
+  for (let i = 0; i < 90; i += 1) {
+    spring = stepSpringProgress(spring, 100, 16.6);
+    assert.ok(spring.value <= 100);
+  }
+  assert.equal(spring.value, 100);
+  assert.equal(spring.velocity, 0);
+
+  // Idle reset clears value & velocity immediately
+  const reset = stepSpringProgress({ value: 55, velocity: 40 }, 0, 16.6);
+  assert.deepEqual(reset, { value: 0, velocity: 0 });
+
+  // 4. GitHub release workflow refreshes the release ZIP on main branch pushes as well as tags
+  const workflowContent = fs.readFileSync(
+    path.resolve(process.cwd(), '.github/workflows/release.yml'),
+    'utf8'
+  );
+  assert.ok(workflowContent.includes('branches:'));
+  assert.ok(workflowContent.includes('- main'));
+  assert.ok(workflowContent.includes('overwrite_files: true'));
+});
+

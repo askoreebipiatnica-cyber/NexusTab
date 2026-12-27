@@ -26,6 +26,7 @@ import {
   shortcodeToPk,
   VideoDownloadHistoryEntry,
 } from '../utils/videoLoaderParser';
+import { extractParentDirectory } from '../utils/folderPicker';
 
 export const VL_HISTORY_STORAGE_KEY = 'nexus_vl_history_v1';
 export const VL_ACTIVE_STORAGE_KEY = 'nexus_vl_active_v1';
@@ -63,6 +64,7 @@ export interface VideoDownloadStatus {
   downloadId: number | null;
   errorCode: VideoDownloadErrorCode | null;
   errorDetail?: string;
+  resolvedDownloadDir?: string;
   helperUp: boolean;
   history: VideoDownloadHistoryEntry[];
   updatedAt: number;
@@ -776,7 +778,7 @@ export class VideoLoaderController {
 
     this.emit({
       phase: 'fetching',
-      progress: 8,
+      progress: 4,
       bytesReceived: 0,
       totalBytes: 0,
       filename: '',
@@ -801,7 +803,7 @@ export class VideoLoaderController {
           if (started) {
             return this.emit({
               phase: 'downloading',
-              progress: 15,
+              progress: 12,
               downloadId: started.downloadId,
               filename: started.filename,
               title: started.filename,
@@ -842,7 +844,7 @@ export class VideoLoaderController {
         );
         return this.emit({
           phase: 'downloading',
-          progress: 20,
+          progress: 12,
           downloadId: started.downloadId,
           filename: started.filename,
           title: started.filename,
@@ -850,7 +852,7 @@ export class VideoLoaderController {
       }
 
       // 3. Fetch HTML page (capped at 2 MB)
-      this.emit({ progress: 18 });
+      this.emit({ progress: 8 });
       let html = '';
       try {
         const res = await fetchWithTimeout(
@@ -885,7 +887,7 @@ export class VideoLoaderController {
 
       const pageTitle = extractHtmlTitle(html);
       if (pageTitle) {
-        this.emit({ title: pageTitle.slice(0, 80), progress: 26 });
+        this.emit({ title: pageTitle.slice(0, 80), progress: 11 });
       }
 
       const startFound = async (mediaUrl: string, fallbackExt: string) => {
@@ -900,7 +902,7 @@ export class VideoLoaderController {
         );
         return this.emit({
           phase: 'downloading',
-          progress: 30,
+          progress: 12,
           downloadId: started.downloadId,
           filename: started.filename,
           title: pageTitle || started.filename,
@@ -1045,20 +1047,29 @@ export class VideoLoaderController {
           const fname = item.filename
             ? item.filename.split(/[\\/]/).pop() || this.status.filename
             : this.status.filename;
+          const resolvedDir = item.filename
+            ? extractParentDirectory(item.filename) || this.status.resolvedDownloadDir
+            : this.status.resolvedDownloadDir;
           const received = Number(item.bytesReceived) || 0;
           const total = Number(item.totalBytes || item.fileSize) || 0;
 
           if (item.state === 'in_progress') {
-            const pct =
+            const rawPct =
               total > 0
                 ? Math.min(99, Math.max(5, Math.round((received / total) * 100)))
                 : this.status.progress;
+            const pct =
+              this.status.downloadId === targetId &&
+              (this.status.phase === 'downloading' || this.status.phase === 'fetching')
+                ? Math.max(this.status.progress, rawPct)
+                : rawPct;
             return this.emit({
               phase: item.paused ? 'paused' : 'downloading',
               progress: pct,
               bytesReceived: received,
               totalBytes: total,
               filename: fname,
+              resolvedDownloadDir: resolvedDir,
               downloadId: targetId,
               helperUp,
               history,
@@ -1073,6 +1084,7 @@ export class VideoLoaderController {
               bytesReceived: total || received,
               totalBytes: total || received,
               filename: fname,
+              resolvedDownloadDir: resolvedDir,
               downloadId: targetId,
               errorCode: null,
               helperUp,

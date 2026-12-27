@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Check } from 'lucide-react';
 import {
   computeContinuousTarget,
-  stepAnimatedProgress,
+  stepSpringProgress,
 } from '../../utils/progressAnimator';
 
 export type ProgressRingPhase =
@@ -80,6 +80,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
   const phaseRef = useRef<ProgressRingPhase>(phase);
   const targetRef = useRef<number>(progress);
   const displayRef = useRef<number>(phase === 'completed' && showCompletedCheck ? 100 : 0);
+  const velocityRef = useRef<number>(0);
   const lastIntRef = useRef<number>(-1);
   const completedNotifiedRef = useRef<boolean>(showCompletedCheck);
   const finishTimerRef = useRef<number | null>(null);
@@ -121,6 +122,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
         finishTimerRef.current = null;
       }
       displayRef.current = 0;
+      velocityRef.current = 0;
       lastIntRef.current = 0;
       completedNotifiedRef.current = false;
       if (percentTextRef.current) percentTextRef.current.textContent = '0';
@@ -176,8 +178,10 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
 
       if (curPhase === 'idle' || curPhase === 'error') {
         displayRef.current = 0;
+        velocityRef.current = 0;
       } else if (prefersReducedMotion) {
         displayRef.current = curPhase === 'completed' ? 100 : targetRef.current;
+        velocityRef.current = 0;
       } else {
         const dynamicTarget = computeContinuousTarget(
           curPhase,
@@ -185,11 +189,13 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
           displayRef.current,
           dtMs
         );
-        displayRef.current = stepAnimatedProgress(
-          displayRef.current,
+        const nextSpring = stepSpringProgress(
+          { value: displayRef.current, velocity: velocityRef.current },
           dynamicTarget,
           dtMs
         );
+        displayRef.current = nextSpring.value;
+        velocityRef.current = nextSpring.velocity;
       }
 
       const pctFloat = displayRef.current;

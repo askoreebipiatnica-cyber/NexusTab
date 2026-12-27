@@ -30,10 +30,24 @@ export function clampProgress(value: number): number {
   return Math.max(0, Math.min(100, value));
 }
 
+export interface SpringProgressState {
+  value: number;
+  velocity: number; // percentage points per second
+}
+
+export interface SpringStepOptions {
+  /** Cruising speed cap in percentage points per second. */
+  maxSpeedPerSec?: number;
+  /** Spring stiffness controlling how quickly velocity builds toward target. */
+  stiffness?: number;
+  /** Snap distance below which value locks cleanly onto target. */
+  snapThreshold?: number;
+}
+
 /**
- * Computes an asymptotic continuous creep target while waiting on network
+ * Computes a gentle, monotonic continuous target while waiting on network
  * metadata (`fetching`) or chunk gaps (`downloading`) so the ring never freezes
- * motionless at 8% or 16% before the next real byte event arrives.
+ * motionless before the next byte event arrives.
  */
 export function computeContinuousTarget(
   phase: 'idle' | 'fetching' | 'downloading' | 'paused' | 'completed' | 'error',
@@ -51,30 +65,90 @@ export function computeContinuousTarget(
   const dtSec = Math.max(0.001, Math.min(0.05, dtMs / 1000));
 
   if (phase === 'fetching') {
-    // Gently glide toward 22% while resolving media URL so animation starts immediately
-    const fetchCeiling = Math.max(22, safeReal);
+    // Gently glide toward 18% while resolving media URL so motion begins smoothly
+    const fetchCeiling = Math.max(18, safeReal);
     const remaining = Math.max(0, fetchCeiling - safeCurrent);
-    const creep = safeCurrent + remaining * (1 - Math.exp(-1.4 * dtSec));
+    const creep = safeCurrent + remaining * (1 - Math.exp(-1.1 * dtSec));
     return Math.min(fetchCeiling, Math.max(safeReal, creep));
   }
 
-  // Downloading: chase real progress immediately, with a subtle forward trickle
-  // only up to min(95, real + 6) if network pauses briefly between chunks
+  // Downloading: chase real progress monotonically, with a steady subtle trickle
+  // up to min(94, real + 6) if network pauses briefly between chunks
   if (safeReal > safeCurrent) {
     return safeReal;
   }
-  const softAheadCap = Math.min(95, Math.max(safeReal + 6, 18));
+  const softAheadCap = Math.min(94, Math.max(safeReal + 6, 18));
   if (safeCurrent < softAheadCap) {
-    const trickle = safeCurrent + (softAheadCap - safeCurrent) * (1 - Math.exp(-0.55 * dtSec));
+    const trickle = safeCurrent + (softAheadCap - safeCurrent) * (1 - Math.exp(-0.65 * dtSec));
     return Math.min(softAheadCap, trickle);
   }
   return safeCurrent;
 }
 
 /**
+ * Critically damped velocity-smoothed spring step.
+ * Accelerates smoothly from 0 (no harsh speed snaps), cruises at a fluid readable
+ * pace (~68 %/s downloading, ~88 %/s finishing), and eases softly to rest with
+ * zero overshoot and zero backwards drift.
+ */
+export function stepSpringProgress(
+  state: SpringProgressState,
+  target: number,
+  dtMs: number,
+  options: SpringStepOptions = {}
+): SpringProgressState {
+  const safeCurrent = clampProgress(state.value);
+  const safeTarget = clampProgress(target);
+
+  if (safeTarget === 0) {
+    return { value: 0, velocity: 0 };
+  }
+
+  if (safeTarget <= safeCurrent) {
+    return {
+      value: safeCurrent,
+      velocity: Math.max(0, state.velocity * Math.exp(-14 * Math.min(0.05, dtMs / 1000))),
+    };
+  }
+
+  const diff = safeTarget - safeCurrent;
+  const snapThreshold = options.snapThreshold ?? 0.04;
+  if (diff <= snapThreshold && state.velocity < 8) {
+    return { value: safeTarget, velocity: 0 };
+  }
+
+  const dtSec = Math.max(0.001, Math.min(0.04, dtMs / 1000));
+  const isFinishing = safeTarget >= 100;
+  const maxSpeed = options.maxSpeedPerSec ?? (isFinishing ? 88 : 68);
+  const stiffness = options.stiffness ?? (isFinishing ? 32 : 24);
+  // Critical damping ratio (2 * sqrt(k)) guarantees zero overshoot
+  const damping = 2 * Math.sqrt(stiffness);
+
+  // Desired cruising velocity scales down smoothly near target so deceleration feels liquid
+  const desiredSpeed = Math.min(maxSpeed, Math.max(10, diff * (isFinishing ? 3.8 : 3.2)));
+  const currentVel = Math.max(0, Number.isFinite(state.velocity) ? state.velocity : 0);
+
+  // Smooth acceleration toward desired velocity using critically damped spring rate
+  const accel = stiffness * (desiredSpeed - currentVel) / damping;
+  const nextVel = Math.max(0, Math.min(maxSpeed, currentVel + accel * dtSec));
+
+  // Trapezoidal integration for frame-rate-independent smoothness across 60Hz/120Hz/144Hz
+  const step = Math.min(diff, ((currentVel + nextVel) * 0.5) * dtSec);
+  const nextValue = Math.min(safeTarget, safeCurrent + Math.max(step, Math.min(diff, 4 * dtSec)));
+
+  if (safeTarget - nextValue <= snapThreshold) {
+    return { value: safeTarget, velocity: 0 };
+  }
+
+  return {
+    value: nextValue,
+    velocity: nextVel,
+  };
+}
+
+/**
  * Advances `current` toward `target` smoothly over `dtMs` milliseconds.
- * Responsive & brisk (~120–165 %/s max) so large jumps like 16% -> 64% -> 100%
- * glide fluidly through intermediate percentages without feeling sluggish or teleporting.
+ * Kept for stateless callers & tests; ProgressRing uses velocity-smoothed `stepSpringProgress`.
  */
 export function stepAnimatedProgress(
   current: number,

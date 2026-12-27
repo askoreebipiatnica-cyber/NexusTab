@@ -2337,6 +2337,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 aria-label={t.videoLoader.pickFolderAria}
                                 onClick={() => {
                                   setVlFolderNotice('');
+                                  if (vlCfg.downloadFolder !== '') {
+                                    updateVideoLoaderConfig({ downloadFolder: '' });
+                                  }
                                   const result = openDownloadFolderSettings();
                                   if (result === 'unavailable') {
                                     setVlFolderNotice(t.videoLoader.folderPickerUnavailable);
@@ -2353,8 +2356,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   className="w-3.5 h-3.5 shrink-0"
                                   style={{ color: 'var(--accent)' }}
                                 />
-                                <span className="truncate text-xs font-medium">
-                                  {t.videoLoader.folderSelectPrompt}
+                                <span
+                                  className="truncate text-xs font-medium"
+                                  data-testid="settings-videoloader-folder-label"
+                                >
+                                  {vlCfg.downloadFolder || t.videoLoader.folderSelectPrompt}
                                 </span>
                                 <span
                                   style={{
@@ -2366,6 +2372,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   {t.videoLoader.pickFolderBtn}
                                 </span>
                               </button>
+                              {vlCfg.downloadFolder !== 'NexusTab' && (
+                                <button
+                                  type="button"
+                                  data-testid="settings-videoloader-reset-folder"
+                                  title={t.videoLoader.resetFolderAria}
+                                  aria-label={t.videoLoader.resetFolderAria}
+                                  onClick={() => updateVideoLoaderConfig({ downloadFolder: 'NexusTab' })}
+                                  style={{
+                                    backgroundColor: 'var(--surface-input)',
+                                    borderColor: 'var(--border-subtle)',
+                                    color: 'var(--text-muted)',
+                                  }}
+                                  className="h-9 w-9 rounded-lg border flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 transition-all"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           </div>
                           {vlFolderNotice && (
