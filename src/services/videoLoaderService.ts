@@ -291,12 +291,12 @@ export async function streamMediaToDirectoryHandle(
           await writable.write(value);
           received += value.byteLength;
           const now = Date.now();
-          if (now - lastReportAt >= 90 || (totalBytes > 0 && received >= totalBytes)) {
+          if (now - lastReportAt >= 40 || (totalBytes > 0 && received >= totalBytes)) {
             lastReportAt = now;
             const pct =
               totalBytes > 0
-                ? Math.min(99, Math.max(5, Math.round((received / totalBytes) * 100)))
-                : 50;
+                ? Math.min(99, Math.max(1, (received / totalBytes) * 100))
+                : Math.min(90, 12 + Math.log10(1 + received / 1024) * 20);
             callbacks.onProgress(received, totalBytes, pct);
           }
         }

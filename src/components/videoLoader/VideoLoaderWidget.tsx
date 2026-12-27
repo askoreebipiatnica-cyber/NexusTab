@@ -49,6 +49,10 @@ import {
   pickDownloadFolderWithOsDialog,
   VL_FOLDER_CHANGED_EVENT,
 } from '../../utils/folderPicker';
+import {
+  computeSmoothArcMetrics,
+  stepAnimatedProgress,
+} from '../../utils/progressAnimator';
 
 const RING_SIZE = 188;
 const RING_STROKE = 5;
@@ -129,8 +133,9 @@ function buildSparkDots(progress: number): Array<{
   r: number;
   opacity: number;
 }> {
-  if (progress <= 1 || progress >= 100) return [];
+  if (progress <= 0.4 || progress >= 99.6) return [];
   const headAngleDeg = -90 + (progress / 100) * 360;
+  const edgeFade = Math.min(1, progress / 10) * Math.min(1, (100 - progress) / 6);
   const dots: Array<{ cx: number; cy: number; r: number; opacity: number }> = [];
   for (let i = 1; i <= 16; i += 1) {
     const trailAngleDeg = headAngleDeg - i * 2.15;
@@ -141,7 +146,7 @@ function buildSparkDots(progress: number): Array<{
       cx: RING_CENTER + Math.cos(rad) * rOuter,
       cy: RING_CENTER + Math.sin(rad) * rOuter,
       r: i < 5 ? 1.75 : i < 10 ? 1.3 : 0.95,
-      opacity: Math.max(0.08, 0.72 - i * 0.04),
+      opacity: Math.max(0, (0.72 - i * 0.04) * edgeFade),
     });
   }
   return dots;
@@ -205,9 +210,17 @@ export const VideoLoaderWidget: React.FC = () => {
   const [status, setStatus] = useState<VideoDownloadStatus>(() =>
     createIdleVideoStatus()
   );
+  const [displayProgress, setDisplayProgress] = useState<number>(0);
+  const [showCompletedCheck, setShowCompletedCheck] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [viewportTick, setViewportTick] = useState<number>(0);
+
+  const displayProgressRef = useRef<number>(0);
+  const targetProgressRef = useRef<number>(0);
+  const rafRef = useRef<number | null>(null);
+  const lastFrameRef = useRef<number>(0);
+  const completedHoldTimerRef = useRef<number | null>(null);
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -380,7 +393,7 @@ export const VideoLoaderWidget: React.FC = () => {
       setStatus((prev) => ({
         ...prev,
         phase: 'fetching',
-        progress: 8,
+        progress: 6,
         bytesReceived: 0,
         totalBytes: 0,
         platform,
@@ -418,7 +431,7 @@ export const VideoLoaderWidget: React.FC = () => {
             setStatus((prev) => ({
               ...prev,
               phase: 'downloading',
-              progress: 12,
+              progress: Math.max(prev.progress || 0, 10),
               title: resolved.title || resolved.filename,
               filename: resolved.filename,
               platform: resolved.platform,
@@ -659,14 +672,119 @@ export const VideoLoaderWidget: React.FC = () => {
   const isCompleted = status.phase === 'completed';
   const isError = status.phase === 'error';
 
-  const pct = isCompleted
+  const rawTargetPct = isCompleted
     ? 100
-    : Math.max(0, Math.min(99, Math.round(status.progress || 0)));
-  const dashOffset = RING_CIRCUMFERENCE * (1 - pct / 100);
-  const headAngleRad = ((-90 + (pct / 100) * 360) * Math.PI) / 180;
-  const headX = RING_CENTER + Math.cos(headAngleRad) * RING_RADIUS;
-  const headY = RING_CENTER + Math.sin(headAngleRad) * RING_RADIUS;
-  const sparkDots = useMemo(() => buildSparkDots(pct), [pct]);
+    : isError || status.phase === 'idle'
+      ? 0
+      : Math.max(0, Math.min(99, status.progress || 0));
+
+  useEffect(() => {
+    targetProgressRef.current = rawTargetPct;
+
+    if (completedHoldTimerRef.current !== null) {
+      window.clearTimeout(completedHoldTimerRef.current);
+      completedHoldTimerRef.current = null;
+    }
+
+    // Immediate reset when returning to idle or error
+    if (rawTargetPct === 0) {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      displayProgressRef.current = 0;
+      setDisplayProgress(0);
+      setShowCompletedCheck(false);
+      return;
+    }
+
+    // Entering a non-completed phase clears the checkmark immediately
+    if (!isCompleted) {
+      setShowCompletedCheck(false);
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      displayProgressRef.current = rawTargetPct;
+      setDisplayProgress(rawTargetPct);
+      if (isCompleted) {
+        setShowCompletedCheck(true);
+      }
+      return;
+    }
+
+    const scheduleCompletedCheckIfReady = (value: number) => {
+      if (isCompleted && value >= 99.9 && completedHoldTimerRef.current === null) {
+        completedHoldTimerRef.current = window.setTimeout(() => {
+          completedHoldTimerRef.current = null;
+          setShowCompletedCheck(true);
+        }, 260);
+      }
+    };
+
+    // Already at target (e.g. re-opening completed widget)
+    if (displayProgressRef.current >= rawTargetPct) {
+      scheduleCompletedCheckIfReady(displayProgressRef.current);
+      return;
+    }
+
+    if (rafRef.current !== null) {
+      return;
+    }
+
+    lastFrameRef.current = performance.now();
+    const tick = (now: number) => {
+      const dtMs = Math.max(4, now - lastFrameRef.current);
+      lastFrameRef.current = now;
+      const target = targetProgressRef.current;
+      const next = stepAnimatedProgress(displayProgressRef.current, target, dtMs);
+      displayProgressRef.current = next;
+      setDisplayProgress(next);
+
+      if (next < target && target > 0) {
+        rafRef.current = window.requestAnimationFrame(tick);
+      } else {
+        rafRef.current = null;
+        if (target >= 100 && next >= 99.9 && completedHoldTimerRef.current === null) {
+          completedHoldTimerRef.current = window.setTimeout(() => {
+            completedHoldTimerRef.current = null;
+            setShowCompletedCheck(true);
+          }, 260);
+        }
+      }
+    };
+
+    rafRef.current = window.requestAnimationFrame(tick);
+  }, [isCompleted, rawTargetPct]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      if (completedHoldTimerRef.current !== null) {
+        window.clearTimeout(completedHoldTimerRef.current);
+        completedHoldTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const showCheck = isCompleted && showCompletedCheck;
+  const smoothPct = displayProgress;
+  const pct = showCheck
+    ? 100
+    : Math.max(0, Math.min(100, Math.round(smoothPct)));
+  const arcMetrics = useMemo(
+    () => computeSmoothArcMetrics(smoothPct, RING_RADIUS, RING_CENTER),
+    [smoothPct]
+  );
+  const { dashOffset, headX, headY } = arcMetrics;
+  const sparkDots = useMemo(() => buildSparkDots(smoothPct), [smoothPct]);
 
   const activePlatform =
     urlInput.trim() && status.phase === 'idle'
@@ -702,6 +820,15 @@ export const VideoLoaderWidget: React.FC = () => {
       case 'paused':
         return t.videoLoader.subtitlePaused;
       case 'completed': {
+        if (smoothPct < 99.5) {
+          const tot = humanBytes(status.totalBytes);
+          return tot
+            ? formatText(t.videoLoader.subtitleDownloading, {
+                received: humanBytes(Math.round((status.totalBytes * smoothPct) / 100)) || '0 B',
+                total: tot,
+              })
+            : t.videoLoader.subtitleDownloadingUnknown;
+        }
         const tot = humanBytes(status.totalBytes);
         return tot
           ? formatText(t.videoLoader.subtitleCompleted, { total: tot })
@@ -723,7 +850,9 @@ export const VideoLoaderWidget: React.FC = () => {
       case 'paused':
         return t.videoLoader.statusPaused;
       case 'completed':
-        return t.videoLoader.statusCompleted;
+        return smoothPct < 99.5
+          ? t.videoLoader.statusDownloading
+          : t.videoLoader.statusCompleted;
       case 'error':
         return t.videoLoader.statusError;
       default:
@@ -1122,7 +1251,7 @@ export const VideoLoaderWidget: React.FC = () => {
                     />
 
                     {/* Completed concentric glow ring */}
-                    {isCompleted && (
+                    {showCheck && (
                       <circle
                         cx={RING_CENTER}
                         cy={RING_CENTER}
@@ -1130,30 +1259,30 @@ export const VideoLoaderWidget: React.FC = () => {
                         fill={hexToRgba(accentTokens.accent, 0.1)}
                         stroke={hexToRgba(accentTokens.accent, 0.3)}
                         strokeWidth={1.5}
+                        className="transition-opacity duration-300"
                       />
                     )}
 
-                    {/* Active progress arc */}
-                    {pct > 0 && (
+                    {/* Active progress arc — driven at 60fps by smoothPct with zero competing CSS transition */}
+                    {smoothPct > 0.1 && (
                       <circle
                         cx={RING_CENTER}
                         cy={RING_CENTER}
                         r={RING_RADIUS}
                         fill="none"
                         stroke="url(#vl-ring-grad)"
-                        strokeWidth={isCompleted ? RING_STROKE + 1 : RING_STROKE}
+                        strokeWidth={showCheck ? RING_STROKE + 1 : RING_STROKE}
                         strokeLinecap="round"
                         strokeDasharray={RING_CIRCUMFERENCE}
                         strokeDashoffset={dashOffset}
                         transform={`rotate(-90 ${RING_CENTER} ${RING_CENTER})`}
                         filter="url(#vl-ring-glow)"
-                        style={{ transition: 'stroke-dashoffset 280ms ease-out' }}
-                        className="motion-reduce:transition-none"
                       />
                     )}
 
-                    {/* Trailing dotted spark particles behind arc head */}
-                    {!isCompleted &&
+                    {/* Trailing dotted spark particles locked to the exact floating-point arc head */}
+                    {!showCheck &&
+                      smoothPct < 99.5 &&
                       sparkDots.map((dot, idx) => (
                         <circle
                           key={idx}
@@ -1165,8 +1294,8 @@ export const VideoLoaderWidget: React.FC = () => {
                         />
                       ))}
 
-                    {/* Glowing spark head */}
-                    {pct > 0 && !isCompleted && (
+                    {/* Glowing spark head synchronized frame-for-frame with arc tip */}
+                    {smoothPct > 0.2 && !showCheck && smoothPct < 99.5 && (
                       <g filter="url(#vl-ring-glow)">
                         <circle
                           cx={headX}
@@ -1180,9 +1309,9 @@ export const VideoLoaderWidget: React.FC = () => {
                     )}
                   </svg>
 
-                  {/* Center Readout: Percentage OR Checkmark at 100% */}
+                  {/* Center Readout: smooth percentage sweep to 100%, then glowing checkmark */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    {isCompleted ? (
+                    {showCheck ? (
                       <div
                         data-testid="videoloader-done-check"
                         style={{
@@ -1190,7 +1319,7 @@ export const VideoLoaderWidget: React.FC = () => {
                           borderColor: hexToRgba(accentTokens.accent, 0.55),
                           boxShadow: `0 0 28px ${hexToRgba(accentTokens.accent, 0.35)}`,
                         }}
-                        className="w-16 h-16 rounded-full border flex items-center justify-center"
+                        className="w-16 h-16 rounded-full border flex items-center justify-center transition-transform duration-300 scale-100"
                       >
                         <Check
                           className="w-7 h-7"
@@ -1228,7 +1357,7 @@ export const VideoLoaderWidget: React.FC = () => {
                 </div>
 
                 {/* Action button when completed */}
-                {isCompleted && status.downloadId && (
+                {showCheck && status.downloadId && (
                   <button
                     type="button"
                     data-testid="videoloader-show-file"

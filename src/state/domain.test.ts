@@ -6009,6 +6009,10 @@ import {
   extractPickedFolderName,
   formatUniqueFilename,
 } from '../utils/folderPicker';
+import {
+  computeSmoothArcMetrics,
+  stepAnimatedProgress,
+} from '../utils/progressAnimator';
 
 test('MV3 New Tab sender authorization allows extension tabs while blocking external origins and folderPicker extracts safe names', () => {
   const runtimeId = 'abc123ext';
@@ -6147,6 +6151,55 @@ test('MV3 New Tab sender authorization allows extension tabs while blocking exte
     assert.ok(dict.videoLoader.folderPickerIframeHint.length > 0);
     assert.ok(dict.videoLoader.openInNewTabBtn.length > 0);
   }
+});
+
+test('VideoLoader smooth ring animator glides monotonically without teleporting and keeps arc/head coordinates synchronized', () => {
+  // Large jump 16 -> 64 must NOT snap in a single 16.6ms frame
+  const afterOneFrame = stepAnimatedProgress(16, 64, 16.6);
+  assert.ok(afterOneFrame > 16 && afterOneFrame < 20, `Expected gentle single-frame step, got ${afterOneFrame}`);
+
+  // Simulate 60fps progression across a 16 -> 64 -> 100 jump
+  let cur = 8;
+  const samples: number[] = [cur];
+  for (let i = 0; i < 40; i += 1) {
+    cur = stepAnimatedProgress(cur, 64, 16.6);
+    samples.push(cur);
+  }
+  for (let i = 1; i < samples.length; i += 1) {
+    assert.ok(samples[i] >= samples[i - 1], 'Progress must never jump backwards');
+    assert.ok(samples[i] - samples[i - 1] < 2.2, `Frame delta too large: ${samples[i] - samples[i - 1]}`);
+  }
+  assert.ok(cur > 40 && cur < 64, `Expected smooth glide toward 64, got ${cur}`);
+
+  // Completion sweep from 64 -> 100 converges cleanly without skipping straight to 100
+  let finish = 64;
+  const finishOneFrame = stepAnimatedProgress(finish, 100, 16.6);
+  assert.ok(finishOneFrame > 64 && finishOneFrame < 67);
+  for (let i = 0; i < 120; i += 1) {
+    finish = stepAnimatedProgress(finish, 100, 16.6);
+  }
+  assert.equal(finish, 100);
+
+  // Resetting to idle snaps cleanly to 0
+  assert.equal(stepAnimatedProgress(73, 0, 16.6), 0);
+
+  // Arc metrics keep head coordinates aligned with exact quarter turns
+  const top = computeSmoothArcMetrics(0, 80, 94);
+  assert.ok(Math.abs(top.headX - 94) < 0.001);
+  assert.ok(Math.abs(top.headY - 14) < 0.001);
+  assert.ok(Math.abs(top.dashOffset - top.circumference) < 0.001);
+
+  const right = computeSmoothArcMetrics(25, 80, 94);
+  assert.ok(Math.abs(right.headX - 174) < 0.001);
+  assert.ok(Math.abs(right.headY - 94) < 0.001);
+  assert.ok(Math.abs(right.dashOffset - right.circumference * 0.75) < 0.001);
+
+  const bottom = computeSmoothArcMetrics(50, 80, 94);
+  assert.ok(Math.abs(bottom.headX - 94) < 0.001);
+  assert.ok(Math.abs(bottom.headY - 174) < 0.001);
+
+  const done = computeSmoothArcMetrics(100, 80, 94);
+  assert.equal(done.dashOffset, 0);
 });
 
 

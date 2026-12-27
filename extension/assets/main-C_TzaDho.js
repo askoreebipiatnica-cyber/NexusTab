@@ -1,4 +1,4 @@
-import { $ as applySpeedDialItemsOrder, A as isSafePublicMediaUrl, At as resolveAccentTokens, B as disableLocalDpiProxy, C as safeJsonParse, Ct as resolveCurrencyCrossRate, D as stripProtectedWorkspaceItemsForStorage, Dt as ACCENT_PRESETS, E as saveLocalCache, Et as generateUniqueId, F as sanitizeRadioUrl, Ft as createDefaultMessengerDockConfig, G as compressImageFile, Gt as Lock, H as getLocalProxyStatus, Ht as getDictionary, It as createDefaultRadioConfig, J as SEARCH_ENGINES, Jt as Check, K as isSafeRasterDataUrl, Kt as ExternalLink, L as decryptWorkspaceItems, Lt as createDefaultVideoLoaderConfig, M as safeFilename, Mt as composeWallpaperBackgroundImage, N as sanitizeDownloadSubfolder, Nt as resolveAbstractThemeId, O as detectMediaPlatform, Ot as THEME_GALLERY_CARDS, P as isPublicHttpHostname, Pt as createDefaultAppState, Qt as __toESM, R as encryptWorkspaceItems, Rt as getDefaultPresetMessenger, S as readFastCacheState, St as reorderWorkspaces, T as saveAppState, Tt as sanitizeHttpUrl, U as normalizeDpiProtocol, Ut as getIntlLocaleForLanguage, V as enableLocalDpiProxy, Vt as formatText, W as sanitizeDpiPort, Wt as ShieldAlert, X as TRASH_WORKSPACE_ID, Xt as require_client, Yt as createLucideIcon, Z as WALLPAPER_PRESETS, Zt as require_react, _ as writeAutoBackupSilent, _t as isWorkspaceLocked, a as normalizeBookmarkUrlInput, at as emptyTrashWorkspace, b as loadLocalCache, bt as moveSpeedDialItemToWorkspace, c as hasChromeSyncStorage, ct as extractBookmarkFromFolder, d as AUTO_BACKUP_DEBOUNCE_MS, dt as filterTabsByQuery, et as applyWorkspacesOrder, f as disconnectAutoBackup, ft as findDuplicateTabIds, g as resumeAutoBackupPermissionAndWrite, h as pickAutoBackupFileAndWrite, ht as formatGeocodingRegionCountry, i as extractCleanHostname, it as deleteOrTrashSpeedDialItem, j as normalizeVideoInputUrl, jt as resolveConcreteTheme, k as humanBytes, kt as applyAtomicThemeSettings, l as pullFresherStateFromChromeSync, lt as extractDomain, m as isFileSystemBackupSupported, mt as formatCoordinatesShort, n as BrandLogo, nt as convertCurrencyAmount, o as suggestTitleFromUrl, ot as ensureTrashWorkspace, p as getAutoBackupInfo, pt as formatCleanDomain, q as applyThemeCssVariablesToDocument, qt as CircleAlert, r as SiteFavicon, rt as countryCodeToFlag, s as require_jsx_runtime, st as evaluateCalculatorBinary, t as NexusLogo, tt as convertCelsius, u as pushStateToChromeSync, ut as filterBookmarksByQuery, v as createEmptySkeletonAppState, vt as mapWmoCodeToCategory, w as sanitizeAppStateObject, wt as restoreItemFromTrash, x as parseAndSanitizeAppState, xt as reorderSpeedDialItems, y as loadAppState, yt as mergeItemsIntoFolder, z as LOCAL_PROXY_HOST, zt as SUPPORTED_LANGUAGES } from "./src-spCI5uch.js";
+import { $ as applySpeedDialItemsOrder, A as isSafePublicMediaUrl, At as resolveAccentTokens, B as disableLocalDpiProxy, C as safeJsonParse, Ct as resolveCurrencyCrossRate, D as stripProtectedWorkspaceItemsForStorage, Dt as ACCENT_PRESETS, E as saveLocalCache, Et as generateUniqueId, F as sanitizeRadioUrl, Ft as createDefaultMessengerDockConfig, G as compressImageFile, Gt as Lock, H as getLocalProxyStatus, Ht as getDictionary, It as createDefaultRadioConfig, J as SEARCH_ENGINES, Jt as Check, K as isSafeRasterDataUrl, Kt as ExternalLink, L as decryptWorkspaceItems, Lt as createDefaultVideoLoaderConfig, M as safeFilename, Mt as composeWallpaperBackgroundImage, N as sanitizeDownloadSubfolder, Nt as resolveAbstractThemeId, O as detectMediaPlatform, Ot as THEME_GALLERY_CARDS, P as isPublicHttpHostname, Pt as createDefaultAppState, Qt as __toESM, R as encryptWorkspaceItems, Rt as getDefaultPresetMessenger, S as readFastCacheState, St as reorderWorkspaces, T as saveAppState, Tt as sanitizeHttpUrl, U as normalizeDpiProtocol, Ut as getIntlLocaleForLanguage, V as enableLocalDpiProxy, Vt as formatText, W as sanitizeDpiPort, Wt as ShieldAlert, X as TRASH_WORKSPACE_ID, Xt as require_client, Yt as createLucideIcon, Z as WALLPAPER_PRESETS, Zt as require_react, _ as writeAutoBackupSilent, _t as isWorkspaceLocked, a as normalizeBookmarkUrlInput, at as emptyTrashWorkspace, b as loadLocalCache, bt as moveSpeedDialItemToWorkspace, c as hasChromeSyncStorage, ct as extractBookmarkFromFolder, d as AUTO_BACKUP_DEBOUNCE_MS, dt as filterTabsByQuery, et as applyWorkspacesOrder, f as disconnectAutoBackup, ft as findDuplicateTabIds, g as resumeAutoBackupPermissionAndWrite, h as pickAutoBackupFileAndWrite, ht as formatGeocodingRegionCountry, i as extractCleanHostname, it as deleteOrTrashSpeedDialItem, j as normalizeVideoInputUrl, jt as resolveConcreteTheme, k as humanBytes, kt as applyAtomicThemeSettings, l as pullFresherStateFromChromeSync, lt as extractDomain, m as isFileSystemBackupSupported, mt as formatCoordinatesShort, n as BrandLogo, nt as convertCurrencyAmount, o as suggestTitleFromUrl, ot as ensureTrashWorkspace, p as getAutoBackupInfo, pt as formatCleanDomain, q as applyThemeCssVariablesToDocument, qt as CircleAlert, r as SiteFavicon, rt as countryCodeToFlag, s as require_jsx_runtime, st as evaluateCalculatorBinary, t as NexusLogo, tt as convertCelsius, u as pushStateToChromeSync, ut as filterBookmarksByQuery, v as createEmptySkeletonAppState, vt as mapWmoCodeToCategory, w as sanitizeAppStateObject, wt as restoreItemFromTrash, x as parseAndSanitizeAppState, xt as reorderSpeedDialItems, y as loadAppState, yt as mergeItemsIntoFolder, z as LOCAL_PROXY_HOST, zt as SUPPORTED_LANGUAGES } from "./src-MMFzN9lh.js";
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -19582,9 +19582,9 @@ async function streamMediaToDirectoryHandle(dirHandle, mediaUrl, suggestedName, 
 					await writable.write(value);
 					received += value.byteLength;
 					const now = Date.now();
-					if (now - lastReportAt >= 90 || totalBytes > 0 && received >= totalBytes) {
+					if (now - lastReportAt >= 40 || totalBytes > 0 && received >= totalBytes) {
 						lastReportAt = now;
-						const pct = totalBytes > 0 ? Math.min(99, Math.max(5, Math.round(received / totalBytes * 100))) : 50;
+						const pct = totalBytes > 0 ? Math.min(99, Math.max(1, received / totalBytes * 100)) : Math.min(90, 12 + Math.log10(1 + received / 1024) * 20);
 						callbacks.onProgress(received, totalBytes, pct);
 					}
 				}
@@ -19613,6 +19613,55 @@ async function streamMediaToDirectoryHandle(dirHandle, mediaUrl, suggestedName, 
 			reason: "write_failed"
 		};
 	}
+}
+// src/utils/progressAnimator.ts
+function clampProgress(value) {
+	if (!Number.isFinite(value)) return 0;
+	return Math.max(0, Math.min(100, value));
+}
+/**
+* Advances `current` toward `target` smoothly over `dtMs` milliseconds.
+* Caps instantaneous velocity so large jumps (e.g. 16% -> 64% or 64% -> 100%)
+* glide smoothly across intermediate percentages at 60fps without teleporting.
+*/
+function stepAnimatedProgress(current, target, dtMs, options = {}) {
+	const safeCurrent = clampProgress(current);
+	const safeTarget = clampProgress(target);
+	if (safeTarget === 0) return 0;
+	if (safeTarget <= safeCurrent) return safeCurrent;
+	const diff = safeTarget - safeCurrent;
+	const snapThreshold = options.snapThreshold ?? .08;
+	if (diff <= snapThreshold) return safeTarget;
+	const dtSec = Math.max(.001, Math.min(.05, dtMs / 1e3));
+	const isFinishing = safeTarget >= 100;
+	const maxSpeed = options.maxSpeedPerSec ?? (isFinishing ? 82 : 68);
+	const minSpeed = options.minSpeedPerSec ?? (isFinishing ? 34 : 10);
+	const response = options.response ?? (isFinishing ? 6.4 : 5.2);
+	const expStep = diff * (1 - Math.exp(-response * dtSec));
+	const maxStep = maxSpeed * dtSec;
+	const minStep = minSpeed * dtSec;
+	const next = safeCurrent + Math.min(diff, Math.max(Math.min(expStep, maxStep), Math.min(diff, minStep)));
+	return safeTarget - next <= snapThreshold ? safeTarget : next;
+}
+/**
+* Computes exact SVG dash offset and spark head coordinates for a single
+* floating-point progress value so arc, head, and trailing dots stay aligned.
+*/
+function computeSmoothArcMetrics(displayPct, radius, center) {
+	const progress = clampProgress(displayPct);
+	const circumference = 2 * Math.PI * radius;
+	const dashOffset = circumference * (1 - progress / 100);
+	const headAngleDeg = -90 + progress / 100 * 360;
+	const headAngleRad = headAngleDeg * Math.PI / 180;
+	return {
+		progress,
+		circumference,
+		dashOffset,
+		headAngleDeg,
+		headAngleRad,
+		headX: center + Math.cos(headAngleRad) * radius,
+		headY: center + Math.sin(headAngleRad) * radius
+	};
 }
 // src/components/videoLoader/VideoLoaderWidget.tsx
 var RING_SIZE = 188;
@@ -19672,8 +19721,9 @@ function hexToRgba(hex, alpha) {
 * Generates subtle spark particles fanned behind the glowing arc head.
 */
 function buildSparkDots(progress) {
-	if (progress <= 1 || progress >= 100) return [];
+	if (progress <= .4 || progress >= 99.6) return [];
 	const headAngleDeg = -90 + progress / 100 * 360;
+	const edgeFade = Math.min(1, progress / 10) * Math.min(1, (100 - progress) / 6);
 	const dots = [];
 	for (let i = 1; i <= 16; i += 1) {
 		const rad = (headAngleDeg - i * 2.15) * Math.PI / 180;
@@ -19682,7 +19732,7 @@ function buildSparkDots(progress) {
 			cx: RING_CENTER + Math.cos(rad) * rOuter,
 			cy: RING_CENTER + Math.sin(rad) * rOuter,
 			r: i < 5 ? 1.75 : i < 10 ? 1.3 : .95,
-			opacity: Math.max(.08, .72 - i * .04)
+			opacity: Math.max(0, (.72 - i * .04) * edgeFade)
 		});
 	}
 	return dots;
@@ -19716,9 +19766,16 @@ var VideoLoaderWidget = () => {
 	const [folderNotice, setFolderNotice] = (0, import_react.useState)("");
 	const [folderNoticeIsIframe, setFolderNoticeIsIframe] = (0, import_react.useState)(false);
 	const [status, setStatus] = (0, import_react.useState)(() => createIdleVideoStatus());
+	const [displayProgress, setDisplayProgress] = (0, import_react.useState)(0);
+	const [showCompletedCheck, setShowCompletedCheck] = (0, import_react.useState)(false);
 	const [isDragging, setIsDragging] = (0, import_react.useState)(false);
 	const [dragPos, setDragPos] = (0, import_react.useState)(null);
 	const [viewportTick, setViewportTick] = (0, import_react.useState)(0);
+	const displayProgressRef = (0, import_react.useRef)(0);
+	const targetProgressRef = (0, import_react.useRef)(0);
+	const rafRef = (0, import_react.useRef)(null);
+	const lastFrameRef = (0, import_react.useRef)(0);
+	const completedHoldTimerRef = (0, import_react.useRef)(null);
 	const buttonRef = (0, import_react.useRef)(null);
 	const panelRef = (0, import_react.useRef)(null);
 	const urlInputRef = (0, import_react.useRef)(null);
@@ -19837,7 +19894,7 @@ var VideoLoaderWidget = () => {
 		setStatus((prev) => ({
 			...prev,
 			phase: "fetching",
-			progress: 8,
+			progress: 6,
 			bytesReceived: 0,
 			totalBytes: 0,
 			platform,
@@ -19870,7 +19927,7 @@ var VideoLoaderWidget = () => {
 					setStatus((prev) => ({
 						...prev,
 						phase: "downloading",
-						progress: 12,
+						progress: Math.max(prev.progress || 0, 10),
 						title: resolved.title || resolved.filename,
 						filename: resolved.filename,
 						platform: resolved.platform,
@@ -20091,12 +20148,77 @@ var VideoLoaderWidget = () => {
 	const isPaused = status.phase === "paused";
 	const isCompleted = status.phase === "completed";
 	const isError = status.phase === "error";
-	const pct = isCompleted ? 100 : Math.max(0, Math.min(99, Math.round(status.progress || 0)));
-	const dashOffset = RING_CIRCUMFERENCE * (1 - pct / 100);
-	const headAngleRad = (-90 + pct / 100 * 360) * Math.PI / 180;
-	const headX = RING_CENTER + Math.cos(headAngleRad) * RING_RADIUS;
-	const headY = RING_CENTER + Math.sin(headAngleRad) * RING_RADIUS;
-	const sparkDots = (0, import_react.useMemo)(() => buildSparkDots(pct), [pct]);
+	const rawTargetPct = isCompleted ? 100 : isError || status.phase === "idle" ? 0 : Math.max(0, Math.min(99, status.progress || 0));
+	(0, import_react.useEffect)(() => {
+		targetProgressRef.current = rawTargetPct;
+		if (completedHoldTimerRef.current !== null) {
+			window.clearTimeout(completedHoldTimerRef.current);
+			completedHoldTimerRef.current = null;
+		}
+		if (rawTargetPct === 0) {
+			if (rafRef.current !== null) {
+				window.cancelAnimationFrame(rafRef.current);
+				rafRef.current = null;
+			}
+			displayProgressRef.current = 0;
+			setDisplayProgress(0);
+			setShowCompletedCheck(false);
+			return;
+		}
+		if (!isCompleted) setShowCompletedCheck(false);
+		if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			displayProgressRef.current = rawTargetPct;
+			setDisplayProgress(rawTargetPct);
+			if (isCompleted) setShowCompletedCheck(true);
+			return;
+		}
+		const scheduleCompletedCheckIfReady = (value) => {
+			if (isCompleted && value >= 99.9 && completedHoldTimerRef.current === null) completedHoldTimerRef.current = window.setTimeout(() => {
+				completedHoldTimerRef.current = null;
+				setShowCompletedCheck(true);
+			}, 260);
+		};
+		if (displayProgressRef.current >= rawTargetPct) {
+			scheduleCompletedCheckIfReady(displayProgressRef.current);
+			return;
+		}
+		if (rafRef.current !== null) return;
+		lastFrameRef.current = performance.now();
+		const tick = (now) => {
+			const dtMs = Math.max(4, now - lastFrameRef.current);
+			lastFrameRef.current = now;
+			const target = targetProgressRef.current;
+			const next = stepAnimatedProgress(displayProgressRef.current, target, dtMs);
+			displayProgressRef.current = next;
+			setDisplayProgress(next);
+			if (next < target && target > 0) rafRef.current = window.requestAnimationFrame(tick);
+			else {
+				rafRef.current = null;
+				if (target >= 100 && next >= 99.9 && completedHoldTimerRef.current === null) completedHoldTimerRef.current = window.setTimeout(() => {
+					completedHoldTimerRef.current = null;
+					setShowCompletedCheck(true);
+				}, 260);
+			}
+		};
+		rafRef.current = window.requestAnimationFrame(tick);
+	}, [isCompleted, rawTargetPct]);
+	(0, import_react.useEffect)(() => {
+		return () => {
+			if (rafRef.current !== null) {
+				window.cancelAnimationFrame(rafRef.current);
+				rafRef.current = null;
+			}
+			if (completedHoldTimerRef.current !== null) {
+				window.clearTimeout(completedHoldTimerRef.current);
+				completedHoldTimerRef.current = null;
+			}
+		};
+	}, []);
+	const showCheck = isCompleted && showCompletedCheck;
+	const smoothPct = displayProgress;
+	const pct = showCheck ? 100 : Math.max(0, Math.min(100, Math.round(smoothPct)));
+	const { dashOffset, headX, headY } = (0, import_react.useMemo)(() => computeSmoothArcMetrics(smoothPct, RING_RADIUS, RING_CENTER), [smoothPct]);
+	const sparkDots = (0, import_react.useMemo)(() => buildSparkDots(smoothPct), [smoothPct]);
 	const activePlatform = urlInput.trim() && status.phase === "idle" ? detectMediaPlatform(/^[a-z]+:\/\//i.test(urlInput.trim()) ? urlInput.trim() : `https://${urlInput.trim()}`) : status.platform;
 	const isAudioPlatform = activePlatform === "suno";
 	const headerTitle = status.title && status.phase !== "idle" ? status.title : activePlatform !== "generic" && activePlatform !== "direct" ? PLATFORM_LABELS[activePlatform] : t.videoLoader.title;
@@ -20113,6 +20235,13 @@ var VideoLoaderWidget = () => {
 			}
 			case "paused": return t.videoLoader.subtitlePaused;
 			case "completed": {
+				if (smoothPct < 99.5) {
+					const tot = humanBytes(status.totalBytes);
+					return tot ? formatText(t.videoLoader.subtitleDownloading, {
+						received: humanBytes(Math.round(status.totalBytes * smoothPct / 100)) || "0 B",
+						total: tot
+					}) : t.videoLoader.subtitleDownloadingUnknown;
+				}
 				const tot = humanBytes(status.totalBytes);
 				return tot ? formatText(t.videoLoader.subtitleCompleted, { total: tot }) : t.videoLoader.subtitleCompletedSimple;
 			}
@@ -20125,7 +20254,7 @@ var VideoLoaderWidget = () => {
 			case "fetching": return t.videoLoader.statusFetching;
 			case "downloading": return t.videoLoader.statusDownloading;
 			case "paused": return t.videoLoader.statusPaused;
-			case "completed": return t.videoLoader.statusCompleted;
+			case "completed": return smoothPct < 99.5 ? t.videoLoader.statusDownloading : t.videoLoader.statusCompleted;
 			case "error": return t.videoLoader.statusError;
 			default: return t.videoLoader.statusReady;
 		}
@@ -20452,37 +20581,36 @@ var VideoLoaderWidget = () => {
 										stroke: trackStroke,
 										strokeWidth: RING_STROKE
 									}),
-									isCompleted && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+									showCheck && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 										cx: RING_CENTER,
 										cy: RING_CENTER,
 										r: 66,
 										fill: hexToRgba(accentTokens.accent, .1),
 										stroke: hexToRgba(accentTokens.accent, .3),
-										strokeWidth: 1.5
+										strokeWidth: 1.5,
+										className: "transition-opacity duration-300"
 									}),
-									pct > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+									smoothPct > .1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 										cx: RING_CENTER,
 										cy: RING_CENTER,
 										r: RING_RADIUS,
 										fill: "none",
 										stroke: "url(#vl-ring-grad)",
-										strokeWidth: isCompleted ? 6 : RING_STROKE,
+										strokeWidth: showCheck ? 6 : RING_STROKE,
 										strokeLinecap: "round",
 										strokeDasharray: RING_CIRCUMFERENCE,
 										strokeDashoffset: dashOffset,
 										transform: `rotate(-90 ${RING_CENTER} ${RING_CENTER})`,
-										filter: "url(#vl-ring-glow)",
-										style: { transition: "stroke-dashoffset 280ms ease-out" },
-										className: "motion-reduce:transition-none"
+										filter: "url(#vl-ring-glow)"
 									}),
-									!isCompleted && sparkDots.map((dot, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+									!showCheck && smoothPct < 99.5 && sparkDots.map((dot, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 										cx: dot.cx,
 										cy: dot.cy,
 										r: dot.r,
 										fill: ringEndHex,
 										opacity: dot.opacity
 									}, idx)),
-									pct > 0 && !isCompleted && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+									smoothPct > .2 && !showCheck && smoothPct < 99.5 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
 										filter: "url(#vl-ring-glow)",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 											cx: headX,
@@ -20500,14 +20628,14 @@ var VideoLoaderWidget = () => {
 								]
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "absolute inset-0 flex flex-col items-center justify-center pointer-events-none",
-								children: isCompleted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								children: showCheck ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									"data-testid": "videoloader-done-check",
 									style: {
 										backgroundColor: hexToRgba(accentTokens.accent, isDark ? .22 : .14),
 										borderColor: hexToRgba(accentTokens.accent, .55),
 										boxShadow: `0 0 28px ${hexToRgba(accentTokens.accent, .35)}`
 									},
-									className: "w-16 h-16 rounded-full border flex items-center justify-center",
+									className: "w-16 h-16 rounded-full border flex items-center justify-center transition-transform duration-300 scale-100",
 									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
 										className: "w-7 h-7",
 										strokeWidth: 2.5,
@@ -20533,7 +20661,7 @@ var VideoLoaderWidget = () => {
 								})] })
 							})]
 						}),
-						isCompleted && status.downloadId && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						showCheck && status.downloadId && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							"data-testid": "videoloader-show-file",
 							onClick: () => void showDownloadedFile(status.downloadId),
