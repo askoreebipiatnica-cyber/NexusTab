@@ -40,7 +40,6 @@ import {
 import {
   detectMediaPlatform,
   humanBytes,
-  sanitizeDownloadSubfolder,
 } from '../../utils/videoLoaderParser';
 import {
   clearSavedDownloadDirectoryHandle,
@@ -403,7 +402,6 @@ export const VideoLoaderWidget: React.FC = () => {
         updatedAt: Date.now(),
       }));
       try {
-        const cleanFolder = sanitizeDownloadSubfolder(cfg.downloadFolder);
         const dirHandle = customHandleRef.current ?? (await getSavedDownloadDirectoryHandle());
 
         // When the user selected a real OS folder via Explorer/Finder/Linux,
@@ -490,10 +488,10 @@ export const VideoLoaderWidget: React.FC = () => {
               }));
               return;
             }
-            // Fallback for hosts blocking extension-page fetch: open OS Save As dialog
+            // Fallback for hosts blocking extension-page fetch: open OS Save As dialog without forcing Downloads subfolder
             const fallbackRes = await startVideoLoaderDownload({
               url: target,
-              folder: cleanFolder,
+              folder: '',
               saveAs: true,
             });
             setStatus(fallbackRes);
@@ -501,17 +499,18 @@ export const VideoLoaderWidget: React.FC = () => {
           }
         }
 
+        // No OS directory handle granted yet: open native Save As dialog so user picks the exact path directly
         const res = await startVideoLoaderDownload({
           url: target,
-          folder: cleanFolder,
-          saveAs: false,
+          folder: '',
+          saveAs: true,
         });
         setStatus(res);
       } finally {
         actionLockRef.current = false;
       }
     },
-    [cfg.downloadFolder, urlInput]
+    [urlInput]
   );
 
   const handlePasteClipboard = useCallback(async () => {
@@ -582,9 +581,8 @@ export const VideoLoaderWidget: React.FC = () => {
     if (result.status === 'picked' && result.folderName) {
       customHandleRef.current = result.handle;
       setCustomFolderName(result.folderName);
-      updateVideoLoaderConfig({
-        downloadFolder: sanitizeDownloadSubfolder(result.folderName) || result.folderName,
-      });
+      // Do NOT mirror folderName into downloadFolder — never treat a chosen OS folder as a Downloads subfolder
+      updateVideoLoaderConfig({ downloadFolder: '' });
       return;
     }
     if (result.status === 'unsupported') {
@@ -607,7 +605,7 @@ export const VideoLoaderWidget: React.FC = () => {
     customHandleRef.current = null;
     setCustomFolderName('');
     await clearSavedDownloadDirectoryHandle();
-    updateVideoLoaderConfig({ downloadFolder: 'NexusTab' });
+    updateVideoLoaderConfig({ downloadFolder: '' });
   }, [updateVideoLoaderConfig]);
 
   // Dragging handlers when button is unlocked via Extension Settings
@@ -1071,9 +1069,7 @@ export const VideoLoaderWidget: React.FC = () => {
                           style={{ color: accentTokens.accent }}
                         />
                         <span className="truncate text-xs font-medium">
-                          {customFolderName
-                            ? customFolderName
-                            : `${t.videoLoader.defaultFolderPrefix} / ${cfg.downloadFolder || 'NexusTab'}`}
+                          {customFolderName || t.videoLoader.folderNotSelected}
                         </span>
                       </span>
                       <span

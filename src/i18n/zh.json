@@ -679,6 +679,7 @@
     "pickFolderBtn": "选择",
     "resetFolderAria": "重置为默认下载文件夹",
     "defaultFolderPrefix": "下载",
+    "folderNotSelected": "未选择",
     "folderPickerUnavailable": "需要在已安装的扩展中使用",
     "folderPickerIframeHint": "内嵌预览窗口无法打开系统文件夹选择器。",
     "openInNewTabBtn": "在新标签页打开",

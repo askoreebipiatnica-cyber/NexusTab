@@ -1,4 +1,4 @@
-import { $ as applySpeedDialItemsOrder, A as isSafePublicMediaUrl, At as resolveAccentTokens, B as disableLocalDpiProxy, C as safeJsonParse, Ct as resolveCurrencyCrossRate, D as stripProtectedWorkspaceItemsForStorage, Dt as ACCENT_PRESETS, E as saveLocalCache, Et as generateUniqueId, F as sanitizeRadioUrl, Ft as createDefaultMessengerDockConfig, G as compressImageFile, Gt as Lock, H as getLocalProxyStatus, Ht as getDictionary, It as createDefaultRadioConfig, J as SEARCH_ENGINES, Jt as Check, K as isSafeRasterDataUrl, Kt as ExternalLink, L as decryptWorkspaceItems, Lt as createDefaultVideoLoaderConfig, M as safeFilename, Mt as composeWallpaperBackgroundImage, N as sanitizeDownloadSubfolder, Nt as resolveAbstractThemeId, O as detectMediaPlatform, Ot as THEME_GALLERY_CARDS, P as isPublicHttpHostname, Pt as createDefaultAppState, Qt as __toESM, R as encryptWorkspaceItems, Rt as getDefaultPresetMessenger, S as readFastCacheState, St as reorderWorkspaces, T as saveAppState, Tt as sanitizeHttpUrl, U as normalizeDpiProtocol, Ut as getIntlLocaleForLanguage, V as enableLocalDpiProxy, Vt as formatText, W as sanitizeDpiPort, Wt as ShieldAlert, X as TRASH_WORKSPACE_ID, Xt as require_client, Yt as createLucideIcon, Z as WALLPAPER_PRESETS, Zt as require_react, _ as writeAutoBackupSilent, _t as isWorkspaceLocked, a as normalizeBookmarkUrlInput, at as emptyTrashWorkspace, b as loadLocalCache, bt as moveSpeedDialItemToWorkspace, c as hasChromeSyncStorage, ct as extractBookmarkFromFolder, d as AUTO_BACKUP_DEBOUNCE_MS, dt as filterTabsByQuery, et as applyWorkspacesOrder, f as disconnectAutoBackup, ft as findDuplicateTabIds, g as resumeAutoBackupPermissionAndWrite, h as pickAutoBackupFileAndWrite, ht as formatGeocodingRegionCountry, i as extractCleanHostname, it as deleteOrTrashSpeedDialItem, j as normalizeVideoInputUrl, jt as resolveConcreteTheme, k as humanBytes, kt as applyAtomicThemeSettings, l as pullFresherStateFromChromeSync, lt as extractDomain, m as isFileSystemBackupSupported, mt as formatCoordinatesShort, n as BrandLogo, nt as convertCurrencyAmount, o as suggestTitleFromUrl, ot as ensureTrashWorkspace, p as getAutoBackupInfo, pt as formatCleanDomain, q as applyThemeCssVariablesToDocument, qt as CircleAlert, r as SiteFavicon, rt as countryCodeToFlag, s as require_jsx_runtime, st as evaluateCalculatorBinary, t as NexusLogo, tt as convertCelsius, u as pushStateToChromeSync, ut as filterBookmarksByQuery, v as createEmptySkeletonAppState, vt as mapWmoCodeToCategory, w as sanitizeAppStateObject, wt as restoreItemFromTrash, x as parseAndSanitizeAppState, xt as reorderSpeedDialItems, y as loadAppState, yt as mergeItemsIntoFolder, z as LOCAL_PROXY_HOST, zt as SUPPORTED_LANGUAGES } from "./src-MMFzN9lh.js";
+import { $ as applySpeedDialItemsOrder, A as isSafePublicMediaUrl, At as resolveAccentTokens, B as disableLocalDpiProxy, C as safeJsonParse, Ct as resolveCurrencyCrossRate, D as stripProtectedWorkspaceItemsForStorage, Dt as ACCENT_PRESETS, E as saveLocalCache, Et as generateUniqueId, F as sanitizeRadioUrl, Ft as createDefaultMessengerDockConfig, G as compressImageFile, Gt as Lock, H as getLocalProxyStatus, Ht as getDictionary, It as createDefaultRadioConfig, J as SEARCH_ENGINES, Jt as Check, K as isSafeRasterDataUrl, Kt as ExternalLink, L as decryptWorkspaceItems, Lt as createDefaultVideoLoaderConfig, M as safeFilename, Mt as composeWallpaperBackgroundImage, N as sanitizeDownloadSubfolder, Nt as resolveAbstractThemeId, O as detectMediaPlatform, Ot as THEME_GALLERY_CARDS, P as isPublicHttpHostname, Pt as createDefaultAppState, Qt as __toESM, R as encryptWorkspaceItems, Rt as getDefaultPresetMessenger, S as readFastCacheState, St as reorderWorkspaces, T as saveAppState, Tt as sanitizeHttpUrl, U as normalizeDpiProtocol, Ut as getIntlLocaleForLanguage, V as enableLocalDpiProxy, Vt as formatText, W as sanitizeDpiPort, Wt as ShieldAlert, X as TRASH_WORKSPACE_ID, Xt as require_client, Yt as createLucideIcon, Z as WALLPAPER_PRESETS, Zt as require_react, _ as writeAutoBackupSilent, _t as isWorkspaceLocked, a as normalizeBookmarkUrlInput, at as emptyTrashWorkspace, b as loadLocalCache, bt as moveSpeedDialItemToWorkspace, c as hasChromeSyncStorage, ct as extractBookmarkFromFolder, d as AUTO_BACKUP_DEBOUNCE_MS, dt as filterTabsByQuery, et as applyWorkspacesOrder, f as disconnectAutoBackup, ft as findDuplicateTabIds, g as resumeAutoBackupPermissionAndWrite, h as pickAutoBackupFileAndWrite, ht as formatGeocodingRegionCountry, i as extractCleanHostname, it as deleteOrTrashSpeedDialItem, j as normalizeVideoInputUrl, jt as resolveConcreteTheme, k as humanBytes, kt as applyAtomicThemeSettings, l as pullFresherStateFromChromeSync, lt as extractDomain, m as isFileSystemBackupSupported, mt as formatCoordinatesShort, n as BrandLogo, nt as convertCurrencyAmount, o as suggestTitleFromUrl, ot as ensureTrashWorkspace, p as getAutoBackupInfo, pt as formatCleanDomain, q as applyThemeCssVariablesToDocument, qt as CircleAlert, r as SiteFavicon, rt as countryCodeToFlag, s as require_jsx_runtime, st as evaluateCalculatorBinary, t as NexusLogo, tt as convertCelsius, u as pushStateToChromeSync, ut as filterBookmarksByQuery, v as createEmptySkeletonAppState, vt as mapWmoCodeToCategory, w as sanitizeAppStateObject, wt as restoreItemFromTrash, x as parseAndSanitizeAppState, xt as reorderSpeedDialItems, y as loadAppState, yt as mergeItemsIntoFolder, z as LOCAL_PROXY_HOST, zt as SUPPORTED_LANGUAGES } from "./src-BqjsvDZL.js";
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -8959,21 +8959,13 @@ var VL_FS_DIR_KEY = "downloadDir";
 var VL_FOLDER_CHANGED_EVENT = "nexus-vl-folder-changed";
 /**
 * Returns progressively simpler options for showDirectoryPicker() so browsers
-* that reject `id` or `startIn: 'downloads'` still open the native OS Explorer.
+* remember the user's exact last chosen directory without forcing Downloads.
 */
 function buildDirectoryPickerOptionSequence() {
-	return [
-		{
-			mode: "readwrite",
-			id: "nexustab-videoloader-folder",
-			startIn: "downloads"
-		},
-		{
-			mode: "readwrite",
-			startIn: "downloads"
-		},
-		{ mode: "readwrite" }
-	];
+	return [{
+		mode: "readwrite",
+		id: "nexustab-videoloader-folder"
+	}, { mode: "readwrite" }];
 }
 /**
 * Generates a collision-free filename within a directory (e.g. "clip (1).mp4").
@@ -10979,7 +10971,7 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 																const result = await pickDownloadFolderWithOsDialog();
 																if (result.status === "picked" && result.folderName) {
 																	setVlCustomFolderName(result.folderName);
-																	updateVideoLoaderConfig({ downloadFolder: sanitizeDownloadSubfolder(result.folderName) || result.folderName });
+																	updateVideoLoaderConfig({ downloadFolder: "" });
 																} else if (result.status === "unsupported") {
 																	if (result.reason === "iframe_blocked") {
 																		setVlFolderNotice(t.videoLoader.folderPickerIframeHint);
@@ -11000,7 +10992,7 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 																}),
 																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 																	className: "truncate text-xs font-medium",
-																	children: vlCustomFolderName ? vlCustomFolderName : `${t.videoLoader.defaultFolderPrefix} / ${vlCfg.downloadFolder || "NexusTab"}`
+																	children: vlCustomFolderName || t.videoLoader.folderNotSelected
 																}),
 																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 																	style: {
@@ -11021,7 +11013,7 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 																setVlFolderNotice("");
 																setVlFolderNoticeIsIframe(false);
 																await clearSavedDownloadDirectoryHandle();
-																updateVideoLoaderConfig({ downloadFolder: "NexusTab" });
+																updateVideoLoaderConfig({ downloadFolder: "" });
 															},
 															style: {
 																backgroundColor: "var(--surface-input)",
@@ -19904,7 +19896,6 @@ var VideoLoaderWidget = () => {
 			updatedAt: Date.now()
 		}));
 		try {
-			const cleanFolder = sanitizeDownloadSubfolder(cfg.downloadFolder);
 			const dirHandle = customHandleRef.current ?? await getSavedDownloadDirectoryHandle();
 			if (dirHandle && isVideoLoaderExtensionRuntime()) {
 				if (await ensureDirectoryWritePermission(dirHandle)) {
@@ -19981,7 +19972,7 @@ var VideoLoaderWidget = () => {
 					}
 					const fallbackRes = await startVideoLoaderDownload({
 						url: target,
-						folder: cleanFolder,
+						folder: "",
 						saveAs: true
 					});
 					setStatus(fallbackRes);
@@ -19990,14 +19981,14 @@ var VideoLoaderWidget = () => {
 			}
 			const res = await startVideoLoaderDownload({
 				url: target,
-				folder: cleanFolder,
-				saveAs: false
+				folder: "",
+				saveAs: true
 			});
 			setStatus(res);
 		} finally {
 			actionLockRef.current = false;
 		}
-	}, [cfg.downloadFolder, urlInput]);
+	}, [urlInput]);
 	const handlePasteClipboard = (0, import_react.useCallback)(async () => {
 		try {
 			const text = await navigator.clipboard?.readText?.();
@@ -20076,7 +20067,7 @@ var VideoLoaderWidget = () => {
 		if (result.status === "picked" && result.folderName) {
 			customHandleRef.current = result.handle;
 			setCustomFolderName(result.folderName);
-			updateVideoLoaderConfig({ downloadFolder: sanitizeDownloadSubfolder(result.folderName) || result.folderName });
+			updateVideoLoaderConfig({ downloadFolder: "" });
 			return;
 		}
 		if (result.status === "unsupported") {
@@ -20096,7 +20087,7 @@ var VideoLoaderWidget = () => {
 		customHandleRef.current = null;
 		setCustomFolderName("");
 		await clearSavedDownloadDirectoryHandle();
-		updateVideoLoaderConfig({ downloadFolder: "NexusTab" });
+		updateVideoLoaderConfig({ downloadFolder: "" });
 	}, [updateVideoLoaderConfig]);
 	const handlePointerDown = (e) => {
 		if (isPinned || e.button !== 0 || !e.isPrimary) return;
@@ -20413,7 +20404,7 @@ var VideoLoaderWidget = () => {
 												style: { color: accentTokens.accent }
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: "truncate text-xs font-medium",
-												children: customFolderName ? customFolderName : `${t.videoLoader.defaultFolderPrefix} / ${cfg.downloadFolder || "NexusTab"}`
+												children: customFolderName || t.videoLoader.folderNotSelected
 											})]
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											style: {

@@ -679,6 +679,7 @@
     "pickFolderBtn": "Elegir",
     "resetFolderAria": "Restablecer carpeta Descargas",
     "defaultFolderPrefix": "Descargas",
+    "folderNotSelected": "No seleccionada",
     "folderPickerUnavailable": "Disponible en la extensión instalada",
     "folderPickerIframeHint": "El explorador se bloquea en la vista previa integrada.",
     "openInNewTabBtn": "Abrir en nueva pestaña",

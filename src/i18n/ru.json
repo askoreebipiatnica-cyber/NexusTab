@@ -679,6 +679,7 @@
     "pickFolderBtn": "Выбрать",
     "resetFolderAria": "Сбросить папку по умолчанию",
     "defaultFolderPrefix": "Загрузки",
+    "folderNotSelected": "Не выбрана",
     "folderPickerUnavailable": "Выбор папки работает в установленном расширении",
     "folderPickerIframeHint": "Внутри встроенного окна браузер блокирует проводник.",
     "openInNewTabBtn": "Открыть в новой вкладке",

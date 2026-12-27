@@ -76,7 +76,6 @@ import {
   parseImportFileContent,
 } from '../../import/importers';
 import { stripProtectedWorkspaceItemsForStorage } from '../../platform/storage';
-import { sanitizeDownloadSubfolder } from '../../utils/videoLoaderParser';
 import {
   clearSavedDownloadDirectoryHandle,
   getSavedDownloadDirectoryHandle,
@@ -2366,11 +2365,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   const result = await pickDownloadFolderWithOsDialog();
                                   if (result.status === 'picked' && result.folderName) {
                                     setVlCustomFolderName(result.folderName);
-                                    updateVideoLoaderConfig({
-                                      downloadFolder:
-                                        sanitizeDownloadSubfolder(result.folderName) ||
-                                        result.folderName,
-                                    });
+                                    updateVideoLoaderConfig({ downloadFolder: '' });
                                   } else if (result.status === 'unsupported') {
                                     if (result.reason === 'iframe_blocked') {
                                       setVlFolderNotice(t.videoLoader.folderPickerIframeHint);
@@ -2394,9 +2389,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   style={{ color: 'var(--accent)' }}
                                 />
                                 <span className="truncate text-xs font-medium">
-                                  {vlCustomFolderName
-                                    ? vlCustomFolderName
-                                    : `${t.videoLoader.defaultFolderPrefix} / ${vlCfg.downloadFolder || 'NexusTab'}`}
+                                  {vlCustomFolderName || t.videoLoader.folderNotSelected}
                                 </span>
                                 <span
                                   style={{
@@ -2419,7 +2412,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                     setVlFolderNotice('');
                                     setVlFolderNoticeIsIframe(false);
                                     await clearSavedDownloadDirectoryHandle();
-                                    updateVideoLoaderConfig({ downloadFolder: 'NexusTab' });
+                                    updateVideoLoaderConfig({ downloadFolder: '' });
                                   }}
                                   style={{
                                     backgroundColor: 'var(--surface-input)',

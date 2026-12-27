@@ -679,6 +679,7 @@
     "pickFolderBtn": "Wählen",
     "resetFolderAria": "Auf Standard-Downloads zurücksetzen",
     "defaultFolderPrefix": "Downloads",
+    "folderNotSelected": "Nicht gewählt",
     "folderPickerUnavailable": "Ordnerwahl ist in der installierten Erweiterung verfügbar",
     "folderPickerIframeHint": "Der Dateidialog wird in der eingebetteten Vorschau blockiert.",
     "openInNewTabBtn": "In neuem Tab öffnen",

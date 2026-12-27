@@ -679,6 +679,7 @@
     "pickFolderBtn": "Browse",
     "resetFolderAria": "Reset to default Downloads folder",
     "defaultFolderPrefix": "Downloads",
+    "folderNotSelected": "Not selected",
     "folderPickerUnavailable": "Folder picker requires the installed extension",
     "folderPickerIframeHint": "The browser blocks Explorer inside an embedded preview.",
     "openInNewTabBtn": "Open in new tab",

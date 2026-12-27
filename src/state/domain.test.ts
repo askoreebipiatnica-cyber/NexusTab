@@ -6132,25 +6132,31 @@ test('MV3 New Tab sender authorization allows extension tabs while blocking exte
   assert.equal(sanitized.includes('..'), false);
   assert.equal(sanitized.includes('/'), false);
 
-  // Progressive showDirectoryPicker option fallbacks for Chromium compatibility
+  // Progressive showDirectoryPicker option fallbacks without forcing Downloads
   const optionLadder = buildDirectoryPickerOptionSequence();
-  assert.equal(optionLadder.length, 3);
+  assert.equal(optionLadder.length, 2);
   assert.deepEqual(optionLadder[0], {
     mode: 'readwrite',
     id: 'nexustab-videoloader-folder',
-    startIn: 'downloads',
   });
-  assert.deepEqual(optionLadder[1], {
-    mode: 'readwrite',
-    startIn: 'downloads',
-  });
-  assert.deepEqual(optionLadder[2], { mode: 'readwrite' });
+  assert.deepEqual(optionLadder[1], { mode: 'readwrite' });
 
   for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
     const dict = getDictionary(lang);
     assert.ok(dict.videoLoader.folderPickerIframeHint.length > 0);
     assert.ok(dict.videoLoader.openInNewTabBtn.length > 0);
+    assert.ok(dict.videoLoader.folderNotSelected.length > 0);
   }
+  const vlUi = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/videoLoader/VideoLoaderWidget.tsx'),
+    'utf-8'
+  );
+  const settingsUi = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/settings/SettingsModal.tsx'),
+    'utf-8'
+  );
+  assert.equal(vlUi.includes('defaultFolderPrefix'), false);
+  assert.equal(settingsUi.includes('defaultFolderPrefix'), false);
 });
 
 test('VideoLoader smooth ring animator glides monotonically without teleporting and keeps arc/head coordinates synchronized', () => {

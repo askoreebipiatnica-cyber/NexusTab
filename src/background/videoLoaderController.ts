@@ -624,7 +624,7 @@ export class VideoLoaderController {
     }
     const cleanFolder = sanitizeDownloadSubfolder(folder);
     const cleanName = safeFilename(suggestedName, isDirectAudioUrl(mediaUrl) ? '.mp3' : '.mp4');
-    const relativePath = cleanFolder ? `${cleanFolder}/${cleanName}` : cleanName;
+    const relativePath = !saveAs && cleanFolder ? `${cleanFolder}/${cleanName}` : cleanName;
 
     const downloadId = await new Promise<number>((resolve, reject) => {
       try {

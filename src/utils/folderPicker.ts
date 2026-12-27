@@ -26,18 +26,13 @@ interface WindowWithDirectoryPicker {
 
 /**
  * Returns progressively simpler options for showDirectoryPicker() so browsers
- * that reject `id` or `startIn: 'downloads'` still open the native OS Explorer.
+ * remember the user's exact last chosen directory without forcing Downloads.
  */
 export function buildDirectoryPickerOptionSequence(): DirectoryPickerOptions[] {
   return [
     {
       mode: 'readwrite',
       id: 'nexustab-videoloader-folder',
-      startIn: 'downloads',
-    },
-    {
-      mode: 'readwrite',
-      startIn: 'downloads',
     },
     {
       mode: 'readwrite',
