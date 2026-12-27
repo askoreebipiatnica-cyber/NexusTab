@@ -1357,7 +1357,7 @@ function registerBackgroundListeners(): void {
         .resolveAndDownload({
           url: rawUrl,
           folder: typeof rawFolder === 'string' ? rawFolder : '',
-          saveAs: Boolean(rawSaveAs),
+          saveAs: typeof rawSaveAs === 'boolean' ? rawSaveAs : undefined,
         })
         .then((status) => {
           try {

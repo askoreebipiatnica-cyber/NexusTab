@@ -680,6 +680,7 @@
     "resetFolderAria": "Réinitialiser le dossier Téléchargements",
     "defaultFolderPrefix": "Téléchargements",
     "folderNotSelected": "Non sélectionné",
+    "folderSelectPrompt": "Choisir le dossier",
     "folderPickerUnavailable": "Disponible dans l'extension installée",
     "folderPickerIframeHint": "L'explorateur est bloqué dans l'aperçu intégré.",
     "openInNewTabBtn": "Ouvrir dans un nouvel onglet",

@@ -242,4 +242,23 @@ export function openExtensionShortcutsPage(): boolean {
   return false;
 }
 
+export function openBrowserDownloadSettingsPage(): boolean {
+  const g = globalThis as unknown as {
+    chrome?: {
+      tabs?: {
+        create?: (createProperties: Record<string, unknown>, callback?: () => void) => void;
+      };
+    };
+  };
+  if (g.chrome?.tabs && typeof g.chrome.tabs.create === 'function') {
+    try {
+      g.chrome.tabs.create({ url: 'chrome://settings/downloads' });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
-  Check,
   ClipboardPaste,
   Download,
   Film,
@@ -30,34 +29,20 @@ import {
   isVideoLoaderExtensionRuntime,
   pauseVideoLoaderDownload,
   removeDownloadedHistoryFile,
-  resolveVideoLoaderMedia,
   resumeVideoLoaderDownload,
   showDownloadedFile,
   startVideoLoaderDownload,
-  streamMediaToDirectoryHandle,
   subscribeVideoLoaderStatus,
 } from '../../services/videoLoaderService';
 import {
   detectMediaPlatform,
   humanBytes,
 } from '../../utils/videoLoaderParser';
-import {
-  clearSavedDownloadDirectoryHandle,
-  ensureDirectoryWritePermission,
-  getSavedDownloadDirectoryHandle,
-  pickDownloadFolderWithOsDialog,
-  VL_FOLDER_CHANGED_EVENT,
-} from '../../utils/folderPicker';
-import {
-  computeSmoothArcMetrics,
-  stepAnimatedProgress,
-} from '../../utils/progressAnimator';
+import { openDownloadFolderSettings } from '../../utils/folderPicker';
+import { ProgressRing } from './ProgressRing';
 
 const RING_SIZE = 188;
 const RING_STROKE = 5;
-const RING_RADIUS = (RING_SIZE - 28) / 2;
-const RING_CENTER = RING_SIZE / 2;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 const PLATFORM_LABELS: Record<string, string> = {
   tiktok: 'TikTok',
@@ -123,34 +108,6 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
 }
 
-/**
- * Generates subtle spark particles fanned behind the glowing arc head.
- */
-function buildSparkDots(progress: number): Array<{
-  cx: number;
-  cy: number;
-  r: number;
-  opacity: number;
-}> {
-  if (progress <= 0.4 || progress >= 99.6) return [];
-  const headAngleDeg = -90 + (progress / 100) * 360;
-  const edgeFade = Math.min(1, progress / 10) * Math.min(1, (100 - progress) / 6);
-  const dots: Array<{ cx: number; cy: number; r: number; opacity: number }> = [];
-  for (let i = 1; i <= 16; i += 1) {
-    const trailAngleDeg = headAngleDeg - i * 2.15;
-    const rad = (trailAngleDeg * Math.PI) / 180;
-    const radialJitter = ((i * 7) % 5) - 2;
-    const rOuter = RING_RADIUS + radialJitter * 3.1;
-    dots.push({
-      cx: RING_CENTER + Math.cos(rad) * rOuter,
-      cy: RING_CENTER + Math.sin(rad) * rOuter,
-      r: i < 5 ? 1.75 : i < 10 ? 1.3 : 0.95,
-      opacity: Math.max(0, (0.72 - i * 0.04) * edgeFade),
-    });
-  }
-  return dots;
-}
-
 function isSameStatusSnapshot(
   prev: VideoDownloadStatus,
   next: VideoDownloadStatus
@@ -203,31 +160,18 @@ export const VideoLoaderWidget: React.FC = () => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [urlInput, setUrlInput] = useState<string>('');
-  const [customFolderName, setCustomFolderName] = useState<string>('');
   const [folderNotice, setFolderNotice] = useState<string>('');
-  const [folderNoticeIsIframe, setFolderNoticeIsIframe] = useState<boolean>(false);
   const [status, setStatus] = useState<VideoDownloadStatus>(() =>
     createIdleVideoStatus()
   );
-  const [displayProgress, setDisplayProgress] = useState<number>(0);
   const [showCompletedCheck, setShowCompletedCheck] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [viewportTick, setViewportTick] = useState<number>(0);
 
-  const displayProgressRef = useRef<number>(0);
-  const targetProgressRef = useRef<number>(0);
-  const rafRef = useRef<number | null>(null);
-  const lastFrameRef = useRef<number>(0);
-  const completedHoldTimerRef = useRef<number | null>(null);
-
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const urlInputRef = useRef<HTMLInputElement | null>(null);
-  const streamAbortRef = useRef<AbortController | null>(null);
-  const streamPausedRef = useRef<boolean>(false);
-  const streamResumeWaitersRef = useRef<Array<() => void>>([]);
-  const customHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
   const dragOriginRef = useRef<{
     pointerId: number;
     startX: number;
@@ -239,24 +183,6 @@ export const VideoLoaderWidget: React.FC = () => {
   const dragPosRef = useRef<{ x: number; y: number } | null>(null);
   const suppressClickRef = useRef<boolean>(false);
   const actionLockRef = useRef<boolean>(false);
-
-  // Sync saved real OS directory handle (IndexedDB) across widget & Extension Settings
-  useEffect(() => {
-    let active = true;
-    const syncHandle = () => {
-      void getSavedDownloadDirectoryHandle().then((h) => {
-        if (!active) return;
-        customHandleRef.current = h;
-        setCustomFolderName(h?.name || '');
-      });
-    };
-    syncHandle();
-    window.addEventListener(VL_FOLDER_CHANGED_EVENT, syncHandle);
-    return () => {
-      active = false;
-      window.removeEventListener(VL_FOLDER_CHANGED_EVENT, syncHandle);
-    };
-  }, []);
 
   // Throttle window resize clamping to animation frames
   useEffect(() => {
@@ -321,7 +247,7 @@ export const VideoLoaderWidget: React.FC = () => {
           return isSameStatusSnapshot(prev, next) ? prev : next;
         });
       });
-    }, 650);
+    }, 150);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -402,108 +328,11 @@ export const VideoLoaderWidget: React.FC = () => {
         updatedAt: Date.now(),
       }));
       try {
-        const dirHandle = customHandleRef.current ?? (await getSavedDownloadDirectoryHandle());
-
-        // When the user selected a real OS folder via Explorer/Finder/Linux,
-        // stream the downloaded file straight into that exact directory.
-        if (dirHandle && isVideoLoaderExtensionRuntime()) {
-          const allowed = await ensureDirectoryWritePermission(dirHandle);
-          if (allowed) {
-            const resolved = await resolveVideoLoaderMedia(target);
-            if (!resolved.ok || !resolved.mediaUrl) {
-              setStatus((prev) => ({
-                ...prev,
-                phase: 'error',
-                progress: 0,
-                platform: resolved.platform || platform,
-                errorCode: resolved.errorCode || 'NO_DIRECT_FILE',
-                errorDetail: resolved.errorDetail,
-                updatedAt: Date.now(),
-              }));
-              return;
-            }
-
-            const abortCtrl = new AbortController();
-            streamAbortRef.current = abortCtrl;
-            streamPausedRef.current = false;
-            setStatus((prev) => ({
-              ...prev,
-              phase: 'downloading',
-              progress: Math.max(prev.progress || 0, 10),
-              title: resolved.title || resolved.filename,
-              filename: resolved.filename,
-              platform: resolved.platform,
-              updatedAt: Date.now(),
-            }));
-
-            const streamed = await streamMediaToDirectoryHandle(
-              dirHandle,
-              resolved.mediaUrl,
-              resolved.filename,
-              {
-                signal: abortCtrl.signal,
-                waitWhilePaused: () => {
-                  if (!streamPausedRef.current) return Promise.resolve();
-                  return new Promise<void>((resolve) => {
-                    streamResumeWaitersRef.current.push(resolve);
-                  });
-                },
-                onProgress: (received, total, progress) => {
-                  setStatus((prev) => ({
-                    ...prev,
-                    phase: streamPausedRef.current ? 'paused' : 'downloading',
-                    bytesReceived: received,
-                    totalBytes: total,
-                    progress,
-                    updatedAt: Date.now(),
-                  }));
-                },
-              }
-            );
-            streamAbortRef.current = null;
-            streamPausedRef.current = false;
-            streamResumeWaitersRef.current.splice(0).forEach((fn) => fn());
-
-            if (streamed.ok) {
-              setStatus((prev) => ({
-                ...prev,
-                phase: 'completed',
-                progress: 100,
-                filename: streamed.filename,
-                bytesReceived: streamed.bytes,
-                totalBytes: streamed.bytes,
-                downloadId: null,
-                errorCode: null,
-                updatedAt: Date.now(),
-              }));
-              return;
-            }
-            if (streamed.reason === 'cancelled') {
-              setStatus((prev) => ({
-                ...prev,
-                phase: 'idle',
-                progress: 0,
-                errorCode: null,
-                updatedAt: Date.now(),
-              }));
-              return;
-            }
-            // Fallback for hosts blocking extension-page fetch: open OS Save As dialog without forcing Downloads subfolder
-            const fallbackRes = await startVideoLoaderDownload({
-              url: target,
-              folder: '',
-              saveAs: true,
-            });
-            setStatus(fallbackRes);
-            return;
-          }
-        }
-
-        // No OS directory handle granted yet: open native Save As dialog so user picks the exact path directly
+        // Write-only native browser download: saves directly to the folder
+        // configured in browser download settings (no Downloads subfolder, no folder-read prompts).
         const res = await startVideoLoaderDownload({
           url: target,
           folder: '',
-          saveAs: true,
         });
         setStatus(res);
       } finally {
@@ -526,17 +355,6 @@ export const VideoLoaderWidget: React.FC = () => {
   }, []);
 
   const handleTogglePauseResume = useCallback(async () => {
-    if (streamAbortRef.current) {
-      if (status.phase === 'downloading') {
-        streamPausedRef.current = true;
-        setStatus((prev) => ({ ...prev, phase: 'paused', updatedAt: Date.now() }));
-      } else if (status.phase === 'paused') {
-        streamPausedRef.current = false;
-        streamResumeWaitersRef.current.splice(0).forEach((fn) => fn());
-        setStatus((prev) => ({ ...prev, phase: 'downloading', updatedAt: Date.now() }));
-      }
-      return;
-    }
     if (actionLockRef.current) return;
     actionLockRef.current = true;
     try {
@@ -556,14 +374,6 @@ export const VideoLoaderWidget: React.FC = () => {
   }, [status.phase]);
 
   const handleCancel = useCallback(async () => {
-    if (streamAbortRef.current) {
-      streamPausedRef.current = false;
-      streamResumeWaitersRef.current.splice(0).forEach((fn) => fn());
-      streamAbortRef.current.abort();
-      streamAbortRef.current = null;
-      setStatus((prev) => ({ ...prev, phase: 'idle', progress: 0, errorCode: null }));
-      return;
-    }
     if (actionLockRef.current) return;
     actionLockRef.current = true;
     try {
@@ -574,39 +384,13 @@ export const VideoLoaderWidget: React.FC = () => {
     }
   }, []);
 
-  const handlePickDownloadFolder = useCallback(async () => {
+  const handlePickDownloadFolder = useCallback(() => {
     setFolderNotice('');
-    setFolderNoticeIsIframe(false);
-    const result = await pickDownloadFolderWithOsDialog();
-    if (result.status === 'picked' && result.folderName) {
-      customHandleRef.current = result.handle;
-      setCustomFolderName(result.folderName);
-      // Do NOT mirror folderName into downloadFolder — never treat a chosen OS folder as a Downloads subfolder
-      updateVideoLoaderConfig({ downloadFolder: '' });
-      return;
+    const result = openDownloadFolderSettings();
+    if (result === 'unavailable') {
+      setFolderNotice(t.videoLoader.folderPickerUnavailable);
     }
-    if (result.status === 'unsupported') {
-      if (result.reason === 'iframe_blocked') {
-        setFolderNotice(t.videoLoader.folderPickerIframeHint);
-        setFolderNoticeIsIframe(true);
-      } else {
-        setFolderNotice(t.videoLoader.folderPickerUnavailable);
-      }
-    }
-  }, [
-    t.videoLoader.folderPickerIframeHint,
-    t.videoLoader.folderPickerUnavailable,
-    updateVideoLoaderConfig,
-  ]);
-
-  const handleResetDownloadFolder = useCallback(async () => {
-    setFolderNotice('');
-    setFolderNoticeIsIframe(false);
-    customHandleRef.current = null;
-    setCustomFolderName('');
-    await clearSavedDownloadDirectoryHandle();
-    updateVideoLoaderConfig({ downloadFolder: '' });
-  }, [updateVideoLoaderConfig]);
+  }, [t.videoLoader.folderPickerUnavailable]);
 
   // Dragging handlers when button is unlocked via Extension Settings
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -670,119 +454,23 @@ export const VideoLoaderWidget: React.FC = () => {
   const isCompleted = status.phase === 'completed';
   const isError = status.phase === 'error';
 
-  const rawTargetPct = isCompleted
+  useEffect(() => {
+    if (status.phase !== 'completed') {
+      setShowCompletedCheck(false);
+    }
+  }, [status.phase]);
+
+  const handleSweepComplete = useCallback(() => {
+    setShowCompletedCheck(true);
+  }, []);
+
+  const showCheck = isCompleted && showCompletedCheck;
+  const ringTargetPct = isCompleted
     ? 100
     : isError || status.phase === 'idle'
       ? 0
       : Math.max(0, Math.min(99, status.progress || 0));
-
-  useEffect(() => {
-    targetProgressRef.current = rawTargetPct;
-
-    if (completedHoldTimerRef.current !== null) {
-      window.clearTimeout(completedHoldTimerRef.current);
-      completedHoldTimerRef.current = null;
-    }
-
-    // Immediate reset when returning to idle or error
-    if (rawTargetPct === 0) {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      displayProgressRef.current = 0;
-      setDisplayProgress(0);
-      setShowCompletedCheck(false);
-      return;
-    }
-
-    // Entering a non-completed phase clears the checkmark immediately
-    if (!isCompleted) {
-      setShowCompletedCheck(false);
-    }
-
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReducedMotion) {
-      displayProgressRef.current = rawTargetPct;
-      setDisplayProgress(rawTargetPct);
-      if (isCompleted) {
-        setShowCompletedCheck(true);
-      }
-      return;
-    }
-
-    const scheduleCompletedCheckIfReady = (value: number) => {
-      if (isCompleted && value >= 99.9 && completedHoldTimerRef.current === null) {
-        completedHoldTimerRef.current = window.setTimeout(() => {
-          completedHoldTimerRef.current = null;
-          setShowCompletedCheck(true);
-        }, 260);
-      }
-    };
-
-    // Already at target (e.g. re-opening completed widget)
-    if (displayProgressRef.current >= rawTargetPct) {
-      scheduleCompletedCheckIfReady(displayProgressRef.current);
-      return;
-    }
-
-    if (rafRef.current !== null) {
-      return;
-    }
-
-    lastFrameRef.current = performance.now();
-    const tick = (now: number) => {
-      const dtMs = Math.max(4, now - lastFrameRef.current);
-      lastFrameRef.current = now;
-      const target = targetProgressRef.current;
-      const next = stepAnimatedProgress(displayProgressRef.current, target, dtMs);
-      displayProgressRef.current = next;
-      setDisplayProgress(next);
-
-      if (next < target && target > 0) {
-        rafRef.current = window.requestAnimationFrame(tick);
-      } else {
-        rafRef.current = null;
-        if (target >= 100 && next >= 99.9 && completedHoldTimerRef.current === null) {
-          completedHoldTimerRef.current = window.setTimeout(() => {
-            completedHoldTimerRef.current = null;
-            setShowCompletedCheck(true);
-          }, 260);
-        }
-      }
-    };
-
-    rafRef.current = window.requestAnimationFrame(tick);
-  }, [isCompleted, rawTargetPct]);
-
-  useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      if (completedHoldTimerRef.current !== null) {
-        window.clearTimeout(completedHoldTimerRef.current);
-        completedHoldTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  const showCheck = isCompleted && showCompletedCheck;
-  const smoothPct = displayProgress;
-  const pct = showCheck
-    ? 100
-    : Math.max(0, Math.min(100, Math.round(smoothPct)));
-  const arcMetrics = useMemo(
-    () => computeSmoothArcMetrics(smoothPct, RING_RADIUS, RING_CENTER),
-    [smoothPct]
-  );
-  const { dashOffset, headX, headY } = arcMetrics;
-  const sparkDots = useMemo(() => buildSparkDots(smoothPct), [smoothPct]);
+  const capsulePct = Math.max(0, Math.min(99, Math.round(status.progress || 0)));
 
   const activePlatform =
     urlInput.trim() && status.phase === 'idle'
@@ -818,14 +506,8 @@ export const VideoLoaderWidget: React.FC = () => {
       case 'paused':
         return t.videoLoader.subtitlePaused;
       case 'completed': {
-        if (smoothPct < 99.5) {
-          const tot = humanBytes(status.totalBytes);
-          return tot
-            ? formatText(t.videoLoader.subtitleDownloading, {
-                received: humanBytes(Math.round((status.totalBytes * smoothPct) / 100)) || '0 B',
-                total: tot,
-              })
-            : t.videoLoader.subtitleDownloadingUnknown;
+        if (!showCompletedCheck) {
+          return t.videoLoader.subtitleDownloadingUnknown;
         }
         const tot = humanBytes(status.totalBytes);
         return tot
@@ -848,9 +530,7 @@ export const VideoLoaderWidget: React.FC = () => {
       case 'paused':
         return t.videoLoader.statusPaused;
       case 'completed':
-        return smoothPct < 99.5
-          ? t.videoLoader.statusDownloading
-          : t.videoLoader.statusCompleted;
+        return t.videoLoader.statusCompleted;
       case 'error':
         return t.videoLoader.statusError;
       default:
@@ -878,7 +558,6 @@ export const VideoLoaderWidget: React.FC = () => {
     ? activePos.y < (settingsOpen ? 310 : 430)
     : false;
 
-  const trackStroke = isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(15, 23, 42, 0.12)';
   const accentGlowSoft = hexToRgba(accentTokens.accent, isDark ? 0.24 : 0.16);
   const accentGlowFaint = hexToRgba(accentTokens.accent, isDark ? 0.06 : 0.04);
 
@@ -914,7 +593,7 @@ export const VideoLoaderWidget: React.FC = () => {
             aria-hidden="true"
             style={{
               background:
-                pct > 0 || isCompleted
+                isBusy || isPaused || isCompleted
                   ? `radial-gradient(circle at 54% 48%, ${accentGlowSoft} 0%, ${accentGlowFaint} 44%, transparent 74%)`
                   : 'none',
             }}
@@ -1039,7 +718,7 @@ export const VideoLoaderWidget: React.FC = () => {
                   {t.videoLoader.settingsTitle}
                 </div>
 
-                {/* Download Folder Selector — clicking opens native OS Explorer / Finder / Linux */}
+                {/* Download Folder Selector — opens native browser download settings (zero folder-read permissions) */}
                 <div className="space-y-1.5">
                   <div
                     className="block text-[11px] font-medium"
@@ -1051,14 +730,12 @@ export const VideoLoaderWidget: React.FC = () => {
                     <button
                       type="button"
                       data-testid="videoloader-pick-folder"
-                      onClick={() => void handlePickDownloadFolder()}
+                      onClick={handlePickDownloadFolder}
                       title={t.videoLoader.pickFolderAria}
                       aria-label={t.videoLoader.pickFolderAria}
                       style={{
                         backgroundColor: 'var(--surface-input)',
-                        borderColor: customFolderName
-                          ? accentTokens.accent
-                          : 'var(--border-subtle)',
+                        borderColor: 'var(--border-subtle)',
                         color: 'var(--text-primary)',
                       }}
                       className="flex-1 min-w-0 h-10 px-2.5 rounded-xl border flex items-center justify-between gap-2 cursor-pointer hover:brightness-110 active:scale-[0.99] transition-all focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
@@ -1069,7 +746,7 @@ export const VideoLoaderWidget: React.FC = () => {
                           style={{ color: accentTokens.accent }}
                         />
                         <span className="truncate text-xs font-medium">
-                          {customFolderName || t.videoLoader.folderNotSelected}
+                          {t.videoLoader.folderSelectPrompt}
                         </span>
                       </span>
                       <span
@@ -1082,43 +759,15 @@ export const VideoLoaderWidget: React.FC = () => {
                         {t.videoLoader.pickFolderBtn}
                       </span>
                     </button>
-                    {customFolderName && (
-                      <button
-                        type="button"
-                        data-testid="videoloader-reset-folder"
-                        onClick={() => void handleResetDownloadFolder()}
-                        title={t.videoLoader.resetFolderAria}
-                        aria-label={t.videoLoader.resetFolderAria}
-                        style={{
-                          backgroundColor: 'var(--surface-input)',
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--text-muted)',
-                        }}
-                        className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 transition-all"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
                   </div>
                   {folderNotice && (
-                    <div
-                      className="text-[10.5px] leading-snug space-y-1"
+                    <p
+                      className="text-[10.5px] leading-snug"
                       style={{ color: errorColor }}
                       data-testid="videoloader-folder-notice"
                     >
-                      <p>{folderNotice}</p>
-                      {folderNoticeIsIframe && typeof window !== 'undefined' && (
-                        <a
-                          href={window.location.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-block font-semibold underline hover:opacity-80"
-                          style={{ color: accentTokens.accent }}
-                        >
-                          {t.videoLoader.openInNewTabBtn} ↗
-                        </a>
-                      )}
-                    </div>
+                      {folderNotice}
+                    </p>
                   )}
                 </div>
 
@@ -1209,148 +858,24 @@ export const VideoLoaderWidget: React.FC = () => {
                 </div>
               </div>
             ) : (
-              /* Center Progress Ring synced with active Extension Theme */
+              /* Center HiDPI 60fps Canvas Progress Ring synced with active Extension Theme */
               <div className="flex flex-col items-center justify-center my-1">
-                <div
-                  className="relative flex items-center justify-center"
-                  style={{ width: `${RING_SIZE}px`, height: `${RING_SIZE}px` }}
-                >
-                  <svg
-                    width={RING_SIZE}
-                    height={RING_SIZE}
-                    viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
-                    aria-hidden="true"
-                  >
-                    <defs>
-                      <linearGradient id="vl-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor={ringStartHex} />
-                        <stop offset="60%" stopColor={ringMidHex} />
-                        <stop offset="100%" stopColor={ringEndHex} />
-                      </linearGradient>
-                      <filter id="vl-ring-glow" x="-40%" y="-40%" width="180%" height="180%">
-                        <feGaussianBlur stdDeviation="4.5" result="blur" />
-                        <feMerge>
-                          <feMergeNode in="blur" />
-                          <feMergeNode in="SourceGraphic" />
-                        </feMerge>
-                      </filter>
-                    </defs>
-
-                    {/* Base recessed track */}
-                    <circle
-                      cx={RING_CENTER}
-                      cy={RING_CENTER}
-                      r={RING_RADIUS}
-                      fill="none"
-                      stroke={trackStroke}
-                      strokeWidth={RING_STROKE}
-                    />
-
-                    {/* Completed concentric glow ring */}
-                    {showCheck && (
-                      <circle
-                        cx={RING_CENTER}
-                        cy={RING_CENTER}
-                        r={RING_RADIUS - 14}
-                        fill={hexToRgba(accentTokens.accent, 0.1)}
-                        stroke={hexToRgba(accentTokens.accent, 0.3)}
-                        strokeWidth={1.5}
-                        className="transition-opacity duration-300"
-                      />
-                    )}
-
-                    {/* Active progress arc — driven at 60fps by smoothPct with zero competing CSS transition */}
-                    {smoothPct > 0.1 && (
-                      <circle
-                        cx={RING_CENTER}
-                        cy={RING_CENTER}
-                        r={RING_RADIUS}
-                        fill="none"
-                        stroke="url(#vl-ring-grad)"
-                        strokeWidth={showCheck ? RING_STROKE + 1 : RING_STROKE}
-                        strokeLinecap="round"
-                        strokeDasharray={RING_CIRCUMFERENCE}
-                        strokeDashoffset={dashOffset}
-                        transform={`rotate(-90 ${RING_CENTER} ${RING_CENTER})`}
-                        filter="url(#vl-ring-glow)"
-                      />
-                    )}
-
-                    {/* Trailing dotted spark particles locked to the exact floating-point arc head */}
-                    {!showCheck &&
-                      smoothPct < 99.5 &&
-                      sparkDots.map((dot, idx) => (
-                        <circle
-                          key={idx}
-                          cx={dot.cx}
-                          cy={dot.cy}
-                          r={dot.r}
-                          fill={ringEndHex}
-                          opacity={dot.opacity}
-                        />
-                      ))}
-
-                    {/* Glowing spark head synchronized frame-for-frame with arc tip */}
-                    {smoothPct > 0.2 && !showCheck && smoothPct < 99.5 && (
-                      <g filter="url(#vl-ring-glow)">
-                        <circle
-                          cx={headX}
-                          cy={headY}
-                          r={5.2}
-                          fill={accentTokens.accent}
-                          opacity={0.6}
-                        />
-                        <circle cx={headX} cy={headY} r={2.8} fill="#FFFFFF" />
-                      </g>
-                    )}
-                  </svg>
-
-                  {/* Center Readout: smooth percentage sweep to 100%, then glowing checkmark */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    {showCheck ? (
-                      <div
-                        data-testid="videoloader-done-check"
-                        style={{
-                          backgroundColor: hexToRgba(accentTokens.accent, isDark ? 0.22 : 0.14),
-                          borderColor: hexToRgba(accentTokens.accent, 0.55),
-                          boxShadow: `0 0 28px ${hexToRgba(accentTokens.accent, 0.35)}`,
-                        }}
-                        className="w-16 h-16 rounded-full border flex items-center justify-center transition-transform duration-300 scale-100"
-                      >
-                        <Check
-                          className="w-7 h-7"
-                          strokeWidth={2.5}
-                          style={{ color: isDark ? '#FFFFFF' : accentTokens.accent }}
-                        />
-                      </div>
-                    ) : (
-                      <>
-                        <div className="flex items-baseline leading-none">
-                          <span
-                            data-testid="videoloader-percent"
-                            className="text-[42px] font-semibold tracking-tight tabular-nums"
-                            style={{ color: 'var(--text-primary)' }}
-                          >
-                            {pct}
-                          </span>
-                          <span
-                            className="text-base font-medium ml-0.5 tabular-nums"
-                            style={{ color: 'var(--text-muted)' }}
-                          >
-                            %
-                          </span>
-                        </div>
-                        <span
-                          data-testid="videoloader-status-label"
-                          className="text-[11.5px] font-medium mt-1.5"
-                          style={{ color: isError ? errorColor : 'var(--text-muted)' }}
-                        >
-                          {centerStatusLabel}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
+                <ProgressRing
+                  phase={status.phase}
+                  progress={ringTargetPct}
+                  size={RING_SIZE}
+                  strokeWidth={RING_STROKE}
+                  isDark={isDark}
+                  accentHex={accentTokens.accent}
+                  ringStartHex={ringStartHex}
+                  ringMidHex={ringMidHex}
+                  ringEndHex={ringEndHex}
+                  errorColor={errorColor}
+                  statusLabel={centerStatusLabel}
+                  downloadingLabel={t.videoLoader.statusDownloading}
+                  showCompletedCheck={showCompletedCheck}
+                  onSweepComplete={handleSweepComplete}
+                />
 
                 {/* Action button when completed */}
                 {showCheck && status.downloadId && (
@@ -1510,7 +1035,7 @@ export const VideoLoaderWidget: React.FC = () => {
               isOpen || isBusy || isCompleted ? accentTokens.accent : undefined,
           }}
         />
-        <span>{isBusy ? `${pct}%` : t.videoLoader.buttonLabel}</span>
+        <span>{isBusy ? `${capsulePct}%` : t.videoLoader.buttonLabel}</span>
       </button>
     </div>
   );

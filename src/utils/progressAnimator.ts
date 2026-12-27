@@ -1,13 +1,13 @@
 /**
  * Pure frame-rate-independent progress ring interpolation helpers.
- * Keeps the SVG arc, spark head, trailing particles, and numeric readout
- * locked to a single floating-point value on every requestAnimationFrame tick.
+ * Drives the HiDPI canvas arc, comet head, trailing sparks, and numeric readout
+ * from a single continuous floating-point value on every animation frame.
  */
 
 export interface ProgressStepOptions {
   /** Override max speed in percentage points per second. */
   maxSpeedPerSec?: number;
-  /** Minimum speed floor used during completion sweep to 100%. */
+  /** Minimum speed floor in percentage points per second. */
   minSpeedPerSec?: number;
   /** Exponential smoothing factor (larger = snappier response). */
   response?: number;
@@ -31,9 +31,50 @@ export function clampProgress(value: number): number {
 }
 
 /**
+ * Computes an asymptotic continuous creep target while waiting on network
+ * metadata (`fetching`) or chunk gaps (`downloading`) so the ring never freezes
+ * motionless at 8% or 16% before the next real byte event arrives.
+ */
+export function computeContinuousTarget(
+  phase: 'idle' | 'fetching' | 'downloading' | 'paused' | 'completed' | 'error',
+  realProgress: number,
+  currentDisplay: number,
+  dtMs: number
+): number {
+  const safeReal = clampProgress(realProgress);
+  const safeCurrent = clampProgress(currentDisplay);
+
+  if (phase === 'idle' || phase === 'error') return 0;
+  if (phase === 'completed') return 100;
+  if (phase === 'paused') return Math.max(safeCurrent, safeReal);
+
+  const dtSec = Math.max(0.001, Math.min(0.05, dtMs / 1000));
+
+  if (phase === 'fetching') {
+    // Gently glide toward 22% while resolving media URL so animation starts immediately
+    const fetchCeiling = Math.max(22, safeReal);
+    const remaining = Math.max(0, fetchCeiling - safeCurrent);
+    const creep = safeCurrent + remaining * (1 - Math.exp(-1.4 * dtSec));
+    return Math.min(fetchCeiling, Math.max(safeReal, creep));
+  }
+
+  // Downloading: chase real progress immediately, with a subtle forward trickle
+  // only up to min(95, real + 6) if network pauses briefly between chunks
+  if (safeReal > safeCurrent) {
+    return safeReal;
+  }
+  const softAheadCap = Math.min(95, Math.max(safeReal + 6, 18));
+  if (safeCurrent < softAheadCap) {
+    const trickle = safeCurrent + (softAheadCap - safeCurrent) * (1 - Math.exp(-0.55 * dtSec));
+    return Math.min(softAheadCap, trickle);
+  }
+  return safeCurrent;
+}
+
+/**
  * Advances `current` toward `target` smoothly over `dtMs` milliseconds.
- * Caps instantaneous velocity so large jumps (e.g. 16% -> 64% or 64% -> 100%)
- * glide smoothly across intermediate percentages at 60fps without teleporting.
+ * Responsive & brisk (~120–165 %/s max) so large jumps like 16% -> 64% -> 100%
+ * glide fluidly through intermediate percentages without feeling sluggish or teleporting.
  */
 export function stepAnimatedProgress(
   current: number,
@@ -55,18 +96,17 @@ export function stepAnimatedProgress(
   }
 
   const diff = safeTarget - safeCurrent;
-  const snapThreshold = options.snapThreshold ?? 0.08;
+  const snapThreshold = options.snapThreshold ?? 0.05;
   if (diff <= snapThreshold) {
     return safeTarget;
   }
 
   const dtSec = Math.max(0.001, Math.min(0.05, dtMs / 1000));
   const isFinishing = safeTarget >= 100;
-  const maxSpeed = options.maxSpeedPerSec ?? (isFinishing ? 82 : 68);
-  const minSpeed = options.minSpeedPerSec ?? (isFinishing ? 34 : 10);
-  const response = options.response ?? (isFinishing ? 6.4 : 5.2);
+  const maxSpeed = options.maxSpeedPerSec ?? (isFinishing ? 165 : 125);
+  const minSpeed = options.minSpeedPerSec ?? (isFinishing ? 60 : 22);
+  const response = options.response ?? (isFinishing ? 10.5 : 8.5);
 
-  // Exponential ease-out delta bounded by [minSpeed, maxSpeed]
   const expFactor = 1 - Math.exp(-response * dtSec);
   const expStep = diff * expFactor;
   const maxStep = maxSpeed * dtSec;
@@ -78,8 +118,8 @@ export function stepAnimatedProgress(
 }
 
 /**
- * Computes exact SVG dash offset and spark head coordinates for a single
- * floating-point progress value so arc, head, and trailing dots stay aligned.
+ * Computes exact arc dash offset and comet head coordinates for a single
+ * floating-point progress value.
  */
 export function computeSmoothArcMetrics(
   displayPct: number,

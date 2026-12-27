@@ -6005,16 +6005,17 @@ import {
   isAuthorizedOffscreenSender,
 } from '../background/senderAuth';
 import {
-  buildDirectoryPickerOptionSequence,
   extractPickedFolderName,
   formatUniqueFilename,
+  openDownloadFolderSettings,
 } from '../utils/folderPicker';
 import {
+  computeContinuousTarget,
   computeSmoothArcMetrics,
   stepAnimatedProgress,
 } from '../utils/progressAnimator';
 
-test('MV3 New Tab sender authorization allows extension tabs while blocking external origins and folderPicker extracts safe names', () => {
+test('MV3 New Tab sender authorization allows extension tabs while blocking external origins and folderPicker uses zero folder-read permissions', () => {
   const runtimeId = 'abc123ext';
   const extRoot = 'chrome-extension://abc123ext/';
   const offscreenUrl = 'chrome-extension://abc123ext/offscreen.html';
@@ -6124,7 +6125,7 @@ test('MV3 New Tab sender authorization allows extension tabs while blocking exte
   assert.equal(extractPickedFolderName('singlefile.mp4'), '');
   assert.equal(extractPickedFolderName(''), '');
 
-  // Collision-free sanitized filename generation for FileSystemDirectoryHandle writes
+  // Collision-free sanitized filename generation
   assert.equal(formatUniqueFilename('clip.mp4', []), 'clip.mp4');
   assert.equal(formatUniqueFilename('clip.mp4', ['clip.mp4', 'clip (1).mp4']), 'clip (2).mp4');
   assert.equal(formatUniqueFilename('CLIP.MP4', ['clip.mp4']), 'CLIP (1).MP4');
@@ -6132,21 +6133,42 @@ test('MV3 New Tab sender authorization allows extension tabs while blocking exte
   assert.equal(sanitized.includes('..'), false);
   assert.equal(sanitized.includes('/'), false);
 
-  // Progressive showDirectoryPicker option fallbacks without forcing Downloads
-  const optionLadder = buildDirectoryPickerOptionSequence();
-  assert.equal(optionLadder.length, 2);
-  assert.deepEqual(optionLadder[0], {
-    mode: 'readwrite',
-    id: 'nexustab-videoloader-folder',
-  });
-  assert.deepEqual(optionLadder[1], { mode: 'readwrite' });
+  // openDownloadFolderSettings opens chrome://settings/downloads when extension tabs API exists,
+  // and cleanly returns 'unavailable' outside extension runtime
+  const prevChrome = (globalThis as Record<string, unknown>).chrome;
+  try {
+    delete (globalThis as Record<string, unknown>).chrome;
+    assert.equal(openDownloadFolderSettings(), 'unavailable');
+
+    const createdUrls: string[] = [];
+    (globalThis as Record<string, unknown>).chrome = {
+      tabs: {
+        create: (opts: { url?: string }) => {
+          if (opts?.url) createdUrls.push(opts.url);
+        },
+      },
+    };
+    assert.equal(openDownloadFolderSettings(), 'opened');
+    assert.deepEqual(createdUrls, ['chrome://settings/downloads']);
+  } finally {
+    if (prevChrome === undefined) {
+      delete (globalThis as Record<string, unknown>).chrome;
+    } else {
+      (globalThis as Record<string, unknown>).chrome = prevChrome;
+    }
+  }
 
   for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
     const dict = getDictionary(lang);
-    assert.ok(dict.videoLoader.folderPickerIframeHint.length > 0);
-    assert.ok(dict.videoLoader.openInNewTabBtn.length > 0);
-    assert.ok(dict.videoLoader.folderNotSelected.length > 0);
+    assert.ok(dict.videoLoader.folderSelectPrompt.length > 0);
+    assert.ok(dict.videoLoader.folderPickerUnavailable.length > 0);
   }
+
+  // Zero File System Access directory-reading prompts (showDirectoryPicker) anywhere in VideoLoader UI/utils
+  const folderPickerSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/utils/folderPicker.ts'),
+    'utf-8'
+  );
   const vlUi = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/videoLoader/VideoLoaderWidget.tsx'),
     'utf-8'
@@ -6155,33 +6177,44 @@ test('MV3 New Tab sender authorization allows extension tabs while blocking exte
     path.resolve(process.cwd(), 'src/components/settings/SettingsModal.tsx'),
     'utf-8'
   );
+  assert.equal(folderPickerSrc.includes('showDirectoryPicker'), false);
+  assert.equal(vlUi.includes('showDirectoryPicker'), false);
+  assert.equal(settingsUi.includes('showDirectoryPicker'), false);
   assert.equal(vlUi.includes('defaultFolderPrefix'), false);
   assert.equal(settingsUi.includes('defaultFolderPrefix'), false);
 });
 
-test('VideoLoader smooth ring animator glides monotonically without teleporting and keeps arc/head coordinates synchronized', () => {
-  // Large jump 16 -> 64 must NOT snap in a single 16.6ms frame
-  const afterOneFrame = stepAnimatedProgress(16, 64, 16.6);
-  assert.ok(afterOneFrame > 16 && afterOneFrame < 20, `Expected gentle single-frame step, got ${afterOneFrame}`);
+test('VideoLoader smooth 60fps canvas animator glides briskly without stalling or teleporting and keeps arc/head coordinates synchronized', () => {
+  // Continuous target gently creeps during fetching so ring never freezes at 8%
+  const fetchTarget = computeContinuousTarget('fetching', 8, 8, 16.6);
+  assert.ok(fetchTarget > 8 && fetchTarget < 22, `Expected gentle fetching creep, got ${fetchTarget}`);
 
-  // Simulate 60fps progression across a 16 -> 64 -> 100 jump
+  // Continuous target gently trickles between chunks during downloading
+  const chunkTrickle = computeContinuousTarget('downloading', 16, 16, 16.6);
+  assert.ok(chunkTrickle > 16 && chunkTrickle <= 22, `Expected gentle chunk trickle, got ${chunkTrickle}`);
+
+  // Large jump 16 -> 64 must NOT snap in a single 16.6ms frame, yet moves briskly
+  const afterOneFrame = stepAnimatedProgress(16, 64, 16.6);
+  assert.ok(afterOneFrame > 17 && afterOneFrame < 22, `Expected responsive single-frame step, got ${afterOneFrame}`);
+
+  // Simulate 60fps progression across an 8 -> 64 jump (~0.5s total glide)
   let cur = 8;
   const samples: number[] = [cur];
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 36; i += 1) {
     cur = stepAnimatedProgress(cur, 64, 16.6);
     samples.push(cur);
   }
   for (let i = 1; i < samples.length; i += 1) {
     assert.ok(samples[i] >= samples[i - 1], 'Progress must never jump backwards');
-    assert.ok(samples[i] - samples[i - 1] < 2.2, `Frame delta too large: ${samples[i] - samples[i - 1]}`);
+    assert.ok(samples[i] - samples[i - 1] < 3.0, `Frame delta too large: ${samples[i] - samples[i - 1]}`);
   }
-  assert.ok(cur > 40 && cur < 64, `Expected smooth glide toward 64, got ${cur}`);
+  assert.ok(cur > 55 && cur <= 64, `Expected brisk smooth glide near 64, got ${cur}`);
 
-  // Completion sweep from 64 -> 100 converges cleanly without skipping straight to 100
+  // Completion sweep from 64 -> 100 converges cleanly in under 0.7s without teleporting
   let finish = 64;
   const finishOneFrame = stepAnimatedProgress(finish, 100, 16.6);
-  assert.ok(finishOneFrame > 64 && finishOneFrame < 67);
-  for (let i = 0; i < 120; i += 1) {
+  assert.ok(finishOneFrame > 65 && finishOneFrame < 70);
+  for (let i = 0; i < 45; i += 1) {
     finish = stepAnimatedProgress(finish, 100, 16.6);
   }
   assert.equal(finish, 100);
@@ -6207,6 +6240,7 @@ test('VideoLoader smooth ring animator glides monotonically without teleporting 
   const done = computeSmoothArcMetrics(100, 80, 94);
   assert.equal(done.dashOffset, 0);
 });
+
 
 
 

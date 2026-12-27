@@ -492,7 +492,7 @@ export class VideoLoaderController {
   private async tryHelperDownload(
     url: string,
     folder: string,
-    saveAs: boolean,
+    saveAs: boolean | undefined,
     signal: AbortSignal
   ): Promise<{ downloadId: number; filename: string } | null> {
     const res = await fetchWithTimeout(
@@ -611,7 +611,7 @@ export class VideoLoaderController {
     mediaUrl: string,
     suggestedName: string,
     folder: string,
-    saveAs: boolean,
+    saveAs: boolean | undefined,
     platform: MediaPlatform,
     sourceUrl: string
   ): Promise<{ downloadId: number; filename: string }> {
@@ -624,17 +624,26 @@ export class VideoLoaderController {
     }
     const cleanFolder = sanitizeDownloadSubfolder(folder);
     const cleanName = safeFilename(suggestedName, isDirectAudioUrl(mediaUrl) ? '.mp3' : '.mp4');
-    const relativePath = !saveAs && cleanFolder ? `${cleanFolder}/${cleanName}` : cleanName;
+    const relativePath = saveAs !== true && cleanFolder ? `${cleanFolder}/${cleanName}` : cleanName;
+
+    const downloadOptions: {
+      url: string;
+      filename: string;
+      conflictAction: 'uniquify';
+      saveAs?: boolean;
+    } = {
+      url: mediaUrl,
+      filename: relativePath,
+      conflictAction: 'uniquify',
+    };
+    if (typeof saveAs === 'boolean') {
+      downloadOptions.saveAs = saveAs;
+    }
 
     const downloadId = await new Promise<number>((resolve, reject) => {
       try {
         const maybe = downloads.download!(
-          {
-            url: mediaUrl,
-            filename: relativePath,
-            saveAs: Boolean(saveAs),
-            conflictAction: 'uniquify',
-          },
+          downloadOptions,
           (id) => {
             const err = this.env.getLastError?.();
             if (err) {
@@ -1023,7 +1032,7 @@ export class VideoLoaderController {
 
     const platform = detectMediaPlatform(normalized);
     const folder = sanitizeDownloadSubfolder(req.folder ?? '');
-    const saveAs = Boolean(req.saveAs);
+    const saveAs = typeof req.saveAs === 'boolean' ? req.saveAs : undefined;
     const helperUp = await this.checkHelperUp();
 
     this.emit({

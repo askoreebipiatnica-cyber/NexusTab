@@ -680,6 +680,7 @@
     "resetFolderAria": "既定のダウンロードフォルダに戻す",
     "defaultFolderPrefix": "ダウンロード",
     "folderNotSelected": "未選択",
+    "folderSelectPrompt": "保存先を指定",
     "folderPickerUnavailable": "インストール済みの拡張機能で利用できます",
     "folderPickerIframeHint": "埋め込みプレビュー内ではフォルダ選択がブロックされます。",
     "openInNewTabBtn": "新しいタブで開く",
