@@ -789,7 +789,6 @@ export class VideoLoaderController {
     const platform = detectMediaPlatform(normalized);
     const folder = sanitizeDownloadSubfolder(req.folder ?? '');
     const saveAs = typeof req.saveAs === 'boolean' ? req.saveAs : undefined;
-    const helperUp = await this.checkHelperUp();
 
     this.emit({
       phase: 'fetching',
@@ -802,9 +801,13 @@ export class VideoLoaderController {
       downloadId: null,
       errorCode: null,
       errorDetail: undefined,
-      helperUp,
       history,
     });
+
+    const helperUp = await this.checkHelperUp();
+    if (this.activeAbort === ctrl && this.status.phase === 'fetching') {
+      this.emit({ helperUp });
+    }
 
     const fetchImpl = this.getFetch();
     const signal = ctrl.signal;
@@ -1144,7 +1147,7 @@ export class VideoLoaderController {
       ...this.status,
       helperUp,
       history,
-      updatedAt: Date.now(),
+      updatedAt: this.status.updatedAt,
     };
   }
 

@@ -44,13 +44,66 @@ export interface SpringStepOptions {
   snapThreshold?: number;
 }
 
+export type VideoRingPhase =
+  | 'idle'
+  | 'fetching'
+  | 'downloading'
+  | 'paused'
+  | 'completed'
+  | 'error';
+
+export interface VideoStatusSnapshotLike {
+  phase: VideoRingPhase;
+  updatedAt: number;
+  downloadId?: number | null;
+}
+
+export interface StatusAcceptOptions {
+  /** True while the widget owns an active startup handshake or direct OS-folder stream. */
+  localFlowActive?: boolean;
+}
+
+/**
+ * Prevents stale or idle background status polls/broadcasts from resetting an
+ * active fetching/downloading progress ring back to 0% (which causes visible blinking).
+ */
+export function shouldAcceptVideoStatusUpdate(
+  prev: VideoStatusSnapshotLike,
+  next: VideoStatusSnapshotLike,
+  options: StatusAcceptOptions = {}
+): boolean {
+  if (
+    Number.isFinite(next.updatedAt) &&
+    Number.isFinite(prev.updatedAt) &&
+    next.updatedAt < prev.updatedAt
+  ) {
+    return false;
+  }
+  if (
+    options.localFlowActive &&
+    (prev.phase === 'fetching' || prev.phase === 'downloading') &&
+    (next.phase === 'idle' || (next.phase === 'fetching' && !next.downloadId))
+  ) {
+    return false;
+  }
+  if (
+    prev.phase === 'fetching' &&
+    next.phase === 'idle' &&
+    !next.downloadId &&
+    next.updatedAt <= prev.updatedAt
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Computes a gentle, monotonic continuous target while waiting on network
  * metadata (`fetching`) or chunk gaps (`downloading`) so the ring never freezes
  * motionless before the next byte event arrives.
  */
 export function computeContinuousTarget(
-  phase: 'idle' | 'fetching' | 'downloading' | 'paused' | 'completed' | 'error',
+  phase: VideoRingPhase,
   realProgress: number,
   currentDisplay: number,
   dtMs: number

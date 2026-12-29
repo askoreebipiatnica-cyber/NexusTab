@@ -50,6 +50,7 @@ import {
   writeMediaStreamToDirectory,
 } from '../../utils/folderPicker';
 import { ProgressRing } from './ProgressRing';
+import { shouldAcceptVideoStatusUpdate } from '../../utils/progressAnimator';
 
 const RING_SIZE = 188;
 const RING_STROKE = 5;
@@ -183,6 +184,7 @@ export const VideoLoaderWidget: React.FC = () => {
   const [viewportTick, setViewportTick] = useState<number>(0);
 
   const streamAbortRef = useRef<AbortController | null>(null);
+  const localFlowActiveRef = useRef<boolean>(false);
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -236,7 +238,16 @@ export const VideoLoaderWidget: React.FC = () => {
     });
     const unsubscribe = subscribeVideoLoaderStatus((next) => {
       if (mounted) {
-        setStatus((prev) => (isSameStatusSnapshot(prev, next) ? prev : next));
+        setStatus((prev) => {
+          if (
+            !shouldAcceptVideoStatusUpdate(prev, next, {
+              localFlowActive: localFlowActiveRef.current,
+            })
+          ) {
+            return prev;
+          }
+          return isSameStatusSnapshot(prev, next) ? prev : next;
+        });
       }
     });
     return () => {
@@ -269,10 +280,17 @@ export const VideoLoaderWidget: React.FC = () => {
     }
     let active = true;
     const timer = window.setInterval(() => {
+      if (localFlowActiveRef.current) return;
       void getVideoLoaderStatus().then((next) => {
         if (!active) return;
         setStatus((prev) => {
-          if (next.updatedAt < prev.updatedAt) return prev;
+          if (
+            !shouldAcceptVideoStatusUpdate(prev, next, {
+              localFlowActive: localFlowActiveRef.current,
+            })
+          ) {
+            return prev;
+          }
           return isSameStatusSnapshot(prev, next) ? prev : next;
         });
       });
@@ -339,6 +357,7 @@ export const VideoLoaderWidget: React.FC = () => {
         return;
       }
       actionLockRef.current = true;
+      localFlowActiveRef.current = true;
       setSettingsOpen(false);
       setFolderNotice('');
       setFolderIframeBlocked(false);
@@ -498,8 +517,10 @@ export const VideoLoaderWidget: React.FC = () => {
           folder: destination.folder,
           saveAs: destination.saveAs,
         });
+        localFlowActiveRef.current = false;
         setStatus(res);
       } finally {
+        localFlowActiveRef.current = false;
         actionLockRef.current = false;
       }
     },

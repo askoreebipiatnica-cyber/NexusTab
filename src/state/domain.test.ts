@@ -6019,6 +6019,7 @@ import {
 import {
   computeContinuousTarget,
   computeSmoothArcMetrics,
+  shouldAcceptVideoStatusUpdate,
   stepAnimatedProgress,
   stepSpringProgress,
 } from '../utils/progressAnimator';
@@ -6615,3 +6616,92 @@ test('VideoLoader folder selection is fully decoupled from browser Downloads set
     assert.ok(dict.videoLoader.folderPickerIframeHint.length > 0);
   }
 });
+
+test('VideoLoader ring never blinks back to 0% during link checking or direct-folder streaming', async () => {
+  // 1. Stale snapshots are always rejected
+  assert.equal(
+    shouldAcceptVideoStatusUpdate(
+      { phase: 'fetching', updatedAt: 2000, downloadId: null },
+      { phase: 'idle', updatedAt: 1500, downloadId: null }
+    ),
+    false
+  );
+
+  // 2. While localFlowActive (direct OS-folder resolution/streaming or startup handshake),
+  // background idle / unattached fetching snapshots cannot clobber the active ring
+  assert.equal(
+    shouldAcceptVideoStatusUpdate(
+      { phase: 'fetching', updatedAt: 1000, downloadId: null },
+      { phase: 'idle', updatedAt: 3000, downloadId: null },
+      { localFlowActive: true }
+    ),
+    false
+  );
+  assert.equal(
+    shouldAcceptVideoStatusUpdate(
+      { phase: 'downloading', updatedAt: 1000, downloadId: null },
+      { phase: 'idle', updatedAt: 3000, downloadId: null },
+      { localFlowActive: true }
+    ),
+    false
+  );
+  assert.equal(
+    shouldAcceptVideoStatusUpdate(
+      { phase: 'downloading', updatedAt: 1000, downloadId: null },
+      { phase: 'fetching', updatedAt: 3000, downloadId: null },
+      { localFlowActive: true }
+    ),
+    false
+  );
+
+  // 3. Same-timestamp idle snapshot never resets an active optimistic fetching state
+  assert.equal(
+    shouldAcceptVideoStatusUpdate(
+      { phase: 'fetching', updatedAt: 2000, downloadId: null },
+      { phase: 'idle', updatedAt: 2000, downloadId: null }
+    ),
+    false
+  );
+
+  // 4. Legitimate transitions still flow through cleanly
+  assert.equal(
+    shouldAcceptVideoStatusUpdate(
+      { phase: 'fetching', updatedAt: 1000, downloadId: null },
+      { phase: 'downloading', updatedAt: 1100, downloadId: 42 }
+    ),
+    true
+  );
+  assert.equal(
+    shouldAcceptVideoStatusUpdate(
+      { phase: 'fetching', updatedAt: 1000, downloadId: null },
+      { phase: 'idle', updatedAt: 1500, downloadId: null }
+    ),
+    true
+  );
+
+  // 5. Controller getStatus() preserves real updatedAt while idle (does not fabricate Date.now())
+  const idleCtrl = new VideoLoaderController({
+    fetchImpl: (async () => {
+      throw new Error('no helper');
+    }) as typeof fetch,
+  });
+  const s1 = await idleCtrl.getStatus();
+  await new Promise((r) => setTimeout(r, 15));
+  const s2 = await idleCtrl.getStatus();
+  assert.equal(s1.phase, 'idle');
+  assert.equal(s2.updatedAt, s1.updatedAt);
+
+  // 6. ProgressRing fades in arc, glow aura, and white core cleanly (no un-faded white pop at 0%)
+  const ringSrc = fs.readFileSync('src/components/videoLoader/ProgressRing.tsx', 'utf8');
+  assert.ok(ringSrc.includes('const arcFade = Math.min(1, pctFloat / 2.5);'));
+  assert.ok(ringSrc.includes('const headFade ='));
+  assert.ok(ringSrc.includes('rgba(255, 255, 255, ${headFade})'));
+  assert.ok(!ringSrc.includes("ctx.fillStyle = '#FFFFFF';"));
+
+  // 7. VideoLoaderWidget guards both subscription and polling with shouldAcceptVideoStatusUpdate
+  const widgetSrc = fs.readFileSync('src/components/videoLoader/VideoLoaderWidget.tsx', 'utf8');
+  assert.ok(widgetSrc.includes('localFlowActiveRef'));
+  assert.ok(widgetSrc.includes('shouldAcceptVideoStatusUpdate('));
+  assert.ok(widgetSrc.includes('if (localFlowActiveRef.current) return;'));
+});
+

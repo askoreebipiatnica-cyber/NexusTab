@@ -1,4 +1,4 @@
-import { $ as applySpeedDialItemsOrder, A as isSafePublicMediaUrl, At as resolveAccentTokens, B as disableLocalDpiProxy, C as safeJsonParse, Ct as resolveCurrencyCrossRate, D as stripProtectedWorkspaceItemsForStorage, Dt as ACCENT_PRESETS, E as saveLocalCache, Et as generateUniqueId, F as sanitizeRadioUrl, Ft as createDefaultMessengerDockConfig, G as compressImageFile, Gt as Lock, H as getLocalProxyStatus, Ht as getDictionary, It as createDefaultRadioConfig, J as SEARCH_ENGINES, Jt as Check, K as isSafeRasterDataUrl, Kt as ExternalLink, L as decryptWorkspaceItems, Lt as createDefaultVideoLoaderConfig, M as safeFilename, Mt as composeWallpaperBackgroundImage, N as sanitizeDownloadSubfolder, Nt as resolveAbstractThemeId, O as detectMediaPlatform, Ot as THEME_GALLERY_CARDS, P as isPublicHttpHostname, Pt as createDefaultAppState, Qt as __toESM, R as encryptWorkspaceItems, Rt as getDefaultPresetMessenger, S as readFastCacheState, St as reorderWorkspaces, T as saveAppState, Tt as sanitizeHttpUrl, U as normalizeDpiProtocol, Ut as getIntlLocaleForLanguage, V as enableLocalDpiProxy, Vt as formatText, W as sanitizeDpiPort, Wt as ShieldAlert, X as TRASH_WORKSPACE_ID, Xt as require_client, Yt as createLucideIcon, Z as WALLPAPER_PRESETS, Zt as require_react, _ as writeAutoBackupSilent, _t as isWorkspaceLocked, a as normalizeBookmarkUrlInput, at as emptyTrashWorkspace, b as loadLocalCache, bt as moveSpeedDialItemToWorkspace, c as hasChromeSyncStorage, ct as extractBookmarkFromFolder, d as AUTO_BACKUP_DEBOUNCE_MS, dt as filterTabsByQuery, et as applyWorkspacesOrder, f as disconnectAutoBackup, ft as findDuplicateTabIds, g as resumeAutoBackupPermissionAndWrite, h as pickAutoBackupFileAndWrite, ht as formatGeocodingRegionCountry, i as extractCleanHostname, it as deleteOrTrashSpeedDialItem, j as normalizeVideoInputUrl, jt as resolveConcreteTheme, k as humanBytes, kt as applyAtomicThemeSettings, l as pullFresherStateFromChromeSync, lt as extractDomain, m as isFileSystemBackupSupported, mt as formatCoordinatesShort, n as BrandLogo, nt as convertCurrencyAmount, o as suggestTitleFromUrl, ot as ensureTrashWorkspace, p as getAutoBackupInfo, pt as formatCleanDomain, q as applyThemeCssVariablesToDocument, qt as CircleAlert, r as SiteFavicon, rt as countryCodeToFlag, s as require_jsx_runtime, st as evaluateCalculatorBinary, t as NexusLogo, tt as convertCelsius, u as pushStateToChromeSync, ut as filterBookmarksByQuery, v as createEmptySkeletonAppState, vt as mapWmoCodeToCategory, w as sanitizeAppStateObject, wt as restoreItemFromTrash, x as parseAndSanitizeAppState, xt as reorderSpeedDialItems, y as loadAppState, yt as mergeItemsIntoFolder, z as LOCAL_PROXY_HOST, zt as SUPPORTED_LANGUAGES } from "./src-CAsTu_kf.js";
+import { $ as applySpeedDialItemsOrder, A as isSafePublicMediaUrl, At as resolveAccentTokens, B as disableLocalDpiProxy, C as safeJsonParse, Ct as resolveCurrencyCrossRate, D as stripProtectedWorkspaceItemsForStorage, Dt as ACCENT_PRESETS, E as saveLocalCache, Et as generateUniqueId, F as sanitizeRadioUrl, Ft as createDefaultMessengerDockConfig, G as compressImageFile, Gt as Lock, H as getLocalProxyStatus, Ht as getDictionary, It as createDefaultRadioConfig, J as SEARCH_ENGINES, Jt as Check, K as isSafeRasterDataUrl, Kt as ExternalLink, L as decryptWorkspaceItems, Lt as createDefaultVideoLoaderConfig, M as safeFilename, Mt as composeWallpaperBackgroundImage, N as sanitizeDownloadSubfolder, Nt as resolveAbstractThemeId, O as detectMediaPlatform, Ot as THEME_GALLERY_CARDS, P as isPublicHttpHostname, Pt as createDefaultAppState, Qt as __toESM, R as encryptWorkspaceItems, Rt as getDefaultPresetMessenger, S as readFastCacheState, St as reorderWorkspaces, T as saveAppState, Tt as sanitizeHttpUrl, U as normalizeDpiProtocol, Ut as getIntlLocaleForLanguage, V as enableLocalDpiProxy, Vt as formatText, W as sanitizeDpiPort, Wt as ShieldAlert, X as TRASH_WORKSPACE_ID, Xt as require_client, Yt as createLucideIcon, Z as WALLPAPER_PRESETS, Zt as require_react, _ as writeAutoBackupSilent, _t as isWorkspaceLocked, a as normalizeBookmarkUrlInput, at as emptyTrashWorkspace, b as loadLocalCache, bt as moveSpeedDialItemToWorkspace, c as hasChromeSyncStorage, ct as extractBookmarkFromFolder, d as AUTO_BACKUP_DEBOUNCE_MS, dt as filterTabsByQuery, et as applyWorkspacesOrder, f as disconnectAutoBackup, ft as findDuplicateTabIds, g as resumeAutoBackupPermissionAndWrite, h as pickAutoBackupFileAndWrite, ht as formatGeocodingRegionCountry, i as extractCleanHostname, it as deleteOrTrashSpeedDialItem, j as normalizeVideoInputUrl, jt as resolveConcreteTheme, k as humanBytes, kt as applyAtomicThemeSettings, l as pullFresherStateFromChromeSync, lt as extractDomain, m as isFileSystemBackupSupported, mt as formatCoordinatesShort, n as BrandLogo, nt as convertCurrencyAmount, o as suggestTitleFromUrl, ot as ensureTrashWorkspace, p as getAutoBackupInfo, pt as formatCleanDomain, q as applyThemeCssVariablesToDocument, qt as CircleAlert, r as SiteFavicon, rt as countryCodeToFlag, s as require_jsx_runtime, st as evaluateCalculatorBinary, t as NexusLogo, tt as convertCelsius, u as pushStateToChromeSync, ut as filterBookmarksByQuery, v as createEmptySkeletonAppState, vt as mapWmoCodeToCategory, w as sanitizeAppStateObject, wt as restoreItemFromTrash, x as parseAndSanitizeAppState, xt as reorderSpeedDialItems, y as loadAppState, yt as mergeItemsIntoFolder, z as LOCAL_PROXY_HOST, zt as SUPPORTED_LANGUAGES } from "./src-DIop4WC3.js";
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -19561,6 +19561,16 @@ function clampProgress(value) {
 	return Math.max(0, Math.min(100, value));
 }
 /**
+* Prevents stale or idle background status polls/broadcasts from resetting an
+* active fetching/downloading progress ring back to 0% (which causes visible blinking).
+*/
+function shouldAcceptVideoStatusUpdate(prev, next, options = {}) {
+	if (Number.isFinite(next.updatedAt) && Number.isFinite(prev.updatedAt) && next.updatedAt < prev.updatedAt) return false;
+	if (options.localFlowActive && (prev.phase === "fetching" || prev.phase === "downloading") && (next.phase === "idle" || next.phase === "fetching" && !next.downloadId)) return false;
+	if (prev.phase === "fetching" && next.phase === "idle" && !next.downloadId && next.updatedAt <= prev.updatedAt) return false;
+	return true;
+}
+/**
 * Computes a gentle, monotonic continuous target while waiting on network
 * metadata (`fetching`) or chunk gaps (`downloading`) so the ring never freezes
 * motionless before the next byte event arrives.
@@ -19791,13 +19801,14 @@ var ProgressRing = ({ phase, progress, size = 188, strokeWidth = 5, isDark, acce
 				ctx.lineWidth = 1.5;
 				ctx.stroke();
 			}
-			if (pctFloat > .15) {
+			if (pctFloat > .08) {
 				const sweepAngle = pctFloat / 100 * Math.PI * 2;
 				const endAngle = startAngle + sweepAngle;
+				const arcFade = Math.min(1, pctFloat / 2.5);
 				ctx.save();
 				ctx.beginPath();
 				ctx.arc(center, center, radius, startAngle, endAngle);
-				ctx.strokeStyle = rgba(theme.accentHex, theme.isDark ? .24 : .16);
+				ctx.strokeStyle = rgba(theme.accentHex, (theme.isDark ? .24 : .16) * arcFade);
 				ctx.lineWidth = strokeWidth + 7;
 				ctx.lineCap = "round";
 				ctx.stroke();
@@ -19806,45 +19817,50 @@ var ProgressRing = ({ phase, progress, size = 188, strokeWidth = 5, isDark, acce
 				grad.addColorStop(0, theme.ringStartHex);
 				grad.addColorStop(.58, theme.ringMidHex);
 				grad.addColorStop(1, theme.ringEndHex);
+				ctx.save();
+				ctx.globalAlpha = arcFade;
 				ctx.beginPath();
 				ctx.arc(center, center, radius, startAngle, endAngle);
 				ctx.strokeStyle = grad;
 				ctx.lineWidth = theme.showCompletedCheck && curPhase === "completed" ? strokeWidth + 1 : strokeWidth;
 				ctx.lineCap = "round";
 				ctx.stroke();
+				ctx.restore();
 				if (!theme.showCompletedCheck && pctFloat < 99.6) {
 					const headX = center + Math.cos(endAngle) * radius;
 					const headY = center + Math.sin(endAngle) * radius;
-					const edgeFade = Math.min(1, pctFloat / 8) * Math.min(1, (100 - pctFloat) / 5);
-					const tPhase = now * .0055;
-					for (let i = 1; i <= 20; i += 1) {
-						const trailRad = endAngle - i * .034;
-						const wave = Math.sin(tPhase + i * 1.35) * 2.2;
-						const spread = (i * 7 % 5 - 2) * 2.6 + wave;
-						const rDot = radius + spread;
-						const dx = center + Math.cos(trailRad) * rDot;
-						const dy = center + Math.sin(trailRad) * rDot;
-						const dotRadius = i < 5 ? 1.7 : i < 12 ? 1.25 : .85;
-						const alpha = Math.max(0, (.78 - i * .036) * edgeFade);
-						if (alpha <= .01) continue;
+					const headFade = Math.min(1, pctFloat / 10) * Math.min(1, (100 - pctFloat) / 5);
+					if (headFade > .01) {
+						const tPhase = now * .0055;
+						for (let i = 1; i <= 20; i += 1) {
+							const trailRad = endAngle - i * .034;
+							const wave = Math.sin(tPhase + i * 1.35) * 2.2;
+							const spread = (i * 7 % 5 - 2) * 2.6 + wave;
+							const rDot = radius + spread;
+							const dx = center + Math.cos(trailRad) * rDot;
+							const dy = center + Math.sin(trailRad) * rDot;
+							const dotRadius = i < 5 ? 1.7 : i < 12 ? 1.25 : .85;
+							const alpha = Math.max(0, (.78 - i * .036) * headFade);
+							if (alpha <= .01) continue;
+							ctx.beginPath();
+							ctx.arc(dx, dy, dotRadius, 0, Math.PI * 2);
+							ctx.fillStyle = rgba(theme.ringEndHex, alpha);
+							ctx.fill();
+						}
+						const headGlow = ctx.createRadialGradient(headX, headY, .5, headX, headY, 15);
+						headGlow.addColorStop(0, `rgba(255, 255, 255, ${.95 * headFade})`);
+						headGlow.addColorStop(.28, rgba(theme.ringEndHex, .85 * headFade));
+						headGlow.addColorStop(.62, rgba(theme.accentHex, .34 * headFade));
+						headGlow.addColorStop(1, rgba(theme.accentHex, 0));
 						ctx.beginPath();
-						ctx.arc(dx, dy, dotRadius, 0, Math.PI * 2);
-						ctx.fillStyle = rgba(theme.ringEndHex, alpha);
+						ctx.arc(headX, headY, 15, 0, Math.PI * 2);
+						ctx.fillStyle = headGlow;
+						ctx.fill();
+						ctx.beginPath();
+						ctx.arc(headX, headY, 2.7, 0, Math.PI * 2);
+						ctx.fillStyle = `rgba(255, 255, 255, ${headFade})`;
 						ctx.fill();
 					}
-					const headGlow = ctx.createRadialGradient(headX, headY, .5, headX, headY, 15);
-					headGlow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-					headGlow.addColorStop(.28, rgba(theme.ringEndHex, .85));
-					headGlow.addColorStop(.62, rgba(theme.accentHex, .34));
-					headGlow.addColorStop(1, rgba(theme.accentHex, 0));
-					ctx.beginPath();
-					ctx.arc(headX, headY, 15, 0, Math.PI * 2);
-					ctx.fillStyle = headGlow;
-					ctx.fill();
-					ctx.beginPath();
-					ctx.arc(headX, headY, 2.7, 0, Math.PI * 2);
-					ctx.fillStyle = "#FFFFFF";
-					ctx.fill();
 				}
 			}
 			ctx.restore();
@@ -20012,6 +20028,7 @@ var VideoLoaderWidget = () => {
 	const [dragPos, setDragPos] = (0, import_react.useState)(null);
 	const [viewportTick, setViewportTick] = (0, import_react.useState)(0);
 	const streamAbortRef = (0, import_react.useRef)(null);
+	const localFlowActiveRef = (0, import_react.useRef)(false);
 	const buttonRef = (0, import_react.useRef)(null);
 	const panelRef = (0, import_react.useRef)(null);
 	const urlInputRef = (0, import_react.useRef)(null);
@@ -20042,7 +20059,10 @@ var VideoLoaderWidget = () => {
 			if (mounted) setStatus((prev) => isSameStatusSnapshot(prev, initial) ? prev : initial);
 		});
 		const unsubscribe = subscribeVideoLoaderStatus((next) => {
-			if (mounted) setStatus((prev) => isSameStatusSnapshot(prev, next) ? prev : next);
+			if (mounted) setStatus((prev) => {
+				if (!shouldAcceptVideoStatusUpdate(prev, next, { localFlowActive: localFlowActiveRef.current })) return prev;
+				return isSameStatusSnapshot(prev, next) ? prev : next;
+			});
 		});
 		return () => {
 			mounted = false;
@@ -20067,10 +20087,11 @@ var VideoLoaderWidget = () => {
 		if (!isVideoLoaderExtensionRuntime() || status.phase !== "fetching" && status.phase !== "downloading") return;
 		let active = true;
 		const timer = window.setInterval(() => {
+			if (localFlowActiveRef.current) return;
 			getVideoLoaderStatus().then((next) => {
 				if (!active) return;
 				setStatus((prev) => {
-					if (next.updatedAt < prev.updatedAt) return prev;
+					if (!shouldAcceptVideoStatusUpdate(prev, next, { localFlowActive: localFlowActiveRef.current })) return prev;
 					return isSameStatusSnapshot(prev, next) ? prev : next;
 				});
 			});
@@ -20118,6 +20139,7 @@ var VideoLoaderWidget = () => {
 			return;
 		}
 		actionLockRef.current = true;
+		localFlowActiveRef.current = true;
 		setSettingsOpen(false);
 		setFolderNotice("");
 		setFolderIframeBlocked(false);
@@ -20256,8 +20278,10 @@ var VideoLoaderWidget = () => {
 				folder: destination.folder,
 				saveAs: destination.saveAs
 			});
+			localFlowActiveRef.current = false;
 			setStatus(res);
 		} finally {
+			localFlowActiveRef.current = false;
 			actionLockRef.current = false;
 		}
 	}, [

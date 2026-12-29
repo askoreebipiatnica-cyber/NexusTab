@@ -3045,10 +3045,6 @@
       max-width: var(--container-lg);
     }
 
-    .sm\:max-w-md {
-      max-width: var(--container-md);
-    }
-
     .sm\:translate-x-0 {
       --tw-translate-x: 0px;
       translate: var(--tw-translate-x) var(--tw-translate-y);

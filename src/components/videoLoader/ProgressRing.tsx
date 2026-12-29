@@ -256,15 +256,19 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
       }
 
       // 3. Smooth glowing progress arc
-      if (pctFloat > 0.15) {
+      if (pctFloat > 0.08) {
         const sweepAngle = (pctFloat / 100) * Math.PI * 2;
         const endAngle = startAngle + sweepAngle;
+        const arcFade = Math.min(1, pctFloat / 2.5);
 
         // Soft outer glow pass (layered translucent stroke — much faster & smoother than SVG blur)
         ctx.save();
         ctx.beginPath();
         ctx.arc(center, center, radius, startAngle, endAngle);
-        ctx.strokeStyle = rgba(theme.accentHex, theme.isDark ? 0.24 : 0.16);
+        ctx.strokeStyle = rgba(
+          theme.accentHex,
+          (theme.isDark ? 0.24 : 0.16) * arcFade
+        );
         ctx.lineWidth = strokeWidth + 7;
         ctx.lineCap = 'round';
         ctx.stroke();
@@ -276,6 +280,8 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
         grad.addColorStop(0.58, theme.ringMidHex);
         grad.addColorStop(1, theme.ringEndHex);
 
+        ctx.save();
+        ctx.globalAlpha = arcFade;
         ctx.beginPath();
         ctx.arc(center, center, radius, startAngle, endAngle);
         ctx.strokeStyle = grad;
@@ -285,56 +291,59 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
             : strokeWidth;
         ctx.lineCap = 'round';
         ctx.stroke();
+        ctx.restore();
 
         // 4. Flowing trailing sparks & luminous comet head while sweeping
         if (!theme.showCompletedCheck && pctFloat < 99.6) {
           const headX = center + Math.cos(endAngle) * radius;
           const headY = center + Math.sin(endAngle) * radius;
-          const edgeFade =
-            Math.min(1, pctFloat / 8) * Math.min(1, (100 - pctFloat) / 5);
-          const tPhase = now * 0.0055;
+          const headFade =
+            Math.min(1, pctFloat / 10) * Math.min(1, (100 - pctFloat) / 5);
+          if (headFade > 0.01) {
+            const tPhase = now * 0.0055;
 
-          // Trailing micro-sparks fanned cleanly behind comet tip
-          for (let i = 1; i <= 20; i += 1) {
-            const trailRad = endAngle - i * 0.034;
-            const wave = Math.sin(tPhase + i * 1.35) * 2.2;
-            const spread = (((i * 7) % 5) - 2) * 2.6 + wave;
-            const rDot = radius + spread;
-            const dx = center + Math.cos(trailRad) * rDot;
-            const dy = center + Math.sin(trailRad) * rDot;
-            const dotRadius = i < 5 ? 1.7 : i < 12 ? 1.25 : 0.85;
-            const alpha = Math.max(0, (0.78 - i * 0.036) * edgeFade);
-            if (alpha <= 0.01) continue;
+            // Trailing micro-sparks fanned cleanly behind comet tip
+            for (let i = 1; i <= 20; i += 1) {
+              const trailRad = endAngle - i * 0.034;
+              const wave = Math.sin(tPhase + i * 1.35) * 2.2;
+              const spread = (((i * 7) % 5) - 2) * 2.6 + wave;
+              const rDot = radius + spread;
+              const dx = center + Math.cos(trailRad) * rDot;
+              const dy = center + Math.sin(trailRad) * rDot;
+              const dotRadius = i < 5 ? 1.7 : i < 12 ? 1.25 : 0.85;
+              const alpha = Math.max(0, (0.78 - i * 0.036) * headFade);
+              if (alpha <= 0.01) continue;
+              ctx.beginPath();
+              ctx.arc(dx, dy, dotRadius, 0, Math.PI * 2);
+              ctx.fillStyle = rgba(theme.ringEndHex, alpha);
+              ctx.fill();
+            }
+
+            // Radiant radial glow aura at comet tip (faded in smoothly from 0% to prevent bright flashes)
+            const headGlow = ctx.createRadialGradient(
+              headX,
+              headY,
+              0.5,
+              headX,
+              headY,
+              15
+            );
+            headGlow.addColorStop(0, `rgba(255, 255, 255, ${0.95 * headFade})`);
+            headGlow.addColorStop(0.28, rgba(theme.ringEndHex, 0.85 * headFade));
+            headGlow.addColorStop(0.62, rgba(theme.accentHex, 0.34 * headFade));
+            headGlow.addColorStop(1, rgba(theme.accentHex, 0));
+
             ctx.beginPath();
-            ctx.arc(dx, dy, dotRadius, 0, Math.PI * 2);
-            ctx.fillStyle = rgba(theme.ringEndHex, alpha);
+            ctx.arc(headX, headY, 15, 0, Math.PI * 2);
+            ctx.fillStyle = headGlow;
+            ctx.fill();
+
+            // Crisp white spark core (also faded smoothly with headFade)
+            ctx.beginPath();
+            ctx.arc(headX, headY, 2.7, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${headFade})`;
             ctx.fill();
           }
-
-          // Radiant radial glow aura at comet tip
-          const headGlow = ctx.createRadialGradient(
-            headX,
-            headY,
-            0.5,
-            headX,
-            headY,
-            15
-          );
-          headGlow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-          headGlow.addColorStop(0.28, rgba(theme.ringEndHex, 0.85));
-          headGlow.addColorStop(0.62, rgba(theme.accentHex, 0.34));
-          headGlow.addColorStop(1, rgba(theme.accentHex, 0));
-
-          ctx.beginPath();
-          ctx.arc(headX, headY, 15, 0, Math.PI * 2);
-          ctx.fillStyle = headGlow;
-          ctx.fill();
-
-          // Crisp white spark core
-          ctx.beginPath();
-          ctx.arc(headX, headY, 2.7, 0, Math.PI * 2);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fill();
         }
       }
 
