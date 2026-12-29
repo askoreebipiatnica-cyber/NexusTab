@@ -76,7 +76,11 @@ import {
   parseImportFileContent,
 } from '../../import/importers';
 import { stripProtectedWorkspaceItemsForStorage } from '../../platform/storage';
-import { openDownloadFolderSettings } from '../../utils/folderPicker';
+import {
+  clearSavedDownloadDirectory,
+  loadSavedDownloadDirectory,
+  pickDownloadDirectory,
+} from '../../utils/folderPicker';
 
 export type SettingsTabId =
   | 'appearance'
@@ -144,7 +148,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     String(state.settings.dpiProxyPort ?? 1080)
   );
   const [shortcutsPreviewNotice, setShortcutsPreviewNotice] = useState(false);
+  const [vlSavedDirName, setVlSavedDirName] = useState<string | null>(null);
   const [vlFolderNotice, setVlFolderNotice] = useState<string>('');
+  const [vlFolderIframeBlocked, setVlFolderIframeBlocked] = useState<boolean>(false);
 
   useEffect(() => {
     setDpiPortDraft(String(state.settings.dpiProxyPort ?? 1080));
@@ -155,6 +161,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setActiveTab(initialTab);
     }
   }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void loadSavedDownloadDirectory().then((handle) => {
+      if (active && handle?.name) setVlSavedDirName(handle.name);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -2326,76 +2343,134 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             />
                           </label>
 
-                          {/* Download folder selector — opens native browser download settings (zero folder-read permissions) */}
-                          <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                            <span className="shrink-0">{t.videoLoader.folderLabel}</span>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <button
-                                type="button"
-                                data-testid="settings-videoloader-pick-folder"
-                                title={t.videoLoader.pickFolderAria}
-                                aria-label={t.videoLoader.pickFolderAria}
-                                onClick={() => {
-                                  setVlFolderNotice('');
-                                  if (vlCfg.downloadFolder !== '') {
-                                    updateVideoLoaderConfig({ downloadFolder: '' });
-                                  }
-                                  const result = openDownloadFolderSettings();
-                                  if (result === 'unavailable') {
-                                    setVlFolderNotice(t.videoLoader.folderPickerUnavailable);
-                                  }
-                                }}
-                                style={{
-                                  backgroundColor: 'var(--surface-input)',
-                                  borderColor: 'var(--border-subtle)',
-                                  color: 'var(--text-primary)',
-                                }}
-                                className="h-9 px-2.5 rounded-lg border flex items-center gap-2 min-w-0 max-w-[300px] cursor-pointer hover:brightness-110 transition-all"
-                              >
-                                <FolderOpen
-                                  className="w-3.5 h-3.5 shrink-0"
-                                  style={{ color: 'var(--accent)' }}
-                                />
-                                <span
-                                  className="truncate text-xs font-medium"
-                                  data-testid="settings-videoloader-folder-label"
-                                >
-                                  {vlCfg.downloadFolder || t.videoLoader.folderSelectPrompt}
-                                </span>
-                                <span
-                                  style={{
-                                    backgroundColor: 'var(--accent-soft)',
-                                    color: 'var(--accent)',
-                                  }}
-                                  className="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
-                                >
-                                  {t.videoLoader.pickFolderBtn}
-                                </span>
-                              </button>
-                              {vlCfg.downloadFolder !== 'NexusTab' && (
-                                <button
-                                  type="button"
-                                  data-testid="settings-videoloader-reset-folder"
-                                  title={t.videoLoader.resetFolderAria}
-                                  aria-label={t.videoLoader.resetFolderAria}
-                                  onClick={() => updateVideoLoaderConfig({ downloadFolder: 'NexusTab' })}
-                                  style={{
-                                    backgroundColor: 'var(--surface-input)',
-                                    borderColor: 'var(--border-subtle)',
-                                    color: 'var(--text-muted)',
-                                  }}
-                                  className="h-9 w-9 rounded-lg border flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 transition-all"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                          {vlFolderNotice && (
-                            <p className="text-[10.5px] text-rose-400 text-right">
-                              {vlFolderNotice}
-                            </p>
-                          )}
+                          {/* Real OS folder picker (Explorer / Finder / Linux) — 100% independent of browser Downloads settings */}
+                          {(() => {
+                            const hasCustomFolder =
+                              Boolean(vlSavedDirName) ||
+                              vlCfg.saveAs === true ||
+                              vlCfg.downloadFolder !== 'NexusTab';
+                            const activeFolderLabel =
+                              vlSavedDirName ||
+                              (vlCfg.saveAs === true || vlCfg.downloadFolder === ''
+                                ? t.videoLoader.saveAsLabel
+                                : vlCfg.downloadFolder || 'NexusTab');
+                            return (
+                              <>
+                                <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                                  <span className="shrink-0">{t.videoLoader.folderLabel}</span>
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <button
+                                      type="button"
+                                      data-testid="settings-videoloader-pick-folder"
+                                      aria-pressed={hasCustomFolder}
+                                      title={t.videoLoader.pickFolderAria}
+                                      aria-label={t.videoLoader.pickFolderAria}
+                                      onClick={() => {
+                                        setVlFolderNotice('');
+                                        setVlFolderIframeBlocked(false);
+                                        void pickDownloadDirectory().then((result) => {
+                                          if (result.status === 'picked') {
+                                            setVlSavedDirName(result.folderName);
+                                            updateVideoLoaderConfig({
+                                              downloadFolder: result.folderName,
+                                              saveAs: false,
+                                            });
+                                          } else if (result.status === 'iframe-blocked') {
+                                            setVlFolderIframeBlocked(true);
+                                            setVlFolderNotice(t.videoLoader.folderPickerIframeHint);
+                                          } else if (result.status === 'unsupported') {
+                                            updateVideoLoaderConfig({
+                                              downloadFolder: '',
+                                              saveAs: true,
+                                            });
+                                            setVlFolderNotice(t.videoLoader.saveAsHint);
+                                          } else if (result.status === 'error') {
+                                            setVlFolderNotice(t.videoLoader.errFailed);
+                                          }
+                                        });
+                                      }}
+                                      style={{
+                                        backgroundColor: 'var(--surface-input)',
+                                        borderColor: hasCustomFolder
+                                          ? 'var(--accent)'
+                                          : 'var(--border-subtle)',
+                                        color: 'var(--text-primary)',
+                                      }}
+                                      className="h-9 px-2.5 rounded-lg border flex items-center gap-2 min-w-0 max-w-[300px] cursor-pointer hover:brightness-110 transition-all"
+                                    >
+                                      <FolderOpen
+                                        className="w-3.5 h-3.5 shrink-0"
+                                        style={{ color: 'var(--accent)' }}
+                                      />
+                                      <span
+                                        className="truncate text-xs font-medium"
+                                        data-testid="settings-videoloader-folder-label"
+                                      >
+                                        {activeFolderLabel}
+                                      </span>
+                                      <span
+                                        style={{
+                                          backgroundColor: 'var(--accent-soft)',
+                                          color: 'var(--accent)',
+                                        }}
+                                        className="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
+                                      >
+                                        {t.videoLoader.pickFolderBtn}
+                                      </span>
+                                    </button>
+                                    {hasCustomFolder && (
+                                      <button
+                                        type="button"
+                                        data-testid="settings-videoloader-reset-folder"
+                                        title={t.videoLoader.resetFolderAria}
+                                        aria-label={t.videoLoader.resetFolderAria}
+                                        onClick={() => {
+                                          setVlFolderNotice('');
+                                          setVlFolderIframeBlocked(false);
+                                          setVlSavedDirName(null);
+                                          void clearSavedDownloadDirectory();
+                                          updateVideoLoaderConfig({
+                                            downloadFolder: 'NexusTab',
+                                            saveAs: false,
+                                          });
+                                        }}
+                                        style={{
+                                          backgroundColor: 'var(--surface-input)',
+                                          borderColor: 'var(--border-subtle)',
+                                          color: 'var(--text-muted)',
+                                        }}
+                                        className="h-9 w-9 rounded-lg border flex items-center justify-center shrink-0 cursor-pointer hover:brightness-110 transition-all"
+                                      >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                                {vlFolderNotice && (
+                                  <div className="text-right space-y-1">
+                                    <p
+                                      className={`text-[10.5px] leading-snug ${
+                                        vlFolderIframeBlocked ? 'macos-text-muted' : 'text-rose-400'
+                                      }`}
+                                      data-testid="settings-videoloader-folder-notice"
+                                    >
+                                      {vlFolderNotice}
+                                    </p>
+                                    {vlFolderIframeBlocked && typeof window !== 'undefined' && (
+                                      <a
+                                        href={window.location.href}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-block text-[10.5px] font-medium macos-accent-text hover:underline"
+                                      >
+                                        {t.videoLoader.openInNewTabBtn}
+                                      </a>
+                                    )}
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
 
                           {vlCfg.position && (
                             <div className="flex justify-end">

@@ -6008,8 +6008,13 @@ import {
   extractParentDirectory,
   extractPickedFolderName,
   formatUniqueFilename,
+  isIndependentFolderMode,
+  isUserCancelledDownloadError,
   openDownloadFolderSettings,
+  pickDownloadDirectory,
   resolveEffectiveDownloadFolder,
+  resolveVideoDownloadDestination,
+  writeMediaStreamToDirectory,
 } from '../utils/folderPicker';
 import {
   computeContinuousTarget,
@@ -6167,7 +6172,7 @@ test('MV3 New Tab sender authorization allows extension tabs while blocking exte
     assert.ok(dict.videoLoader.folderPickerUnavailable.length > 0);
   }
 
-  // Zero File System Access directory-reading prompts (showDirectoryPicker) anywhere in VideoLoader UI/utils
+  // folderPicker opens OS Explorer via showDirectoryPicker without enumerating existing files
   const folderPickerSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/utils/folderPicker.ts'),
     'utf-8'
@@ -6180,9 +6185,12 @@ test('MV3 New Tab sender authorization allows extension tabs while blocking exte
     path.resolve(process.cwd(), 'src/components/settings/SettingsModal.tsx'),
     'utf-8'
   );
-  assert.equal(folderPickerSrc.includes('showDirectoryPicker'), false);
-  assert.equal(vlUi.includes('showDirectoryPicker'), false);
-  assert.equal(settingsUi.includes('showDirectoryPicker'), false);
+  assert.ok(folderPickerSrc.includes('showDirectoryPicker'));
+  assert.equal(folderPickerSrc.includes('.values('), false);
+  assert.equal(folderPickerSrc.includes('.entries('), false);
+  assert.equal(folderPickerSrc.includes('.keys('), false);
+  assert.ok(vlUi.includes('pickDownloadDirectory('));
+  assert.ok(settingsUi.includes('pickDownloadDirectory('));
   assert.equal(vlUi.includes('defaultFolderPrefix'), false);
   assert.equal(settingsUi.includes('defaultFolderPrefix'), false);
 });
@@ -6397,3 +6405,213 @@ test('VideoLoader folder resolution (default NexusTab vs custom user folder), ve
   assert.ok(workflowContent.includes('overwrite_files: true'));
 });
 
+test('VideoLoader folder selection is fully decoupled from browser Downloads settings and handles Save As cancellation cleanly', async () => {
+  // 1. Default mode saves to NexusTab with saveAs: false
+  assert.equal(isIndependentFolderMode('NexusTab', false), false);
+  assert.deepEqual(resolveVideoDownloadDestination('NexusTab', false), {
+    folder: 'NexusTab',
+    saveAs: false,
+  });
+
+  // 2. Explicit independent mode (saveAs: true) passes empty folder + saveAs: true
+  assert.equal(isIndependentFolderMode('NexusTab', true), true);
+  assert.deepEqual(resolveVideoDownloadDestination('NexusTab', true), {
+    folder: '',
+    saveAs: true,
+  });
+
+  // 3. Migrated cleared folder ('') automatically enters browser-independent OS dialog mode
+  assert.equal(isIndependentFolderMode('', false), true);
+  assert.deepEqual(resolveVideoDownloadDestination('', false), {
+    folder: '',
+    saveAs: true,
+  });
+  assert.deepEqual(resolveVideoDownloadDestination('   ', undefined), {
+    folder: '',
+    saveAs: true,
+  });
+
+  // 4. USER_CANCELED detection handles Chromium error strings & Error instances
+  assert.equal(isUserCancelledDownloadError('USER_CANCELED'), true);
+  assert.equal(isUserCancelledDownloadError(new Error('user_canceled')), true);
+  assert.equal(isUserCancelledDownloadError('NETWORK_FAILED'), false);
+
+  // 5. Controller resets cleanly to idle on USER_CANCELED when user cancels Save As dialog
+  const ctrl = new VideoLoaderController({
+    fetchImpl: (async (_input: unknown, init?: RequestInit) => {
+      if (String(_input).includes('127.0.0.1:8765')) {
+        throw new Error('no helper');
+      }
+      if ((init?.method || 'GET').toUpperCase() === 'HEAD') {
+        return new Response(null, {
+          status: 200,
+          headers: { 'Content-Type': 'video/mp4' },
+        });
+      }
+      const buf = new Uint8Array(64);
+      buf[4] = 0x66;
+      buf[5] = 0x74;
+      buf[6] = 0x79;
+      buf[7] = 0x70;
+      buf[16] = 0x6d;
+      buf[17] = 0x64;
+      buf[18] = 0x61;
+      buf[19] = 0x74;
+      return new Response(buf, {
+        status: 206,
+        headers: {
+          'Content-Type': 'video/mp4',
+          'Content-Range': 'bytes 0-63/500000',
+        },
+      });
+    }) as typeof fetch,
+    downloads: {
+      download: (_opts, cb) => {
+        cb?.(undefined);
+      },
+    },
+    getLastError: () => 'USER_CANCELED',
+  });
+  const cancelRes = await ctrl.resolveAndDownload({
+    url: 'https://cdn.example.com/clip.mp4',
+    folder: '',
+    saveAs: true,
+  });
+  assert.equal(cancelRes.phase, 'idle');
+  assert.equal(cancelRes.progress, 0);
+  assert.equal(cancelRes.errorCode, 'CANCELLED');
+
+  // 6. VideoLoaderWidget and SettingsModal open OS Explorer directly (never chrome://settings/downloads)
+  const vlUi = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/videoLoader/VideoLoaderWidget.tsx'),
+    'utf8'
+  );
+  const settingsUi = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/settings/SettingsModal.tsx'),
+    'utf8'
+  );
+  assert.equal(vlUi.includes('openDownloadFolderSettings'), false);
+  assert.equal(vlUi.includes('chrome://settings/downloads'), false);
+  assert.ok(vlUi.includes('pickDownloadDirectory('));
+  assert.equal(settingsUi.includes('openDownloadFolderSettings'), false);
+  assert.equal(settingsUi.includes('chrome://settings/downloads'), false);
+  assert.ok(settingsUi.includes('pickDownloadDirectory('));
+
+  // 7. pickDownloadDirectory handles picked, cancelled, iframe-blocked, and unsupported states cleanly
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  try {
+    (globalThis as Record<string, unknown>).window = {};
+    assert.deepEqual(await pickDownloadDirectory(), { status: 'unsupported' });
+
+    const writtenChunks: Uint8Array[] = [];
+    let closed = false;
+    const fakeHandle = {
+      name: 'Reels',
+      queryPermission: async () => 'granted' as PermissionState,
+      getFileHandle: async () => ({
+        name: 'clip.mp4',
+        createWritable: async () => ({
+          write: async (chunk: Uint8Array | Blob | string) => {
+            if (chunk instanceof Uint8Array) writtenChunks.push(chunk);
+          },
+          close: async () => {
+            closed = true;
+          },
+        }),
+      }),
+    };
+
+    (globalThis as Record<string, unknown>).window = {
+      showDirectoryPicker: async () => fakeHandle,
+    };
+    const picked = await pickDownloadDirectory();
+    assert.equal(picked.status, 'picked');
+    if (picked.status === 'picked') {
+      assert.equal(picked.folderName, 'Reels');
+    }
+
+    // Stream write validates safe URLs and writes bytes directly to chosen directory
+    const streamRes = await writeMediaStreamToDirectory({
+      handle: fakeHandle,
+      mediaUrl: 'https://cdn.example.com/clip.mp4',
+      filename: '../clip.mp4',
+      fetchImpl: (async () =>
+        new Response(new Uint8Array([1, 2, 3, 4]), {
+          status: 200,
+          headers: { 'Content-Type': 'video/mp4', 'Content-Length': '4' },
+        })) as typeof fetch,
+    });
+    assert.equal(streamRes.bytesWritten, 4);
+    assert.equal(streamRes.filename, 'clip.mp4');
+    assert.equal(closed, true);
+    assert.equal(writtenChunks.length, 1);
+
+    // AbortError cancels silently
+    (globalThis as Record<string, unknown>).window = {
+      showDirectoryPicker: async () => {
+        const e = new Error('aborted');
+        e.name = 'AbortError';
+        throw e;
+      },
+    };
+    assert.deepEqual(await pickDownloadDirectory(), { status: 'cancelled' });
+
+    // SecurityError inside subframe returns iframe-blocked
+    (globalThis as Record<string, unknown>).window = {
+      self: {},
+      top: {},
+      showDirectoryPicker: async () => {
+        const e = new Error('Cross origin sub frames aren\'t allowed to show a file picker.');
+        e.name = 'SecurityError';
+        throw e;
+      },
+    };
+    assert.deepEqual(await pickDownloadDirectory(), { status: 'iframe-blocked' });
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = prevWindow;
+    }
+  }
+
+  // 8. resolveMediaOnly resolves direct playable MP4 without calling chrome.downloads.download
+  let downloadCalled = false;
+  const mediaOnlyCtrl = new VideoLoaderController({
+    fetchImpl: (async (_input: unknown, init?: RequestInit) => {
+      if (String(_input).includes('127.0.0.1:8765')) {
+        throw new Error('no helper');
+      }
+      if ((init?.method || 'GET').toUpperCase() === 'HEAD') {
+        return new Response(null, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
+      }
+      const buf = new Uint8Array(64);
+      buf[4] = 0x66; buf[5] = 0x74; buf[6] = 0x79; buf[7] = 0x70;
+      buf[16] = 0x6d; buf[17] = 0x64; buf[18] = 0x61; buf[19] = 0x74;
+      return new Response(buf, {
+        status: 206,
+        headers: { 'Content-Type': 'video/mp4', 'Content-Range': 'bytes 0-63/500000' },
+      });
+    }) as typeof fetch,
+    downloads: {
+      download: () => {
+        downloadCalled = true;
+      },
+    },
+  });
+  const resolvedMedia = await mediaOnlyCtrl.resolveMediaOnly('https://cdn.example.com/reel.mp4');
+  assert.equal(resolvedMedia.ok, true);
+  assert.equal(downloadCalled, false);
+  if (resolvedMedia.ok) {
+    assert.equal(resolvedMedia.mediaUrl, 'https://cdn.example.com/reel.mp4');
+    assert.equal(resolvedMedia.filename, 'reel.mp4');
+  }
+
+  // 9. All 7 languages have independent-folder copy
+  for (const lang of ['ru', 'en', 'zh', 'de', 'es', 'fr', 'ja'] as const) {
+    const dict = getDictionary(lang);
+    assert.ok(dict.videoLoader.saveAsLabel.length > 0);
+    assert.ok(dict.videoLoader.saveAsHint.length > 0);
+    assert.ok(dict.videoLoader.folderPickerIframeHint.length > 0);
+  }
+});

@@ -1418,6 +1418,57 @@ function registerBackgroundListeners(): void {
       return true;
     }
 
+    if (msg.type === 'NEXUS_VL_RESOLVE_MEDIA') {
+      if (!isExtensionPageSender()) return undefined;
+      const rawUrl = (msg as { url?: unknown }).url;
+      if (typeof rawUrl !== 'string' || rawUrl.length > 2048) {
+        sendResponse({ ok: false, errorCode: 'BAD_URL' });
+        return undefined;
+      }
+      void getVideoLoaderController()
+        .resolveMediaOnly(rawUrl)
+        .then((res) => {
+          try {
+            sendResponse(res);
+          } catch {
+            // Sender tab closed
+          }
+        })
+        .catch(() => {
+          try {
+            sendResponse({ ok: false, errorCode: 'DOWNLOAD_FAILED' });
+          } catch {
+            // Sender tab closed
+          }
+        });
+      return true;
+    }
+
+    if (msg.type === 'NEXUS_VL_RECORD_HISTORY') {
+      if (!isExtensionPageSender()) return undefined;
+      const payload = msg as {
+        filename?: unknown;
+        url?: unknown;
+        platform?: unknown;
+        bytes?: unknown;
+      };
+      void getVideoLoaderController()
+        .recordCustomFolderHistory({
+          filename: typeof payload.filename === 'string' ? payload.filename : 'video.mp4',
+          url: typeof payload.url === 'string' ? payload.url : '',
+          platform:
+            typeof payload.platform === 'string'
+              ? (payload.platform as Parameters<
+                  ReturnType<typeof getVideoLoaderController>['recordCustomFolderHistory']
+                >[0]['platform'])
+              : 'generic',
+          bytes: typeof payload.bytes === 'number' ? payload.bytes : 0,
+        })
+        .then((history) => sendResponse({ history }))
+        .catch(() => sendResponse({ history: [] }));
+      return true;
+    }
+
     if (msg.type === 'NEXUS_VL_CLEAR_HISTORY') {
       if (!isExtensionPageSender()) return undefined;
       void getVideoLoaderController()

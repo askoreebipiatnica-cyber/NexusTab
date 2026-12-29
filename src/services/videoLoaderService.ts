@@ -1,10 +1,12 @@
 import {
   createIdleVideoStatus,
+  ResolvedMediaResult,
   VideoDownloadRequestOptions,
   VideoDownloadStatus,
 } from '../background/videoLoaderController';
 import {
   detectMediaPlatform,
+  MediaPlatform,
   normalizeVideoInputUrl,
   VideoDownloadHistoryEntry,
 } from '../utils/videoLoaderParser';
@@ -106,6 +108,36 @@ export async function startVideoLoaderDownload(
       errorCode: 'UNAVAILABLE',
     }
   );
+}
+
+export async function resolveVideoLoaderMedia(
+  url: string
+): Promise<ResolvedMediaResult> {
+  const normalized = normalizeVideoInputUrl(url);
+  if (!normalized) {
+    return { ok: false, errorCode: 'BAD_URL' };
+  }
+  if (!isVideoLoaderExtensionRuntime()) {
+    return { ok: false, errorCode: 'UNAVAILABLE' };
+  }
+  const res = await sendVlMessage<ResolvedMediaResult>({
+    type: 'NEXUS_VL_RESOLVE_MEDIA',
+    url: normalized,
+  });
+  return res ?? { ok: false, errorCode: 'UNAVAILABLE' };
+}
+
+export async function recordVideoLoaderCustomHistory(entry: {
+  filename: string;
+  url: string;
+  platform: MediaPlatform;
+  bytes: number;
+}): Promise<VideoDownloadHistoryEntry[] | null> {
+  const res = await sendVlMessage<{ history?: VideoDownloadHistoryEntry[] }>({
+    type: 'NEXUS_VL_RECORD_HISTORY',
+    ...entry,
+  });
+  return Array.isArray(res?.history) ? res.history : null;
 }
 
 export async function pauseVideoLoaderDownload(): Promise<VideoDownloadStatus | null> {

@@ -26,7 +26,10 @@ import {
   shortcodeToPk,
   VideoDownloadHistoryEntry,
 } from '../utils/videoLoaderParser';
-import { extractParentDirectory } from '../utils/folderPicker';
+import {
+  extractParentDirectory,
+  isUserCancelledDownloadError,
+} from '../utils/folderPicker';
 
 export const VL_HISTORY_STORAGE_KEY = 'nexus_vl_history_v1';
 export const VL_ACTIVE_STORAGE_KEY = 'nexus_vl_active_v1';
@@ -729,11 +732,23 @@ export class VideoLoaderController {
     } else if (delta.state.current === 'interrupted') {
       void this.markHistoryState(delta.id, 'failed');
       if (isTracked) {
-        this.emit({
-          phase: 'error',
-          errorCode: 'DOWNLOAD_FAILED',
-          errorDetail: delta.error?.current || 'interrupted',
-        });
+        if (isUserCancelledDownloadError(delta.error?.current)) {
+          this.emit({
+            phase: 'idle',
+            progress: 0,
+            bytesReceived: 0,
+            totalBytes: 0,
+            downloadId: null,
+            errorCode: 'CANCELLED',
+            errorDetail: undefined,
+          });
+        } else {
+          this.emit({
+            phase: 'error',
+            errorCode: 'DOWNLOAD_FAILED',
+            errorDetail: delta.error?.current || 'interrupted',
+          });
+        }
         void writeLocal(this.env.storageLocal, { [VL_ACTIVE_STORAGE_KEY]: null });
       }
     }
@@ -997,11 +1012,15 @@ export class VideoLoaderController {
         errorDetail: helperError || undefined,
       });
     } catch (err) {
-      if (signal.aborted) {
+      if (signal.aborted || isUserCancelledDownloadError(err)) {
         return this.emit({
           phase: 'idle',
           progress: 0,
+          bytesReceived: 0,
+          totalBytes: 0,
+          downloadId: null,
           errorCode: 'CANCELLED',
+          errorDetail: undefined,
         });
       }
       return this.emit({
@@ -1094,6 +1113,19 @@ export class VideoLoaderController {
           if (item.state === 'interrupted') {
             await this.markHistoryState(targetId, 'failed');
             await writeLocal(this.env.storageLocal, { [VL_ACTIVE_STORAGE_KEY]: null });
+            if (isUserCancelledDownloadError(item.error)) {
+              return this.emit({
+                phase: 'idle',
+                progress: 0,
+                bytesReceived: 0,
+                totalBytes: 0,
+                downloadId: null,
+                errorCode: 'CANCELLED',
+                errorDetail: undefined,
+                helperUp,
+                history: this.historyCache ?? history,
+              });
+            }
             return this.emit({
               phase: 'error',
               errorCode: 'DOWNLOAD_FAILED',
@@ -1214,4 +1246,253 @@ export class VideoLoaderController {
   getLastSourceUrl(): string {
     return this.currentSourceUrl;
   }
+
+  /**
+   * Resolves a playable media URL (via helper, direct URL check, or platform HTML/API extractors)
+   * without calling chrome.downloads.download, so the extension page can stream directly into
+   * the user's chosen OS directory handle independently of browser Downloads settings.
+   */
+  async resolveMediaOnly(rawUrl: string): Promise<ResolvedMediaResult> {
+    const normalized = normalizeVideoInputUrl(rawUrl);
+    if (!normalized) {
+      return { ok: false, errorCode: 'BAD_URL' };
+    }
+    if (isPlaylistUrl(normalized)) {
+      return { ok: false, errorCode: 'PLAYLIST' };
+    }
+
+    const ctrl = new AbortController();
+    const signal = ctrl.signal;
+    const platform = detectMediaPlatform(normalized);
+    const fetchImpl = this.getFetch();
+    const helperUp = await this.checkHelperUp();
+    let helperError = '';
+
+    // 1. Optional local yt-dlp helper on 127.0.0.1:8765
+    if (helperUp) {
+      try {
+        const res = await fetchWithTimeout(
+          fetchImpl,
+          `${VL_HELPER_ORIGIN}/download`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: normalized }),
+            credentials: 'omit',
+          },
+          240_000,
+          signal
+        );
+        if (res.ok) {
+          const json = (await res.json()) as {
+            ok?: unknown;
+            file?: unknown;
+            filename?: unknown;
+          };
+          if (
+            json?.ok === true &&
+            typeof json.file === 'string' &&
+            /^\/file\/[^/\\]+$/.test(json.file) &&
+            !json.file.includes('..') &&
+            !/%2e|%2f|%5c/i.test(json.file)
+          ) {
+            const fname = safeFilename(
+              typeof json.filename === 'string' ? json.filename : 'video.mp4',
+              '.mp4'
+            );
+            return {
+              ok: true,
+              mediaUrl: `${VL_HELPER_ORIGIN}${json.file}`,
+              filename: fname,
+              title: fname,
+              platform,
+            };
+          }
+        }
+      } catch (err) {
+        helperError = err instanceof Error ? err.message : String(err);
+      }
+    }
+
+    // 2. Direct video / audio URL
+    const ct = await headContentType(fetchImpl, normalized, signal);
+    if (isPlaylistUrl(normalized, ct)) {
+      return { ok: false, errorCode: 'PLAYLIST' };
+    }
+    const isDirect =
+      ct.startsWith('video/') ||
+      ct.startsWith('audio/') ||
+      isDirectVideoUrl(normalized) ||
+      isDirectAudioUrl(normalized);
+    if (isDirect) {
+      const probe = await probeMediaUrl(fetchImpl, normalized, signal);
+      if (probe === 'fragment') {
+        return { ok: false, errorCode: 'NO_DIRECT_FILE' };
+      }
+      const ext =
+        isDirectAudioUrl(normalized) || ct.startsWith('audio/')
+          ? extByContentType(ct || 'audio/mpeg')
+          : extByContentType(ct);
+      const nameFromUrl =
+        normalized.split(/[?#]/)[0].split('/').pop() || `${platform}-media${ext}`;
+      const fname = safeFilename(nameFromUrl, ext);
+      return {
+        ok: true,
+        mediaUrl: normalized,
+        filename: fname,
+        title: fname,
+        platform,
+      };
+    }
+
+    // 3. Fetch HTML page (capped at 2 MB)
+    let html = '';
+    try {
+      const res = await fetchWithTimeout(
+        fetchImpl,
+        normalized,
+        {
+          method: 'GET',
+          credentials: platform === 'generic' || platform === 'direct' ? 'omit' : 'include',
+          referrerPolicy: 'no-referrer',
+        },
+        18_000,
+        signal
+      );
+      if (res.url && !isSafePublicMediaUrl(res.url)) {
+        try {
+          await res.body?.cancel();
+        } catch {
+          // Ignore
+        }
+        return { ok: false, errorCode: 'BAD_URL' };
+      }
+      html = await readTextCapped(res, VL_MAX_HTML_BYTES);
+    } catch {
+      return {
+        ok: false,
+        errorCode: helperError ? 'HELPER_FAILED' : 'SITE_TIMEOUT',
+        errorDetail: helperError || undefined,
+      };
+    }
+
+    const pageTitle = extractHtmlTitle(html);
+    const makeResult = (mediaUrl: string, fallbackExt: string): ResolvedMediaResult => {
+      const fname = safeFilename(pageTitle || `${platform}-${Date.now()}`, fallbackExt);
+      return {
+        ok: true,
+        mediaUrl,
+        filename: fname,
+        title: pageTitle || fname,
+        platform,
+      };
+    };
+
+    // 4. OpenGraph / twitter:player:stream
+    for (const candidate of extractFromHtml(html, normalized).slice(0, 3)) {
+      if ((await probeMediaUrl(fetchImpl, candidate, signal)) !== 'fragment') {
+        const ext = isDirectAudioUrl(candidate) || platform === 'suno' ? '.mp3' : '.mp4';
+        return makeResult(candidate, ext);
+      }
+    }
+
+    // 5. Inline audio_url
+    for (const candidate of extractAudioUrls(html, normalized).slice(0, 3)) {
+      if ((await probeMediaUrl(fetchImpl, candidate, signal)) === 'playable') {
+        const ext = /\.wav(\?|#|$)/i.test(candidate) ? '.wav' : '.mp3';
+        return makeResult(candidate, ext);
+      }
+    }
+
+    // 6. Inline video_url
+    for (const candidate of extractInlineVideoUrls(html, normalized).slice(0, 3)) {
+      if ((await probeMediaUrl(fetchImpl, candidate, signal)) === 'playable') {
+        return makeResult(candidate, '.mp4');
+      }
+    }
+
+    // 7. Platform-specific fallbacks
+    const igCode = instagramShortcode(normalized);
+    if (igCode) {
+      const hit = await this.tryInstagramApi(igCode, normalized, signal);
+      if (hit) return makeResult(hit, '.mp4');
+
+      const emb = instagramEmbedUrl(normalized);
+      if (emb) {
+        try {
+          const er = await fetchWithTimeout(
+            fetchImpl,
+            emb,
+            { credentials: 'include', referrerPolicy: 'no-referrer' },
+            14_000,
+            signal
+          );
+          if (!er.url || isSafePublicMediaUrl(er.url)) {
+            const embHtml = await readTextCapped(er, VL_MAX_HTML_BYTES);
+            const embOg = extractFromHtml(embHtml, emb);
+            if (embOg[0] && (await probeMediaUrl(fetchImpl, embOg[0], signal)) !== 'fragment') {
+              return makeResult(embOg[0], '.mp4');
+            }
+          }
+        } catch {
+          // Ignore embed failure
+        }
+      }
+    }
+
+    if (platform === 'tiktok') {
+      for (const candidate of extractTikTok(html).slice(0, 3)) {
+        if ((await probeMediaUrl(fetchImpl, candidate, signal)) !== 'fragment') {
+          return makeResult(candidate, '.mp4');
+        }
+      }
+    }
+
+    if (platform === 'youtube') {
+      const yt = extractYouTube(html);
+      if (yt[0] && !isPlaylistUrl(yt[0])) {
+        return makeResult(yt[0], '.mp4');
+      }
+    }
+
+    return {
+      ok: false,
+      errorCode: helperError ? 'HELPER_FAILED' : 'NO_DIRECT_FILE',
+      errorDetail: helperError || undefined,
+    };
+  }
+
+  async recordCustomFolderHistory(entry: {
+    filename: string;
+    url: string;
+    platform: MediaPlatform;
+    bytes: number;
+  }): Promise<VideoDownloadHistoryEntry[]> {
+    const normalized = normalizeVideoInputUrl(entry.url) || '';
+    const safeName = safeFilename(entry.filename, '.mp4');
+    await this.recordHistory({
+      downloadId: Math.max(1, Math.floor(Date.now() % 2_000_000_000)),
+      filename: safeName,
+      url: normalized,
+      platform: entry.platform,
+      bytes: Number.isFinite(entry.bytes) && entry.bytes > 0 ? Math.round(entry.bytes) : 0,
+      state: 'done',
+      at: Date.now(),
+    });
+    return this.historyCache ?? [];
+  }
 }
+
+export type ResolvedMediaResult =
+  | {
+      ok: true;
+      mediaUrl: string;
+      filename: string;
+      title: string;
+      platform: MediaPlatform;
+    }
+  | {
+      ok: false;
+      errorCode: VideoDownloadErrorCode;
+      errorDetail?: string;
+    };
