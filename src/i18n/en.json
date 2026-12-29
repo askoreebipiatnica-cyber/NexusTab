@@ -521,6 +521,7 @@
   },
   "updates": {
     "bannerTitle": "Nexus Tab update v{version} is available",
+    "bannerBackupHint": "Save your settings file before updating.",
     "bannerDetails": "Details",
     "bannerDismissAria": "Dismiss update notification",
     "aboutSubtitle": "Speed Dial start page, messenger dock & tab manager",

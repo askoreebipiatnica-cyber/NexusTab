@@ -521,6 +521,7 @@
   },
   "updates": {
     "bannerTitle": "Nexus Tab Update v{version} verfügbar",
+    "bannerBackupHint": "Speichern Sie vor dem Update Ihre Einstellungsdatei.",
     "bannerDetails": "Details",
     "bannerDismissAria": "Update-Hinweis schließen",
     "aboutSubtitle": "Speed-Dial-Startseite, Messenger-Leiste & Tab-Manager",

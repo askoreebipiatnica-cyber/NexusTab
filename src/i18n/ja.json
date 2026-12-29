@@ -521,6 +521,7 @@
   },
   "updates": {
     "bannerTitle": "Nexus Tab のアップデート v{version} が利用可能です",
+    "bannerBackupHint": "更新前に設定ファイルを保存してください。",
     "bannerDetails": "詳細",
     "bannerDismissAria": "更新通知を閉じる",
     "aboutSubtitle": "Speed Dial スタートページ・メッセンジャードック・タブ管理",

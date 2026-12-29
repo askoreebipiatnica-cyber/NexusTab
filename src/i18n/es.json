@@ -521,6 +521,7 @@
   },
   "updates": {
     "bannerTitle": "Actualización Nexus Tab v{version} disponible",
+    "bannerBackupHint": "Guarde su archivo de ajustes antes de actualizar.",
     "bannerDetails": "Detalles",
     "bannerDismissAria": "Ocultar aviso de actualización",
     "aboutSubtitle": "Página de inicio Speed Dial, barra de mensajería y gestor de pestañas",

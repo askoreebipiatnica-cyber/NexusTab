@@ -521,6 +521,7 @@
   },
   "updates": {
     "bannerTitle": "发现 Nexus Tab 新版本 v{version}",
+    "bannerBackupHint": "更新前请先保存配置文件。",
     "bannerDetails": "查看详情",
     "bannerDismissAria": "关闭更新提示",
     "aboutSubtitle": "Speed Dial 起始页、消息快捷栏与标签页管理器",

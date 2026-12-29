@@ -25,12 +25,20 @@ export const UpdateBanner: React.FC<UpdateBannerProps> = ({ onOpenDetails }) => 
     <div
       role="status"
       data-testid="ota-update-banner"
-      className="fixed bottom-24 left-1/2 -translate-x-1/2 sm:translate-x-0 sm:bottom-5 sm:left-6 z-40 macos-glass-elevated border border-[var(--accent)] px-3.5 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs max-w-[92vw] sm:max-w-md"
+      className="fixed bottom-24 left-1/2 -translate-x-1/2 sm:translate-x-0 sm:bottom-5 sm:left-6 z-40 macos-glass-elevated border border-[var(--accent)] px-3.5 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs max-w-[92vw] sm:max-w-lg"
     >
       <ArrowDownCircle className="w-4 h-4 macos-accent-text shrink-0" />
-      <span className="font-medium macos-text-primary truncate">
-        {formatText(t.updates.bannerTitle, { version })}
-      </span>
+      <div className="min-w-0 flex flex-col gap-0.5">
+        <span className="font-medium macos-text-primary truncate">
+          {formatText(t.updates.bannerTitle, { version })}
+        </span>
+        <span
+          data-testid="ota-update-banner-backup-hint"
+          className="text-[11px] leading-tight macos-text-muted"
+        >
+          {t.updates.bannerBackupHint}
+        </span>
+      </div>
       <button
         type="button"
         data-testid="ota-update-banner-details"

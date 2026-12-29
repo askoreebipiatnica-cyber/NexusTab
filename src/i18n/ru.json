@@ -521,6 +521,7 @@
   },
   "updates": {
     "bannerTitle": "Доступно обновление Nexus Tab v{version}",
+    "bannerBackupHint": "Сохраните файл параметров перед обновлением.",
     "bannerDetails": "Подробнее",
     "bannerDismissAria": "Скрыть уведомление об обновлении",
     "aboutSubtitle": "Стартовая страница Speed Dial, панель мессенджеров и менеджер вкладок",
