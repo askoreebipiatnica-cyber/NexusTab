@@ -705,6 +705,8 @@
     "errBadUrl": "Enter a valid http/https link",
     "errPlaylist": "Streaming playlists (HLS/DASH) are not directly supported",
     "errNoDirect": "No direct file found. Use local yt-dlp helper for this site",
+    "errInstagramBlocked": "Instagram blocked video access (private account, login required, or API limit)",
+    "errInvalidMedia": "Server returned text/HTML instead of an MP4 video stream",
     "errTimeout": "The site did not respond in time",
     "errHelper": "Local yt-dlp helper could not download the file",
     "errFailed": "Download interrupted",

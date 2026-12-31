@@ -42,8 +42,9 @@ import {
 import { DesktopDraggable } from '../components/layout/DesktopDraggable';
 import { openExternalUrl } from '../utils/navigation';
 import { getIntlLocaleForLanguage } from '../i18n';
+import { isWeatherCacheFresh, WEATHER_CACHE_TTL_MS } from '../utils/cacheTtl';
 
-const AUTO_REFRESH_INTERVAL_MS = 20 * 60 * 1000; // 20 minutes
+const AUTO_REFRESH_INTERVAL_MS = WEATHER_CACHE_TTL_MS; // 20 minutes
 
 const DEFAULT_WEATHER_FALLBACK: WeatherData = {
   city: 'Москва',
@@ -275,26 +276,52 @@ export const WeatherWidget: React.FC = () => {
     };
   }, [searchQuery, language, strictOfflineMode]);
 
-  // Auto-refresh weather data every 20 minutes via multi-provider cascade
+  // Auto-refresh weather data every 20 minutes via multi-provider cascade,
+  // reusing fresh cached weather on mount to avoid redundant network requests on every new tab.
   useEffect(() => {
-    loadWeatherFromCascade(
-      weather.latitude,
-      weather.longitude,
-      weather.city,
-      weather.country || '',
-      weather.countryCode
-    );
-    const timer = window.setInterval(() => {
-      loadWeatherFromCascade(
+    const cached = loadLocalCache<WeatherData>('weather_v4');
+    const freshness = isWeatherCacheFresh(cached, {
+      city: weather.city,
+      latitude: weather.latitude,
+      longitude: weather.longitude,
+      ttlMs: AUTO_REFRESH_INTERVAL_MS,
+    });
+
+    let initialTimer: number | null = null;
+    let recurringTimer: number | null = null;
+
+    const triggerRefresh = () => {
+      void loadWeatherFromCascade(
         weather.latitude,
         weather.longitude,
         weather.city,
         weather.country || '',
         weather.countryCode
       );
-    }, AUTO_REFRESH_INTERVAL_MS);
+    };
+
+    if (freshness.fresh && cached) {
+      setData(cached);
+      setIsOffline(strictOfflineMode);
+      setLoading(false);
+      initialTimer = window.setTimeout(() => {
+        triggerRefresh();
+        recurringTimer = window.setInterval(
+          triggerRefresh,
+          AUTO_REFRESH_INTERVAL_MS
+        );
+      }, freshness.remainingMs);
+    } else {
+      triggerRefresh();
+      recurringTimer = window.setInterval(
+        triggerRefresh,
+        AUTO_REFRESH_INTERVAL_MS
+      );
+    }
+
     return () => {
-      window.clearInterval(timer);
+      if (initialTimer !== null) window.clearTimeout(initialTimer);
+      if (recurringTimer !== null) window.clearInterval(recurringTimer);
       weatherAbortRef.current?.abort();
     };
   }, [
@@ -303,6 +330,7 @@ export const WeatherWidget: React.FC = () => {
     weather.city,
     weather.country,
     weather.countryCode,
+    strictOfflineMode,
     loadWeatherFromCascade,
   ]);
 
@@ -543,7 +571,7 @@ export const WeatherWidget: React.FC = () => {
             </div>
           )}
 
-          <div ref={contentRef} className="relative">
+          <div ref={contentRef} className="relative tabular-nums tabular-figures">
             {isMini ? (
               /* =========================================================
                * MINI MODE: 100% Transparent Horizontal Weather Strip
@@ -557,8 +585,9 @@ export const WeatherWidget: React.FC = () => {
                 />
 
                 <div
+                  data-testid="weather-mini-temp"
                   style={TEXT_SHADOW_STYLE}
-                  className="text-2xl font-semibold tracking-tight [font-variant-numeric:tabular-nums] shrink-0"
+                  className="text-2xl font-semibold tracking-tight tabular-nums tabular-figures shrink-0"
                 >
                   {convertCelsius(data.tempC, weather.unit)}°{weather.unit}
                 </div>
@@ -652,8 +681,9 @@ export const WeatherWidget: React.FC = () => {
                   </button>
 
                   <div
+                    data-testid="weather-date-condition"
                     style={TEXT_SHADOW_STYLE}
-                    className="text-[11px] font-medium macos-desktop-text-muted capitalize mt-0.5 pl-5 truncate"
+                    className="text-[11px] font-medium macos-desktop-text-muted capitalize tabular-nums tabular-figures mt-0.5 pl-5 truncate"
                   >
                     {formattedDate} · {t.widgets.weather.conditions[visualCategory]}
                   </div>
@@ -668,10 +698,16 @@ export const WeatherWidget: React.FC = () => {
                       animationsEnabled={animationsEnabled}
                     />
                     <div style={TEXT_SHADOW_STYLE}>
-                      <div className="text-4xl font-semibold tracking-tight [font-variant-numeric:tabular-nums] leading-none">
+                      <div
+                        data-testid="weather-full-temp"
+                        className="text-4xl font-semibold tracking-tight tabular-nums tabular-figures leading-none"
+                      >
                         {convertCelsius(data.tempC, weather.unit)}°{weather.unit}
                       </div>
-                      <div className="text-xs font-medium macos-desktop-text-muted [font-variant-numeric:tabular-nums] mt-1.5 whitespace-nowrap">
+                      <div
+                        data-testid="weather-feels-like"
+                        className="text-xs font-medium macos-desktop-text-muted tabular-nums tabular-figures mt-1.5 whitespace-nowrap"
+                      >
                         {t.widgets.weather.feelsLike}:{' '}
                         {convertCelsius(data.feelsLikeC, weather.unit)}°
                       </div>
@@ -692,7 +728,10 @@ export const WeatherWidget: React.FC = () => {
                     <span className="macos-desktop-text-muted">
                       {t.widgets.weather.wind}:
                     </span>
-                    <span className="font-semibold [font-variant-numeric:tabular-nums]">
+                    <span
+                      data-testid="weather-wind-value"
+                      className="font-semibold tabular-nums tabular-figures"
+                    >
                       {data.windSpeedMs} {t.widgets.weather.windUnit}
                     </span>
                   </div>
@@ -704,7 +743,10 @@ export const WeatherWidget: React.FC = () => {
                     <span className="macos-desktop-text-muted">
                       {t.widgets.weather.precipitation}:
                     </span>
-                    <span className="font-semibold [font-variant-numeric:tabular-nums]">
+                    <span
+                      data-testid="weather-precip-value"
+                      className="font-semibold tabular-nums tabular-figures"
+                    >
                       {data.precipitationMm} {t.widgets.weather.precipUnit}
                     </span>
                   </div>
@@ -717,7 +759,7 @@ export const WeatherWidget: React.FC = () => {
                 >
                   <span
                     data-testid="weather-provider-status"
-                    className="[font-variant-numeric:tabular-nums] truncate"
+                    className="tabular-nums tabular-figures truncate"
                   >
                     {data.provider}
                     {isOffline ? ` ${t.widgets.weather.cacheTag}` : ''} ·{' '}
@@ -865,7 +907,7 @@ export const WeatherWidget: React.FC = () => {
                               )}
                             </span>
                           </div>
-                          <div className="text-[11px] macos-text-muted [font-variant-numeric:tabular-nums]">
+                          <div className="text-[11px] macos-text-muted tabular-nums tabular-figures">
                             {item.country_code ? `${item.country_code} · ` : ''}
                             {formatCoordinatesShort(
                               item.latitude,
@@ -954,7 +996,7 @@ export const WeatherWidget: React.FC = () => {
                             {regionCountry ? ` · ${regionCountry}` : ''}
                           </span>
                         </div>
-                        <div className="text-[11px] macos-text-muted [font-variant-numeric:tabular-nums]">
+                        <div className="text-[11px] macos-text-muted tabular-nums tabular-figures">
                           {formatCoordinatesShort(
                             saved.latitude,
                             saved.longitude

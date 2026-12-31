@@ -96,9 +96,9 @@ export const DpiToggleButton: React.FC = () => {
           opacity: isHovered ? 1 : 0,
           transform: isHovered
             ? 'translateY(0px) scale(1)'
-            : 'translateY(4px) scale(0.96)',
+            : 'translateY(6px) scale(0.92)',
           transition: settings.animationsEnabled
-            ? 'opacity 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1)'
+            ? 'opacity 160ms ease, transform var(--spring-snappy-ms, 420ms) var(--spring-snappy, cubic-bezier(0.16, 1, 0.3, 1))'
             : 'none',
         }}
         className="pointer-events-none absolute -top-10 right-0 z-40 px-2.5 py-1 rounded-lg border text-[11px] font-medium font-mono tabular-nums whitespace-nowrap shadow-lg"
@@ -111,22 +111,13 @@ export const DpiToggleButton: React.FC = () => {
         type="button"
         data-testid="dpi-toggle-button"
         data-dpi-active={isActive ? 'true' : 'false'}
+        data-capsule-active={isActive ? 'true' : 'false'}
         data-dpi-endpoint={endpointLabel}
         aria-pressed={isActive}
         aria-label={`${t.dpi.ariaToggle} (${endpointLabel})`}
         disabled={isBusy}
         onClick={() => void handleToggle()}
-        style={{
-          backgroundColor: isActive
-            ? 'color-mix(in srgb, var(--accent) 18%, var(--surface-card))'
-            : 'var(--surface-card)',
-          borderColor: isActive ? 'var(--accent)' : 'var(--border-subtle)',
-          color: 'var(--text-primary)',
-          boxShadow: 'var(--panel-shadow)',
-          backdropFilter: 'blur(22px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-        }}
-        className="h-11 px-3.5 rounded-[18px] border inline-flex items-center gap-2 text-xs font-semibold tracking-tight transition-all duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer whitespace-nowrap"
+        className="glass-noise-capsule h-11 px-4 rounded-full inline-flex items-center gap-2 text-xs font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer whitespace-nowrap"
       >
         {isActive ? (
           <>

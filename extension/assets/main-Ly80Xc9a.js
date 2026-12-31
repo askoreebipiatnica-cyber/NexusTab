@@ -1,4 +1,4 @@
-import { $ as applySpeedDialItemsOrder, A as isSafePublicMediaUrl, At as resolveAccentTokens, B as disableLocalDpiProxy, C as safeJsonParse, Ct as resolveCurrencyCrossRate, D as stripProtectedWorkspaceItemsForStorage, Dt as ACCENT_PRESETS, E as saveLocalCache, Et as generateUniqueId, F as sanitizeRadioUrl, Ft as createDefaultMessengerDockConfig, G as compressImageFile, Gt as Lock, H as getLocalProxyStatus, Ht as getDictionary, It as createDefaultRadioConfig, J as SEARCH_ENGINES, Jt as Check, K as isSafeRasterDataUrl, Kt as ExternalLink, L as decryptWorkspaceItems, Lt as createDefaultVideoLoaderConfig, M as safeFilename, Mt as composeWallpaperBackgroundImage, N as sanitizeDownloadSubfolder, Nt as resolveAbstractThemeId, O as detectMediaPlatform, Ot as THEME_GALLERY_CARDS, P as isPublicHttpHostname, Pt as createDefaultAppState, Qt as __toESM, R as encryptWorkspaceItems, Rt as getDefaultPresetMessenger, S as readFastCacheState, St as reorderWorkspaces, T as saveAppState, Tt as sanitizeHttpUrl, U as normalizeDpiProtocol, Ut as getIntlLocaleForLanguage, V as enableLocalDpiProxy, Vt as formatText, W as sanitizeDpiPort, Wt as ShieldAlert, X as TRASH_WORKSPACE_ID, Xt as require_client, Yt as createLucideIcon, Z as WALLPAPER_PRESETS, Zt as require_react, _ as writeAutoBackupSilent, _t as isWorkspaceLocked, a as normalizeBookmarkUrlInput, at as emptyTrashWorkspace, b as loadLocalCache, bt as moveSpeedDialItemToWorkspace, c as hasChromeSyncStorage, ct as extractBookmarkFromFolder, d as AUTO_BACKUP_DEBOUNCE_MS, dt as filterTabsByQuery, et as applyWorkspacesOrder, f as disconnectAutoBackup, ft as findDuplicateTabIds, g as resumeAutoBackupPermissionAndWrite, h as pickAutoBackupFileAndWrite, ht as formatGeocodingRegionCountry, i as extractCleanHostname, it as deleteOrTrashSpeedDialItem, j as normalizeVideoInputUrl, jt as resolveConcreteTheme, k as humanBytes, kt as applyAtomicThemeSettings, l as pullFresherStateFromChromeSync, lt as extractDomain, m as isFileSystemBackupSupported, mt as formatCoordinatesShort, n as BrandLogo, nt as convertCurrencyAmount, o as suggestTitleFromUrl, ot as ensureTrashWorkspace, p as getAutoBackupInfo, pt as formatCleanDomain, q as applyThemeCssVariablesToDocument, qt as CircleAlert, r as SiteFavicon, rt as countryCodeToFlag, s as require_jsx_runtime, st as evaluateCalculatorBinary, t as NexusLogo, tt as convertCelsius, u as pushStateToChromeSync, ut as filterBookmarksByQuery, v as createEmptySkeletonAppState, vt as mapWmoCodeToCategory, w as sanitizeAppStateObject, wt as restoreItemFromTrash, x as parseAndSanitizeAppState, xt as reorderSpeedDialItems, y as loadAppState, yt as mergeItemsIntoFolder, z as LOCAL_PROXY_HOST, zt as SUPPORTED_LANGUAGES } from "./src-DIop4WC3.js";
+import { $ as sanitizeDpiPort, $t as ShieldAlert, A as saveAppState, At as reorderSpeedDialItems, B as normalizeVideoInputUrl, Bt as resolveConcreteTheme, C as createEmptySkeletonAppState, Ct as formatCoordinatesShort, D as readFastCacheState, Dt as mapWmoCodeToCategory, E as parseAndSanitizeAppState, Et as isWorkspaceLocked, F as humanBytes, Ft as generateUniqueId, Gt as createDefaultRadioConfig, H as sanitizeDownloadSubfolder, Ht as resolveAbstractThemeId, I as isBlockedNonMediaContentType, It as ACCENT_PRESETS, J as LOCAL_PROXY_HOST, Jt as SUPPORTED_LANGUAGES, K as decryptWorkspaceItems, Kt as createDefaultVideoLoaderConfig, L as isLikelyTextOrMarkupBytes, Lt as THEME_GALLERY_CARDS, M as stripProtectedWorkspaceItemsForStorage, Mt as resolveCurrencyCrossRate, N as detectMediaPlatform, Nt as restoreItemFromTrash, O as safeJsonParse, Ot as mergeItemsIntoFolder, P as extByContentType, Pt as sanitizeHttpUrl, Q as normalizeDpiProtocol, Qt as getIntlLocaleForLanguage, R as isPlaylistUrl, Rt as applyAtomicThemeSettings, S as writeAutoBackupSilent, St as formatCleanDomain, T as loadLocalCache, U as isPublicHttpHostname, Ut as createDefaultAppState, V as safeFilename, Vt as composeWallpaperBackgroundImage, W as sanitizeRadioUrl, Wt as createDefaultMessengerDockConfig, X as enableLocalDpiProxy, Xt as formatText, Y as disableLocalDpiProxy, Z as getLocalProxyStatus, Zt as getDictionary, _ as disconnectAutoBackup, _t as extractBookmarkFromFolder, a as resolveAmbientGlowColor, an as require_client, at as TRASH_WORKSPACE_ID, b as pickAutoBackupFileAndWrite, bt as filterTabsByQuery, c as suggestTitleFromUrl, ct as applySpeedDialItemsOrder, d as isWeatherCacheFresh, dt as convertCurrencyAmount, en as Lock, et as compressImageFile, f as require_jsx_runtime, ft as countryCodeToFlag, g as AUTO_BACKUP_DEBOUNCE_MS, gt as evaluateCalculatorBinary, h as pushStateToChromeSync, ht as ensureTrashWorkspace, i as computePointerGlowOffset, in as createLucideIcon, j as saveLocalCache, jt as reorderWorkspaces, k as sanitizeAppStateObject, kt as moveSpeedDialItemToWorkspace, l as WEATHER_CACHE_TTL_MS, lt as applyWorkspacesOrder, m as pullFresherStateFromChromeSync, mt as emptyTrashWorkspace, n as BrandLogo, nn as CircleAlert, nt as applyThemeCssVariablesToDocument, o as extractCleanHostname, on as require_react, ot as WALLPAPER_PRESETS, p as hasChromeSyncStorage, pt as deleteOrTrashSpeedDialItem, q as encryptWorkspaceItems, qt as getDefaultPresetMessenger, r as SiteFavicon, rn as Check, rt as SEARCH_ENGINES, s as normalizeBookmarkUrlInput, sn as __toESM, t as NexusLogo, tn as ExternalLink, tt as isSafeRasterDataUrl, u as isCurrencyCacheFresh, ut as convertCelsius, v as getAutoBackupInfo, vt as extractDomain, w as loadAppState, wt as formatGeocodingRegionCountry, x as resumeAutoBackupPermissionAndWrite, xt as findDuplicateTabIds, y as isFileSystemBackupSupported, yt as filterBookmarksByQuery, z as isSafePublicMediaUrl, zt as resolveAccentTokens } from "./src-BQDZn461.js";
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -1544,7 +1544,7 @@ var import_client = require_client();
 var package_default = {
 	name: "react-example",
 	"private": true,
-	version: "1.6.1",
+	version: "1.7.0",
 	type: "module",
 	scripts: {
 		"dev": "vite --port=3000 --host=0.0.0.0",
@@ -1692,7 +1692,7 @@ function getCurrentExtensionVersion() {
 		const manifestVersion = g.chrome?.runtime?.getManifest?.()?.version;
 		if (typeof manifestVersion === "string" && manifestVersion.trim().length > 0) return stripVersionPrefix(manifestVersion);
 	} catch {}
-	return stripVersionPrefix(typeof package_default?.version === "string" && package_default.version.trim().length > 0 ? package_default.version : "1.6.1");
+	return stripVersionPrefix(typeof package_default?.version === "string" && package_default.version.trim().length > 0 ? package_default.version : "1.7.0");
 }
 function extractReleaseFromGitHubPayload(payload, repo = GITHUB_REPO) {
 	if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
@@ -5229,7 +5229,6 @@ var DesktopDraggable = ({ id, estimatedWidth, estimatedHeight, className = "", s
 		})]
 	});
 };
-// src/components/speeddial/SearchBar.tsx
 var ENGINE_ORDER = [
 	"google",
 	"yandex",
@@ -5237,8 +5236,10 @@ var ENGINE_ORDER = [
 	"bing",
 	"perplexity"
 ];
-var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
+var SearchBar = () => {
 	const { state, t, updateSettings, isWorkspaceCurrentlyLocked } = useApp();
+	const [searchQuery, setSearchQuery] = (0, import_react.useState)("");
+	const [debouncedQuery, setDebouncedQuery] = (0, import_react.useState)("");
 	const [engineMenuOpen, setEngineMenuOpen] = (0, import_react.useState)(false);
 	const [openTabs, setOpenTabs] = (0, import_react.useState)([]);
 	const [selectedIndex, setSelectedIndex] = (0, import_react.useState)(0);
@@ -5255,6 +5256,16 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 		}, 15e3);
 		return () => window.clearInterval(timer);
 	}, []);
+	(0, import_react.useEffect)(() => {
+		if (searchQuery.trim().length === 0) {
+			setDebouncedQuery("");
+			return;
+		}
+		const timer = window.setTimeout(() => {
+			setDebouncedQuery(searchQuery);
+		}, 90);
+		return () => window.clearTimeout(timer);
+	}, [searchQuery]);
 	const currentEngine = SEARCH_ENGINES[state.settings.defaultSearchEngine] || SEARCH_ENGINES.google;
 	const intlLocale = getIntlLocaleForLanguage(state.settings.language);
 	const formattedTime = new Intl.DateTimeFormat(intlLocale, {
@@ -5286,11 +5297,21 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 	}, [showSearchBar]);
 	(0, import_react.useEffect)(() => {
 		let active = true;
-		if (showSearchBar && searchQuery.trim().length > 0) queryOpenTabs().then((tabs) => {
-			if (active) setOpenTabs(tabs);
-		});
+		const trimmed = searchQuery.trim();
+		if (!showSearchBar || trimmed.length === 0) {
+			setOpenTabs([]);
+			return;
+		}
+		const timer = window.setTimeout(() => {
+			queryOpenTabs().then((tabs) => {
+				if (active) setOpenTabs(tabs);
+			}).catch(() => {
+				if (active) setOpenTabs([]);
+			});
+		}, 160);
 		return () => {
 			active = false;
+			window.clearTimeout(timer);
 		};
 	}, [showSearchBar, searchQuery]);
 	(0, import_react.useEffect)(() => {
@@ -5303,10 +5324,16 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 		document.addEventListener("mousedown", handleOutside);
 		return () => document.removeEventListener("mousedown", handleOutside);
 	}, []);
+	const allWorkspaceItems = (0, import_react.useMemo)(() => state.workspaces.filter((ws) => ws.id !== "ws-trash" && !isWorkspaceCurrentlyLocked(ws.id)).flatMap((ws) => ws.items), [state.workspaces, isWorkspaceCurrentlyLocked]);
+	const matchedBookmarks = (0, import_react.useMemo)(() => {
+		if (debouncedQuery.trim().length === 0) return [];
+		return filterBookmarksByQuery(allWorkspaceItems, debouncedQuery).slice(0, 5);
+	}, [allWorkspaceItems, debouncedQuery]);
+	const matchedTabs = (0, import_react.useMemo)(() => {
+		if (debouncedQuery.trim().length === 0) return [];
+		return filterTabsByQuery(openTabs, debouncedQuery).slice(0, 4);
+	}, [openTabs, debouncedQuery]);
 	if (!showSearchBar && !showClock) return null;
-	const allWorkspaceItems = state.workspaces.filter((ws) => ws.id !== "ws-trash" && !isWorkspaceCurrentlyLocked(ws.id)).flatMap((ws) => ws.items);
-	const matchedBookmarks = filterBookmarksByQuery(allWorkspaceItems, searchQuery).slice(0, 5);
-	const matchedTabs = searchQuery.trim().length > 0 ? filterTabsByQuery(openTabs, searchQuery).slice(0, 4) : [];
 	const totalSuggestions = matchedBookmarks.length + matchedTabs.length;
 	const openUrl = (url, isBookmarkMatch = false) => {
 		openExternalUrl(url, state.settings.openInNewTab, isBookmarkMatch ? { switchToExistingTab: state.settings.switchToExistingTabForBookmarks } : void 0);
@@ -5319,7 +5346,8 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 			e.preventDefault();
 			if (totalSuggestions > 0) setSelectedIndex((prev) => (prev - 1 + totalSuggestions + 1) % (totalSuggestions + 1));
 		} else if (e.key === "Escape") {
-			onSearchQueryChange("");
+			setSearchQuery("");
+			setDebouncedQuery("");
 			setIsFocused(false);
 		} else if (e.key === "Enter") {
 			e.preventDefault();
@@ -5332,7 +5360,8 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 			}
 			if (selectedIndex > matchedBookmarks.length && selectedIndex <= matchedBookmarks.length + matchedTabs.length) {
 				activateBrowserTab(matchedTabs[selectedIndex - matchedBookmarks.length - 1].id);
-				onSearchQueryChange("");
+				setSearchQuery("");
+				setDebouncedQuery("");
 				return;
 			}
 			openUrl(`${currentEngine.searchUrl}${encodeURIComponent(q)}`);
@@ -5348,27 +5377,32 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				style: isFocused ? {
 					borderColor: "var(--accent)",
-					boxShadow: "0 0 0 2px var(--accent-soft), var(--panel-shadow)"
-				} : void 0,
-				className: "macos-glass flex items-center gap-2.5 px-3.5 py-2 rounded-2xl transition-all duration-150",
+					boxShadow: "0 0 0 2px var(--accent-soft), var(--spatial-glass-shadow-elevated)",
+					transform: "scale(1.012)",
+					transition: "transform var(--spring-snappy-ms, 420ms) var(--spring-snappy), border-color 180ms ease, box-shadow 220ms ease"
+				} : {
+					transform: "scale(1)",
+					transition: "transform var(--spring-snappy-ms, 420ms) var(--spring-snappy), border-color 180ms ease, box-shadow 220ms ease"
+				},
+				className: "macos-glass flex items-center gap-2.5 px-4 h-12 rounded-full",
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "relative shrink-0",
+						className: "relative shrink-0 pr-2.5 border-r border-[var(--border-subtle)]",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: () => setEngineMenuOpen((prev) => !prev),
 							"aria-label": t.search.switchEngine,
-							className: "macos-input-surface macos-row-hover flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0",
+							className: "macos-row-hover flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium macos-text-secondary hover:macos-text-primary transition-colors cursor-pointer whitespace-nowrap shrink-0",
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "w-2.5 h-2.5 rounded-full shrink-0",
+									className: "w-2 h-2 rounded-full shrink-0",
 									style: { backgroundColor: currentEngine.accentColor }
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: currentEngine.name }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: "w-3.5 h-3.5 opacity-70" })
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: "w-3 h-3 opacity-60" })
 							]
 						}), engineMenuOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "absolute left-0 top-full mt-2 w-44 macos-modal-surface rounded-xl p-1.5 shadow-2xl z-50 cursor-default",
+							className: "absolute left-0 top-full mt-2 w-44 macos-modal-surface spring-popover-pop rounded-xl p-1.5 shadow-2xl z-50 cursor-default",
 							children: ENGINE_ORDER.map((engId) => {
 								const eng = SEARCH_ENGINES[engId];
 								const isActive = eng.id === currentEngine.id;
@@ -5401,7 +5435,7 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 						value: searchQuery,
 						onFocus: () => setIsFocused(true),
 						onChange: (e) => {
-							onSearchQueryChange(e.target.value);
+							setSearchQuery(e.target.value);
 							setSelectedIndex(0);
 						},
 						onKeyDown: handleKeyDown,
@@ -5412,7 +5446,8 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 					searchQuery.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						onClick: () => {
-							onSearchQueryChange("");
+							setSearchQuery("");
+							setDebouncedQuery("");
 							inputRef.current?.focus();
 						},
 						"aria-label": t.search.clearSearch,
@@ -5421,12 +5456,12 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("kbd", {
 						"data-testid": "search-shortcut-badge",
-						className: "hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md macos-input-surface border macos-border-subtle text-[10px] font-mono font-semibold macos-text-muted shrink-0 select-none pointer-events-none",
+						className: "hidden sm:inline-flex items-center px-1 text-[10.5px] font-mono font-medium tracking-tight macos-text-muted opacity-65 shrink-0 select-none pointer-events-none",
 						children: "Ctrl K"
 					})
 				]
 			}), isAutocompleteOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "absolute left-0 right-0 top-full mt-2 macos-modal-surface rounded-2xl p-2 shadow-2xl z-50 max-h-96 overflow-y-auto cursor-default",
+				className: "absolute left-0 right-0 top-full mt-2 macos-modal-surface spring-popover-pop rounded-2xl p-2 shadow-2xl z-50 max-h-96 overflow-y-auto cursor-default",
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						type: "button",
@@ -5519,18 +5554,23 @@ var SearchBar = ({ searchQuery, onSearchQueryChange }) => {
 			})]
 		}), showClock && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			"data-testid": "search-clock-bar",
-			className: `w-full pointer-events-none text-center text-xs sm:text-[13px] font-medium macos-desktop-text macos-label-shadow select-none tracking-tight flex items-center justify-center gap-1.5 transition-opacity duration-150 ${showSearchBar ? "mt-2" : "py-1.5"} ${isAutocompleteOpen ? "opacity-0" : "opacity-100"}`,
+			className: `w-full pointer-events-none text-center text-[12.5px] font-normal macos-desktop-text macos-label-shadow select-none tracking-[0.005em] tabular-nums tabular-figures flex items-center justify-center gap-2 transition-opacity duration-150 ${showSearchBar ? "mt-2.5" : "py-1.5"} ${isAutocompleteOpen ? "opacity-0" : "opacity-100"}`,
 			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "font-semibold tabular-nums",
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("time", {
+					dateTime: now.toISOString(),
+					"data-testid": "search-clock-time",
+					className: "font-semibold tabular-nums tabular-figures",
 					children: formattedTime
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "opacity-65",
+					className: "opacity-45",
+					"aria-hidden": "true",
 					children: "·"
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "opacity-90",
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("time", {
+					dateTime: now.toISOString().slice(0, 10),
+					"data-testid": "search-clock-date",
+					className: "opacity-75 tabular-nums tabular-figures",
 					children: formattedDate
 				})
 			]
@@ -5623,6 +5663,153 @@ function findHoveredWorkspaceDropId(pointer, workspaceRects, activeWorkspaceId) 
 	}
 	return null;
 }
+// src/utils/slidingPill.ts
+var HIDDEN_SLIDING_PILL = {
+	left: 0,
+	top: 0,
+	width: 0,
+	height: 0,
+	visible: false
+};
+function snapHalfPixel(value) {
+	if (!Number.isFinite(value)) return 0;
+	return Math.round(value * 2) / 2;
+}
+/**
+* Computes the indicator rect relative to its positioned container,
+* accounting for horizontal/vertical scroll offsets inside scrollable tab bars.
+*/
+function computeSlidingPillRect(containerRect, itemRect, scrollLeft = 0, scrollTop = 0, borderLeft = 0, borderTop = 0) {
+	if (!containerRect || !itemRect) return HIDDEN_SLIDING_PILL;
+	const width = snapHalfPixel(itemRect.width);
+	const height = snapHalfPixel(itemRect.height);
+	if (width <= 0 || height <= 0) return HIDDEN_SLIDING_PILL;
+	const safeScrollLeft = Number.isFinite(scrollLeft) ? scrollLeft : 0;
+	const safeScrollTop = Number.isFinite(scrollTop) ? scrollTop : 0;
+	const safeBorderLeft = Number.isFinite(borderLeft) ? borderLeft : 0;
+	const safeBorderTop = Number.isFinite(borderTop) ? borderTop : 0;
+	return {
+		left: snapHalfPixel(itemRect.left - containerRect.left - safeBorderLeft + safeScrollLeft),
+		top: snapHalfPixel(itemRect.top - containerRect.top - safeBorderTop + safeScrollTop),
+		width,
+		height,
+		visible: true
+	};
+}
+/**
+* Returns true if the pill geometry changed meaningfully beyond subpixel jitter.
+*/
+function hasSlidingPillChanged(prev, next, epsilon = .5) {
+	if (prev.visible !== next.visible) return true;
+	if (!prev.visible && !next.visible) return false;
+	return Math.abs(prev.left - next.left) >= epsilon || Math.abs(prev.top - next.top) >= epsilon || Math.abs(prev.width - next.width) >= epsilon || Math.abs(prev.height - next.height) >= epsilon;
+}
+/**
+* Converts pill geometry into GPU-composited inline styles.
+* Uses translate3d for crisp hardware-accelerated gliding.
+*/
+function buildSlidingPillStyle(geometry, hidden = false) {
+	const isShown = geometry.visible && !hidden;
+	return {
+		transform: `translate3d(${geometry.left}px, ${geometry.top}px, 0)`,
+		width: `${geometry.width}px`,
+		height: `${geometry.height}px`,
+		opacity: isShown ? 1 : 0
+	};
+}
+// src/hooks/useSlidingPill.ts
+function useSlidingPill({ activeKey, deps = [], hidden = false }) {
+	const containerRef = (0, import_react.useRef)(null);
+	const itemRefs = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const regCacheRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const [geometry, setGeometry] = (0, import_react.useState)(HIDDEN_SLIDING_PILL);
+	const [hasAnimated, setHasAnimated] = (0, import_react.useState)(false);
+	const hasMeasuredVisibleRef = (0, import_react.useRef)(false);
+	const setItemRef = (0, import_react.useCallback)((key, el) => {
+		if (el) itemRefs.current.set(key, el);
+		else itemRefs.current.delete(key);
+	}, []);
+	const registerItem = (0, import_react.useCallback)((key) => {
+		let cb = regCacheRef.current.get(key);
+		if (!cb) {
+			cb = (el) => setItemRef(key, el);
+			regCacheRef.current.set(key, cb);
+		}
+		return cb;
+	}, [setItemRef]);
+	const measure = (0, import_react.useCallback)(() => {
+		const container = containerRef.current;
+		if (!container || activeKey === null) {
+			if (!container && hasMeasuredVisibleRef.current) {
+				hasMeasuredVisibleRef.current = false;
+				setHasAnimated(false);
+			}
+			setGeometry((prev) => prev.visible ? HIDDEN_SLIDING_PILL : prev);
+			return;
+		}
+		const activeEl = itemRefs.current.get(activeKey);
+		if (!activeEl) {
+			setGeometry((prev) => prev.visible ? HIDDEN_SLIDING_PILL : prev);
+			return;
+		}
+		const next = computeSlidingPillRect(container.getBoundingClientRect(), activeEl.getBoundingClientRect(), container.scrollLeft, container.scrollTop, container.clientLeft, container.clientTop);
+		setGeometry((prev) => hasSlidingPillChanged(prev, next) ? next : prev);
+		if (next.visible && !hasMeasuredVisibleRef.current) {
+			hasMeasuredVisibleRef.current = true;
+			requestAnimationFrame(() => {
+				setHasAnimated(true);
+			});
+		}
+	}, [activeKey]);
+	(0, import_react.useLayoutEffect)(() => {
+		measure();
+	}, [
+		measure,
+		activeKey,
+		hidden,
+		...deps
+	]);
+	(0, import_react.useEffect)(() => {
+		const container = containerRef.current;
+		if (!container) return;
+		let rafId = null;
+		const scheduleMeasure = () => {
+			if (rafId !== null) window.cancelAnimationFrame(rafId);
+			rafId = window.requestAnimationFrame(() => {
+				rafId = null;
+				measure();
+			});
+		};
+		const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(scheduleMeasure) : null;
+		if (resizeObserver) {
+			resizeObserver.observe(container);
+			const activeEl = activeKey !== null ? itemRefs.current.get(activeKey) : null;
+			if (activeEl) resizeObserver.observe(activeEl);
+		}
+		window.addEventListener("resize", scheduleMeasure, { passive: true });
+		let fontCancelled = false;
+		if (typeof document !== "undefined" && document.fonts?.ready) document.fonts.ready.then(() => {
+			if (!fontCancelled) scheduleMeasure();
+		});
+		return () => {
+			fontCancelled = true;
+			if (rafId !== null) window.cancelAnimationFrame(rafId);
+			resizeObserver?.disconnect();
+			window.removeEventListener("resize", scheduleMeasure);
+		};
+	}, [activeKey, measure]);
+	const isIndicatorActive = geometry.visible && !hidden;
+	return {
+		containerRef,
+		registerItem,
+		setItemRef,
+		geometry,
+		pillStyle: (0, import_react.useMemo)(() => buildSlidingPillStyle(geometry, hidden), [geometry, hidden]),
+		isIndicatorActive,
+		hasAnimated,
+		measure
+	};
+}
 // src/components/speeddial/WorkspaceBar.tsx
 var TAB_DRAG_ACTIVATION_THRESHOLD_PX = 6;
 var TAB_SWAP_HYSTERESIS_PX = 6;
@@ -5637,7 +5824,20 @@ var WorkspaceBar = ({ onOpenPinModal }) => {
 	const actionMenuRef = (0, import_react.useRef)(null);
 	const [dragSession, setDragSession] = (0, import_react.useState)(null);
 	const [previewWorkspaces, setPreviewWorkspaces] = (0, import_react.useState)(null);
-	const navRef = (0, import_react.useRef)(null);
+	const isActiveWorkspaceLocked = isWorkspaceCurrentlyLocked(activeWorkspace.id);
+	const workspacePill = useSlidingPill({
+		activeKey: activeWorkspace.id,
+		deps: [
+			state.workspaces,
+			previewWorkspaces,
+			editingId,
+			isCreating,
+			t.workspaces.trashName,
+			isActiveWorkspaceLocked
+		],
+		hidden: Boolean(dragSession) || editingId === activeWorkspace.id
+	});
+	const navRef = workspacePill.containerRef;
 	const tabElementsRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const prevFlipRectsRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const floatingTabRef = (0, import_react.useRef)(null);
@@ -5739,7 +5939,7 @@ var WorkspaceBar = ({ onOpenPinModal }) => {
 			animatedElements[0].offsetWidth;
 			requestAnimationFrame(() => {
 				for (const el of animatedElements) {
-					el.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+					el.style.transition = "transform var(--spring-flip-ms, 480ms) var(--spring-flip, cubic-bezier(0.22, 1, 0.36, 1))";
 					el.style.transform = "";
 				}
 			});
@@ -5981,24 +6181,164 @@ var WorkspaceBar = ({ onOpenPinModal }) => {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
 				ref: navRef,
 				"aria-label": t.app.workspacesAria,
-				className: "relative macos-glass inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-2xl max-w-full",
-				children: [visibleWorkspaces.map((ws) => {
-					const isTrash = ws.id === TRASH_WORKSPACE_ID;
-					const displayName = isTrash ? t.workspaces.trashName : ws.name;
-					const isActive = ws.id === activeWorkspace.id;
-					const isProtected = Boolean(ws.isProtected) && !isTrash;
-					const isLocked = isProtected && isWorkspaceCurrentlyLocked(ws.id);
-					const isDropTarget = !isActive && (dropTargetWorkspaceId === ws.id || hoveredWorkspaceDropId === ws.id);
-					const isDropBlocked = isDropTarget && isLocked;
-					const isBeingDragged = dragSession?.id === ws.id;
-					if (editingId === ws.id && !isTrash) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
-						onSubmit: (e) => handleRenameSubmit(e, ws.id),
+				className: "sliding-pill-track macos-glass inline-flex flex-wrap items-center justify-center gap-0.5 p-1 rounded-full max-w-full",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						"aria-hidden": "true",
+						"data-testid": "workspace-sliding-pill",
+						"data-pill-ready": workspacePill.hasAnimated ? "true" : "false",
+						style: workspacePill.pillStyle,
+						className: "sliding-pill-indicator rounded-full"
+					}),
+					visibleWorkspaces.map((ws) => {
+						const isTrash = ws.id === TRASH_WORKSPACE_ID;
+						const displayName = isTrash ? t.workspaces.trashName : ws.name;
+						const isActive = ws.id === activeWorkspace.id;
+						const isProtected = Boolean(ws.isProtected) && !isTrash;
+						const isLocked = isProtected && isWorkspaceCurrentlyLocked(ws.id);
+						const isDropTarget = !isActive && (dropTargetWorkspaceId === ws.id || hoveredWorkspaceDropId === ws.id);
+						const isDropBlocked = isDropTarget && isLocked;
+						const isBeingDragged = dragSession?.id === ws.id;
+						if (editingId === ws.id && !isTrash) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+							onSubmit: (e) => handleRenameSubmit(e, ws.id),
+							className: "macos-input-surface flex items-center gap-1 px-2 py-1 rounded-xl",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "text",
+									value: editingName,
+									onChange: (e) => setEditingName(e.target.value),
+									autoFocus: true,
+									className: "w-28 bg-transparent text-xs font-medium outline-none px-1"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "submit",
+									"aria-label": t.speedDial.save,
+									className: "p-1 text-emerald-500 macos-row-hover rounded cursor-pointer",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" })
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setEditingId(null),
+									"aria-label": t.speedDial.cancel,
+									className: "p-1 opacity-70 hover:opacity-100 rounded cursor-pointer",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
+								})
+							]
+						}, ws.id);
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							ref: (el) => setTabElementRef(ws.id, el),
+							onPointerDown: (e) => handleTabPointerDown(e, ws, {
+								displayName,
+								isActive,
+								isLocked
+							}),
+							onDragStart: (e) => e.preventDefault(),
+							"data-workspace-slot-id": ws.id,
+							className: "group relative flex items-center select-none touch-none",
+							children: [
+								isBeingDragged && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									"aria-hidden": "true",
+									"data-testid": `workspace-tab-placeholder-${ws.id}`,
+									style: {
+										borderColor: "var(--accent)",
+										backgroundColor: "var(--accent-soft)"
+									},
+									className: "absolute inset-0 rounded-xl border-2 border-dashed opacity-75 pointer-events-none"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									ref: workspacePill.registerItem(ws.id),
+									type: "button",
+									"data-workspace-drop-id": ws.id,
+									"data-testid": `workspace-tab-${ws.id}`,
+									"data-drop-active": isDropTarget ? "true" : "false",
+									"data-protected": isProtected ? "true" : "false",
+									"data-locked": isLocked ? "true" : "false",
+									onClick: () => {
+										if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) return;
+										setActiveWorkspace(ws.id);
+									},
+									onDoubleClick: () => {
+										if (isTrash) return;
+										if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) return;
+										setEditingId(ws.id);
+										setEditingName(ws.name);
+									},
+									onContextMenu: (e) => {
+										if (isTrash) return;
+										e.preventDefault();
+										e.stopPropagation();
+										openMenuAt(ws.id, e.clientX, e.clientY);
+									},
+									onDragEnter: (e) => handleWorkspaceDragEnter(e, ws.id, isActive),
+									onDragOver: (e) => handleWorkspaceDragOver(e, ws.id, isActive),
+									onDragLeave: (e) => handleWorkspaceDragLeave(e, ws.id),
+									onDrop: (e) => handleWorkspaceDrop(e, ws.id, isActive),
+									style: isDropBlocked ? {
+										borderColor: "#f59e0b",
+										backgroundColor: "rgba(245, 158, 11, 0.22)",
+										boxShadow: "0 0 0 2px rgba(245, 158, 11, 0.85)"
+									} : isDropTarget ? {
+										borderColor: "var(--accent)",
+										backgroundColor: "var(--accent-soft)",
+										boxShadow: "0 0 0 2px var(--accent)"
+									} : void 0,
+									className: `sliding-pill-tab px-3.5 py-1.5 rounded-full text-xs cursor-pointer whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5 select-none ${isBeingDragged ? "opacity-0 pointer-events-none" : ""} ${isDropTarget ? "scale-105 font-semibold macos-text-primary shadow-sm" : isActive ? workspacePill.isIndicatorActive ? "border-transparent sliding-pill-tab-active font-semibold" : "border-transparent macos-accent-bg font-semibold shadow-sm" : "border-transparent macos-text-muted hover:macos-text-primary font-medium macos-row-hover"}`,
+									children: [
+										isLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, {
+											className: "w-3 h-3 shrink-0 opacity-85",
+											"aria-hidden": "true"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: displayName }),
+										isTrash && ws.items.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											"data-testid": "workspace-trash-badge",
+											className: `ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none tabular-nums ${isActive ? "bg-white/25 text-current" : "bg-rose-500/85 text-white"}`,
+											children: ws.items.length
+										})
+									]
+								}),
+								isProtected && !isLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									"data-no-tab-drag": "true",
+									"data-testid": `workspace-lock-now-${ws.id}`,
+									onClick: (e) => {
+										e.stopPropagation();
+										lockWorkspace(ws.id);
+									},
+									title: t.workspaceLock.protectedTabBadgeUnlocked,
+									"aria-label": `${t.workspaceLock.lockNow}: ${ws.name}`,
+									className: `p-1 rounded-lg opacity-80 hover:opacity-100 macos-row-hover transition-opacity cursor-pointer ${isBeingDragged ? "opacity-0 pointer-events-none" : ""}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockOpen, { className: "w-3 h-3 text-emerald-500 dark:text-emerald-400" })
+								}),
+								!isTrash && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									"data-no-tab-drag": "true",
+									className: `items-center gap-0.5 ${isBeingDragged ? "opacity-0 pointer-events-none" : ""} ${isActive ? "flex mx-0.5" : "hidden group-hover:flex group-focus-within:flex mx-0.5"}`,
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										"data-no-tab-drag": "true",
+										"data-testid": `workspace-menu-btn-${ws.id}`,
+										onClick: (e) => {
+											e.stopPropagation();
+											const rect = e.currentTarget.getBoundingClientRect();
+											openMenuAt(ws.id, rect.left, rect.bottom + 6);
+										},
+										"aria-label": formatText(t.workspaceLock.menuOptionsAria, { name: ws.name }),
+										title: formatText(t.workspaceLock.menuOptionsAria, { name: ws.name }),
+										className: "p-1 rounded-lg opacity-55 hover:opacity-100 macos-row-hover transition-opacity cursor-pointer",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EllipsisVertical, { className: "w-3 h-3" })
+									})
+								})
+							]
+						}, ws.id);
+					}),
+					isCreating ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						onSubmit: handleCreateSubmit,
 						className: "macos-input-surface flex items-center gap-1 px-2 py-1 rounded-xl",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 								type: "text",
-								value: editingName,
-								onChange: (e) => setEditingName(e.target.value),
+								value: newName,
+								onChange: (e) => setNewName(e.target.value),
+								placeholder: t.workspaces.promptName,
 								autoFocus: true,
 								className: "w-28 bg-transparent text-xs font-medium outline-none px-1"
 							}),
@@ -6010,152 +6350,23 @@ var WorkspaceBar = ({ onOpenPinModal }) => {
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
-								onClick: () => setEditingId(null),
+								onClick: () => {
+									setIsCreating(false);
+									setNewName("");
+								},
 								"aria-label": t.speedDial.cancel,
 								className: "p-1 opacity-70 hover:opacity-100 rounded cursor-pointer",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
 							})
 						]
-					}, ws.id);
-					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						ref: (el) => setTabElementRef(ws.id, el),
-						onPointerDown: (e) => handleTabPointerDown(e, ws, {
-							displayName,
-							isActive,
-							isLocked
-						}),
-						onDragStart: (e) => e.preventDefault(),
-						"data-workspace-slot-id": ws.id,
-						className: "group relative flex items-center select-none touch-none",
-						children: [
-							isBeingDragged && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								"aria-hidden": "true",
-								"data-testid": `workspace-tab-placeholder-${ws.id}`,
-								style: {
-									borderColor: "var(--accent)",
-									backgroundColor: "var(--accent-soft)"
-								},
-								className: "absolute inset-0 rounded-xl border-2 border-dashed opacity-75 pointer-events-none"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								"data-workspace-drop-id": ws.id,
-								"data-testid": `workspace-tab-${ws.id}`,
-								"data-drop-active": isDropTarget ? "true" : "false",
-								"data-protected": isProtected ? "true" : "false",
-								"data-locked": isLocked ? "true" : "false",
-								onClick: () => {
-									if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) return;
-									setActiveWorkspace(ws.id);
-								},
-								onDoubleClick: () => {
-									if (isTrash) return;
-									if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) return;
-									setEditingId(ws.id);
-									setEditingName(ws.name);
-								},
-								onContextMenu: (e) => {
-									if (isTrash) return;
-									e.preventDefault();
-									e.stopPropagation();
-									openMenuAt(ws.id, e.clientX, e.clientY);
-								},
-								onDragEnter: (e) => handleWorkspaceDragEnter(e, ws.id, isActive),
-								onDragOver: (e) => handleWorkspaceDragOver(e, ws.id, isActive),
-								onDragLeave: (e) => handleWorkspaceDragLeave(e, ws.id),
-								onDrop: (e) => handleWorkspaceDrop(e, ws.id, isActive),
-								style: isDropBlocked ? {
-									borderColor: "#f59e0b",
-									backgroundColor: "rgba(245, 158, 11, 0.22)",
-									boxShadow: "0 0 0 2px rgba(245, 158, 11, 0.85)"
-								} : isDropTarget ? {
-									borderColor: "var(--accent)",
-									backgroundColor: "var(--accent-soft)",
-									boxShadow: "0 0 0 2px var(--accent)"
-								} : void 0,
-								className: `px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5 select-none ${isBeingDragged ? "opacity-0 pointer-events-none" : ""} ${isDropTarget ? "scale-105 macos-text-primary shadow-md" : isActive ? "border-transparent macos-accent-bg shadow-md" : "border-transparent macos-text-secondary hover:opacity-100 macos-row-hover"}`,
-								children: [
-									isLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, {
-										className: "w-3 h-3 shrink-0 opacity-85",
-										"aria-hidden": "true"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: displayName }),
-									isTrash && ws.items.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										"data-testid": "workspace-trash-badge",
-										className: `ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none tabular-nums ${isActive ? "bg-white/25 text-current" : "bg-rose-500/85 text-white"}`,
-										children: ws.items.length
-									})
-								]
-							}),
-							isProtected && !isLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								"data-no-tab-drag": "true",
-								"data-testid": `workspace-lock-now-${ws.id}`,
-								onClick: (e) => {
-									e.stopPropagation();
-									lockWorkspace(ws.id);
-								},
-								title: t.workspaceLock.protectedTabBadgeUnlocked,
-								"aria-label": `${t.workspaceLock.lockNow}: ${ws.name}`,
-								className: `p-1 rounded-lg opacity-80 hover:opacity-100 macos-row-hover transition-opacity cursor-pointer ${isBeingDragged ? "opacity-0 pointer-events-none" : ""}`,
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockOpen, { className: "w-3 h-3 text-emerald-500 dark:text-emerald-400" })
-							}),
-							!isTrash && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								"data-no-tab-drag": "true",
-								className: `items-center gap-0.5 ${isBeingDragged ? "opacity-0 pointer-events-none" : ""} ${isActive ? "flex pr-0.5" : "hidden group-hover:flex group-focus-within:flex pr-0.5"}`,
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									"data-no-tab-drag": "true",
-									"data-testid": `workspace-menu-btn-${ws.id}`,
-									onClick: (e) => {
-										e.stopPropagation();
-										const rect = e.currentTarget.getBoundingClientRect();
-										openMenuAt(ws.id, rect.left, rect.bottom + 6);
-									},
-									"aria-label": formatText(t.workspaceLock.menuOptionsAria, { name: ws.name }),
-									title: formatText(t.workspaceLock.menuOptionsAria, { name: ws.name }),
-									className: "p-1 rounded-lg opacity-70 hover:opacity-100 macos-row-hover transition-opacity cursor-pointer",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EllipsisVertical, { className: "w-3 h-3" })
-								})
-							})
-						]
-					}, ws.id);
-				}), isCreating ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
-					onSubmit: handleCreateSubmit,
-					className: "macos-input-surface flex items-center gap-1 px-2 py-1 rounded-xl",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-							type: "text",
-							value: newName,
-							onChange: (e) => setNewName(e.target.value),
-							placeholder: t.workspaces.promptName,
-							autoFocus: true,
-							className: "w-28 bg-transparent text-xs font-medium outline-none px-1"
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "submit",
-							"aria-label": t.speedDial.save,
-							className: "p-1 text-emerald-500 macos-row-hover rounded cursor-pointer",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" })
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							onClick: () => {
-								setIsCreating(false);
-								setNewName("");
-							},
-							"aria-label": t.speedDial.cancel,
-							className: "p-1 opacity-70 hover:opacity-100 rounded cursor-pointer",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
-						})
-					]
-				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: () => setIsCreating(true),
-					"aria-label": t.workspaces.add,
-					className: "p-1.5 rounded-xl opacity-75 hover:opacity-100 macos-row-hover transition-colors cursor-pointer",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5" })
-				})]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setIsCreating(true),
+						"aria-label": t.workspaces.add,
+						className: "p-1.5 rounded-xl opacity-75 hover:opacity-100 macos-row-hover transition-colors cursor-pointer",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5" })
+					})
+				]
 			}),
 			dragSession && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				ref: floatingTabRef,
@@ -6179,7 +6390,7 @@ var WorkspaceBar = ({ onOpenPinModal }) => {
 					top: actionMenu.y,
 					left: actionMenu.x
 				},
-				className: "fixed z-50 w-56 macos-modal-surface rounded-2xl p-1.5 shadow-2xl border macos-border-strong text-xs font-medium select-none",
+				className: "fixed z-50 w-56 macos-modal-surface spring-popover-pop rounded-2xl p-1.5 shadow-2xl border macos-border-strong text-xs font-medium select-none",
 				onClick: (e) => e.stopPropagation(),
 				children: [
 					!menuTargetWorkspace.isProtected && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -6261,13 +6472,58 @@ var WorkspaceBar = ({ onOpenPinModal }) => {
 		]
 	});
 };
+// src/utils/staggerAnimation.ts
+/**
+* Computes a gently tapered linear stagger delay for sequential lists (dock icons,
+* folder items, macro desktop chrome), hard-capped to keep long lists snappy.
+*/
+function computeStaggerDelayMs(index, options = {}) {
+	const safeIndex = Math.max(0, Math.floor(Number.isFinite(index) ? index : 0));
+	const baseDelayMs = options.baseDelayMs ?? 0;
+	const stepMs = options.stepMs ?? 32;
+	const maxDelayMs = options.maxDelayMs ?? 340;
+	const rawOffset = safeIndex <= 4 ? safeIndex * stepMs : 4 * stepMs + Math.pow(safeIndex - 4, .84) * stepMs;
+	return Math.round(Math.min(maxDelayMs, baseDelayMs + rawOffset));
+}
+/**
+* Computes a diagonal top-left -> bottom-right wave stagger delay for 2D grids
+* using Manhattan distance (row + col) with a slight column tie-breaker so tiles
+* cascade organically across the Speed Dial canvas.
+*/
+function computeGridWaveStaggerMs(index, columns, options = {}) {
+	const safeIndex = Math.max(0, Math.floor(Number.isFinite(index) ? index : 0));
+	const safeColumns = Math.max(1, Math.floor(Number.isFinite(columns) ? columns : 6));
+	const baseDelayMs = options.baseDelayMs ?? 30;
+	const stepMs = options.stepMs ?? 34;
+	const maxDelayMs = options.maxDelayMs ?? 380;
+	const waveRank = Math.floor(safeIndex / safeColumns) + safeIndex % safeColumns * .85;
+	const rawOffset = waveRank <= 5 ? waveRank * stepMs : 5 * stepMs + Math.pow(waveRank - 5, .82) * stepMs;
+	return Math.round(Math.min(maxDelayMs, baseDelayMs + rawOffset));
+}
 // src/components/speeddial/SpeedDialGrid.tsx
 var DRAG_ACTIVATION_THRESHOLD_PX = 6;
-var SpeedDialGrid = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMenu }) => {
+var SpeedDialGridInner = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMenu }) => {
 	const { state, t, activeWorkspace, commitWorkspaceItemsOrder, groupItemsIntoFolder, deleteSpeedDialItem, moveItemToWorkspace, setDraggingSpeedDialItemId, hoveredWorkspaceDropId, setHoveredWorkspaceDropId } = useApp();
 	const [dragSession, setDragSession] = (0, import_react.useState)(null);
 	const [previewItems, setPreviewItems] = (0, import_react.useState)(null);
 	const [folderMergeTargetId, setFolderMergeTargetId] = (0, import_react.useState)(null);
+	const [sampledGlowColors, setSampledGlowColors] = (0, import_react.useState)({});
+	const registerSampledGlowColor = (0, import_react.useCallback)((itemId, color) => {
+		setSampledGlowColors((prev) => prev[itemId] === color ? prev : {
+			...prev,
+			[itemId]: color
+		});
+	}, []);
+	const handleTileGlowPointerMove = (0, import_react.useCallback)((e) => {
+		if (dragSessionRef.current) return;
+		const { xPct, yPct } = computePointerGlowOffset(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+		e.currentTarget.style.setProperty("--glow-x", `${xPct}%`);
+		e.currentTarget.style.setProperty("--glow-y", `${yPct}%`);
+	}, []);
+	const handleTileGlowPointerLeave = (0, import_react.useCallback)((e) => {
+		e.currentTarget.style.setProperty("--glow-x", "50%");
+		e.currentTarget.style.setProperty("--glow-y", "50%");
+	}, []);
 	const tileElementsRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const prevFlipRectsRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const slotRectsRef = (0, import_react.useRef)([]);
@@ -6413,7 +6669,7 @@ var SpeedDialGrid = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMe
 			animatedElements[0].offsetWidth;
 			requestAnimationFrame(() => {
 				for (const el of animatedElements) {
-					el.style.transition = "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+					el.style.transition = "transform var(--spring-flip-ms, 480ms) var(--spring-flip, cubic-bezier(0.22, 1, 0.36, 1))";
 					el.style.transform = "";
 				}
 			});
@@ -6594,18 +6850,23 @@ var SpeedDialGrid = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMe
 		setDraggingSpeedDialItemId,
 		setHoveredWorkspaceDropId
 	]);
-	const handleOpenBookmark = (url) => {
+	const visibleItems = previewItems ?? activeWorkspace.items;
+	const visibleItemsById = (0, import_react.useMemo)(() => {
+		const map = /* @__PURE__ */ new Map();
+		for (const item of visibleItems) map.set(item.id, item);
+		return map;
+	}, [visibleItems]);
+	const handleOpenBookmark = (0, import_react.useCallback)((url) => {
 		if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) return;
 		openExternalUrl(url, openInNewTab, { switchToExistingTab: state.settings.switchToExistingTabForBookmarks });
-	};
-	const handleOpenFolderSafe = (folder) => {
+	}, [openInNewTab, state.settings.switchToExistingTabForBookmarks]);
+	const handleOpenFolderSafe = (0, import_react.useCallback)((folder) => {
 		if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) return;
 		onOpenFolder(folder);
-	};
-	const handleTilePointerDown = (e, item) => {
+	}, [onOpenFolder]);
+	const handleTilePointerDown = (0, import_react.useCallback)((e, item, wrapperEl) => {
 		if (e.button !== 0) return;
 		if (e.target?.closest("[data-no-tile-drag=\"true\"]")) return;
-		const wrapperEl = e.currentTarget;
 		const squircleEl = wrapperEl.querySelector("[data-tile-squircle=\"true\"]");
 		const wrapperRect = wrapperEl.getBoundingClientRect();
 		const sqRect = squircleEl ? squircleEl.getBoundingClientRect() : wrapperRect;
@@ -6623,108 +6884,176 @@ var SpeedDialGrid = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMe
 			squircleOffsetTop: sqRect.top - wrapperRect.top + sqRect.height / 2,
 			squircleSize: sqRect.width
 		};
-	};
-	const visibleItems = previewItems ?? activeWorkspace.items;
+	}, []);
+	const handleGridClick = (0, import_react.useCallback)((e) => {
+		const actionEl = e.target?.closest("[data-tile-action]");
+		if (!actionEl) return;
+		const action = actionEl.getAttribute("data-tile-action");
+		if (action === "add-bookmark") {
+			onAddClick();
+			return;
+		}
+		const itemId = actionEl.getAttribute("data-tile-id");
+		if (!itemId) return;
+		const item = visibleItemsById.get(itemId);
+		if (!item) return;
+		if (action === "open-bookmark" && item.type === "bookmark") handleOpenBookmark(item.url);
+		else if (action === "open-folder" && item.type === "folder") handleOpenFolderSafe(item);
+		else if (action === "edit-bookmark" && item.type === "bookmark") {
+			e.stopPropagation();
+			onEditBookmark(item);
+		} else if (action === "delete-item") {
+			e.stopPropagation();
+			deleteSpeedDialItem(item.id);
+		}
+	}, [
+		visibleItemsById,
+		handleOpenBookmark,
+		handleOpenFolderSafe,
+		onEditBookmark,
+		deleteSpeedDialItem,
+		onAddClick
+	]);
+	const handleGridAuxClick = (0, import_react.useCallback)((e) => {
+		if (e.button !== 1) return;
+		const actionEl = e.target?.closest("[data-tile-action=\"open-bookmark\"]");
+		if (!actionEl) return;
+		const itemId = actionEl.getAttribute("data-tile-id");
+		if (!itemId) return;
+		const item = visibleItemsById.get(itemId);
+		if (item && item.type === "bookmark") {
+			e.preventDefault();
+			openExternalUrl(item.url, true);
+		}
+	}, [visibleItemsById]);
+	const handleGridContextMenu = (0, import_react.useCallback)((e) => {
+		const tileWrapper = e.target?.closest("[data-tile-wrapper-id]");
+		if (!tileWrapper) return;
+		const itemId = tileWrapper.getAttribute("data-tile-wrapper-id");
+		if (!itemId) return;
+		const item = visibleItemsById.get(itemId);
+		if (!item) return;
+		e.preventDefault();
+		e.stopPropagation();
+		onItemContextMenu(e, item);
+	}, [visibleItemsById, onItemContextMenu]);
+	const handleGridPointerDown = (0, import_react.useCallback)((e) => {
+		const tileWrapper = e.target?.closest("[data-tile-wrapper-id]");
+		if (!tileWrapper) return;
+		const itemId = tileWrapper.getAttribute("data-tile-wrapper-id");
+		if (!itemId) return;
+		const item = visibleItemsById.get(itemId);
+		if (!item) return;
+		handleTilePointerDown(e, item, tileWrapper);
+	}, [visibleItemsById, handleTilePointerDown]);
+	const handleGridDragStart = (0, import_react.useCallback)((e) => {
+		if (e.target?.closest("[data-tile-wrapper-id]")) e.preventDefault();
+	}, []);
 	const squircleSizeMap = {
 		small: "w-14 h-14",
 		medium: "w-16 h-16 sm:w-20 sm:h-20",
 		large: "w-20 h-20 sm:w-24 sm:h-24"
 	};
-	const renderTileVisual = (item, isFolderTarget) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "relative inline-flex items-center justify-center",
-			children: [item.type === "bookmark" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+	const renderTileVisual = (item, isFolderTarget) => {
+		const ambientGlowColor = item.type === "bookmark" ? resolveAmbientGlowColor({
+			url: item.url,
+			brandColor: item.brandColor,
+			extractedColor: sampledGlowColors[item.id] ?? null
+		}) : "var(--accent)";
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative inline-flex items-center justify-center",
+				style: { "--tile-glow-color": ambientGlowColor },
+				children: [
+					!dragSession && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						"aria-hidden": "true",
+						"data-testid": `speeddial-glow-${item.id}`,
+						className: "tile-ambient-glow"
+					}),
+					item.type === "bookmark" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						"data-tile-squircle": "true",
+						"data-tile-action": "open-bookmark",
+						"data-tile-id": item.id,
+						"aria-label": item.title,
+						style: isFolderTarget ? { boxShadow: "0 0 0 4px var(--accent)" } : void 0,
+						className: `relative z-[1] flex items-center justify-center cursor-pointer focus:outline-none macos-squircle spring-tile-icon ${isFolderTarget ? "p-1 bg-[var(--accent-soft)] scale-105" : ""}`,
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SiteIcon, {
+							title: item.title,
+							url: item.url,
+							customIcon: item.customIcon,
+							brandColor: item.brandColor,
+							sizeClass: squircleSizeMap[tileSize],
+							iconScaleClass: "text-xl",
+							onAmbientColorDetected: (color) => registerSampledGlowColor(item.id, color)
+						})
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						"data-tile-squircle": "true",
+						"data-tile-action": "open-folder",
+						"data-tile-id": item.id,
+						"aria-label": item.title,
+						style: isFolderTarget ? { boxShadow: "0 0 0 4px var(--accent)" } : void 0,
+						className: `relative z-[1] flex items-center justify-center cursor-pointer focus:outline-none macos-squircle spring-tile-icon ${isFolderTarget ? "p-1 bg-[var(--accent-soft)] scale-105" : ""}`,
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							style: { transform: "translateZ(0)" },
+							className: `${squircleSizeMap[tileSize]} uniform-icon-squircle p-2 grid grid-cols-2 grid-rows-2 gap-1.5 items-center justify-items-center`,
+							children: [item.children.slice(0, 4).map((child) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SiteIcon, {
+								title: child.title,
+								url: child.url,
+								customIcon: child.customIcon,
+								brandColor: child.brandColor,
+								embeddedInTile: true,
+								sizeClass: "w-full h-full",
+								iconScaleClass: "text-[9px]"
+							}, child.id)), item.children.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Folder, { className: "w-6 h-6 opacity-50 col-span-2 row-span-2" })]
+						})
+					}),
+					!dragSession && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						"data-no-tile-drag": "true",
+						className: "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto spring-action-reveal absolute -top-2 -right-2 flex items-center gap-1 z-10",
+						children: [item.type === "bookmark" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"data-tile-action": "edit-bookmark",
+							"data-tile-id": item.id,
+							"aria-label": `${t.speedDial.edit} ${item.title}`,
+							className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md cursor-pointer spring-interactive",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-3 h-3" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"data-tile-action": "delete-item",
+							"data-tile-id": item.id,
+							"aria-label": `${t.speedDial.delete} ${item.title}`,
+							className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-rose-600 hover:text-white shadow-md cursor-pointer spring-interactive",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3 h-3" })
+						})]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
-				"data-tile-squircle": "true",
-				onClick: () => handleOpenBookmark(item.url),
-				onAuxClick: (e) => {
-					if (e.button === 1) {
-						e.preventDefault();
-						openExternalUrl(item.url, true);
-					}
-				},
-				"aria-label": item.title,
-				style: isFolderTarget ? { boxShadow: "0 0 0 4px var(--accent)" } : void 0,
-				className: `flex items-center justify-center cursor-pointer focus:outline-none macos-squircle transition-transform duration-150 ${isFolderTarget ? "p-1 bg-[var(--accent-soft)] scale-105" : ""}`,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SiteIcon, {
-					title: item.title,
-					url: item.url,
-					customIcon: item.customIcon,
-					brandColor: item.brandColor,
-					sizeClass: squircleSizeMap[tileSize],
-					iconScaleClass: "text-xl"
-				})
-			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-				type: "button",
-				"data-tile-squircle": "true",
-				onClick: () => handleOpenFolderSafe(item),
-				"aria-label": item.title,
-				style: isFolderTarget ? { boxShadow: "0 0 0 4px var(--accent)" } : void 0,
-				className: `flex items-center justify-center cursor-pointer focus:outline-none macos-squircle transition-transform duration-150 ${isFolderTarget ? "p-1 bg-[var(--accent-soft)] scale-105" : ""}`,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					style: {
-						backgroundColor: "var(--surface-card)",
-						backdropFilter: "blur(12px)",
-						WebkitBackdropFilter: "blur(12px)",
-						border: "1px solid var(--border-subtle)",
-						filter: "drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))"
-					},
-					className: `${squircleSizeMap[tileSize]} macos-squircle overflow-hidden p-2 grid grid-cols-2 grid-rows-2 gap-1.5 items-center justify-items-center`,
-					children: [item.children.slice(0, 4).map((child) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SiteIcon, {
-						title: child.title,
-						url: child.url,
-						customIcon: child.customIcon,
-						brandColor: child.brandColor,
-						sizeClass: "w-full h-full",
-						iconScaleClass: "text-[9px]"
-					}, child.id)), item.children.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Folder, { className: "w-6 h-6 opacity-50 col-span-2 row-span-2" })]
-				})
-			}), !dragSession && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				"data-no-tile-drag": "true",
-				className: "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto absolute -top-2 -right-2 flex items-center gap-1 transition-opacity duration-150 z-10",
-				children: [item.type === "bookmark" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: (e) => {
-						e.stopPropagation();
-						onEditBookmark(item);
-					},
-					"aria-label": `${t.speedDial.edit} ${item.title}`,
-					className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md cursor-pointer",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-3 h-3" })
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: (e) => {
-						e.stopPropagation();
-						deleteSpeedDialItem(item.id);
-					},
-					"aria-label": `${t.speedDial.delete} ${item.title}`,
-					className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-rose-600 hover:text-white shadow-md cursor-pointer",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3 h-3" })
-				})]
-			})]
-		}),
-		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-			type: "button",
-			tabIndex: -1,
-			onClick: () => item.type === "bookmark" ? handleOpenBookmark(item.url) : handleOpenFolderSafe(item),
-			onAuxClick: (e) => {
-				if (e.button === 1 && item.type === "bookmark") {
-					e.preventDefault();
-					openExternalUrl(item.url, true);
-				}
-			},
-			className: "mt-2.5 text-xs font-medium tracking-tight macos-label-shadow truncate max-w-[110px] px-1 cursor-pointer focus:outline-none",
-			children: item.title
-		}),
-		item.type === "bookmark" && showTileDomain !== false && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-			"data-testid": `speeddial-domain-${item.id}`,
-			className: "mt-0.5 text-[10px] leading-tight macos-desktop-text-muted truncate max-w-[110px] px-1 select-none",
-			children: formatCleanDomain(item.url)
-		})
-	] });
+				tabIndex: -1,
+				"data-tile-action": item.type === "bookmark" ? "open-bookmark" : "open-folder",
+				"data-tile-id": item.id,
+				className: "mt-3 text-[12.5px] font-medium tracking-[-0.01em] leading-snug macos-label-shadow truncate max-w-[116px] px-1 cursor-pointer focus:outline-none",
+				children: item.title
+			}),
+			item.type === "bookmark" && showTileDomain !== false && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				"data-testid": `speeddial-domain-${item.id}`,
+				className: "mt-0.5 text-[10.5px] font-normal leading-tight opacity-65 macos-desktop-text-muted truncate max-w-[116px] px-1 select-none",
+				children: formatCleanDomain(item.url)
+			})
+		] });
+	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "w-full max-w-6xl mx-auto px-4 pb-28",
+		className: "w-full max-w-5xl mx-auto px-4 pb-6",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			"data-testid": "speeddial-grid",
+			onClick: handleGridClick,
+			onAuxClick: handleGridAuxClick,
+			onContextMenu: handleGridContextMenu,
+			onPointerDown: handleGridPointerDown,
+			onDragStart: handleGridDragStart,
 			className: "grid items-start justify-items-center",
 			style: {
 				gridTemplateColumns: `repeat(auto-fill, minmax(${tileSize === "small" ? "95px" : tileSize === "large" ? "135px" : "115px"}, 1fr))`,
@@ -6732,20 +7061,23 @@ var SpeedDialGrid = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMe
 				maxWidth: `${columns * 145}px`,
 				margin: "0 auto"
 			},
-			children: [visibleItems.map((item) => {
+			children: [visibleItems.map((item, idx) => {
 				const isBeingDragged = dragSession?.id === item.id;
 				const isFolderTarget = folderMergeTargetId === item.id;
+				const staggerDelayMs = computeGridWaveStaggerMs(idx, columns, {
+					baseDelayMs: 35,
+					stepMs: 32,
+					maxDelayMs: 360
+				});
 				return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					ref: (el) => setTileElementRef(item.id, el),
-					onPointerDown: (e) => handleTilePointerDown(e, item),
-					onDragStart: (e) => e.preventDefault(),
-					onContextMenu: (e) => {
-						e.preventDefault();
-						e.stopPropagation();
-						onItemContextMenu(e, item);
-					},
+					onPointerMove: handleTileGlowPointerMove,
+					onPointerLeave: handleTileGlowPointerLeave,
+					"data-tile-wrapper-id": item.id,
 					"data-testid": `speeddial-tile-${item.id}`,
-					className: `group relative flex flex-col items-center text-center select-none touch-none ${dragSession ? "" : "transition-transform duration-150 hover:-translate-y-1"}`,
+					"data-stagger-delay": staggerDelayMs,
+					style: !dragSession && animationsEnabled ? { "--stagger-delay": `${staggerDelayMs}ms` } : void 0,
+					className: `group relative flex flex-col items-center text-center select-none touch-none ${dragSession ? "" : "spring-tile stagger-tile-enter"}`,
 					children: isBeingDragged ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							"data-testid": `speeddial-placeholder-${item.id}`,
@@ -6769,23 +7101,41 @@ var SpeedDialGrid = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMe
 					] }) : renderTileVisual(item, isFolderTarget)
 				}, item.id);
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "flex flex-col items-center text-center",
+				className: `flex flex-col items-center text-center ${dragSession ? "" : "stagger-tile-enter"}`,
+				style: !dragSession && animationsEnabled ? { "--stagger-delay": `${computeGridWaveStaggerMs(visibleItems.length, columns, {
+					baseDelayMs: 35,
+					stepMs: 32,
+					maxDelayMs: 360
+				})}ms` } : void 0,
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 					type: "button",
-					onClick: onAddClick,
+					"data-tile-action": "add-bookmark",
+					onPointerMove: handleTileGlowPointerMove,
+					onPointerLeave: handleTileGlowPointerLeave,
 					"aria-label": t.speedDial.addBookmarkTitle,
-					className: "group flex flex-col items-center gap-2.5 cursor-pointer focus:outline-none hover:-translate-y-1 transition-transform duration-150",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						style: { borderColor: "var(--desktop-text-muted)" },
-						className: `${squircleSizeMap[tileSize]} macos-squircle border-2 border-dashed macos-desktop-control flex items-center justify-center shadow-md transition-colors`,
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-6 h-6 opacity-80 group-hover:opacity-100" })
+					style: { "--tile-glow-color": "var(--accent)" },
+					className: "group relative flex flex-col items-center gap-2.5 cursor-pointer focus:outline-none spring-tile",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative inline-flex items-center justify-center",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							"aria-hidden": "true",
+							className: "tile-ambient-glow"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							style: {
+								borderColor: "var(--border-strong)",
+								backdropFilter: "blur(18px) saturate(160%)",
+								WebkitBackdropFilter: "blur(18px) saturate(160%)"
+							},
+							className: `relative z-[1] ${squircleSizeMap[tileSize]} macos-squircle border border-dashed bg-[var(--spatial-control-bg)] group-hover:bg-[var(--spatial-control-hover-bg)] spring-tile-icon macos-desktop-text flex items-center justify-center transition-colors duration-200`,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-5 h-5 opacity-65 group-hover:opacity-100 transition-opacity" })
+						})]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "text-xs font-medium tracking-tight macos-label-shadow",
+						className: "text-[12.5px] font-medium tracking-[-0.01em] macos-desktop-text-muted group-hover:macos-desktop-text transition-colors",
 						children: t.speedDial.addTile
 					})]
 				})
 			})]
-		}), dragSession && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		}, activeWorkspace.id), dragSession && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			ref: floatingCardRef,
 			"data-testid": "speeddial-drag-overlay",
 			style: {
@@ -6794,7 +7144,8 @@ var SpeedDialGrid = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMe
 			},
 			className: "fixed top-0 left-0 z-50 pointer-events-none select-none will-change-transform",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: `flex flex-col items-center text-center transition-all duration-150 ${hoveredWorkspaceDropId ? "scale-75 opacity-85" : folderMergeTargetId ? "scale-95 opacity-90" : "scale-105"}`,
+				style: { transition: "transform var(--spring-snappy-ms, 420ms) var(--spring-snappy), opacity 180ms ease" },
+				className: `flex flex-col items-center text-center ${hoveredWorkspaceDropId ? "scale-75 opacity-85" : folderMergeTargetId ? "scale-95 opacity-90" : "scale-105"}`,
 				children: [dragSession.item.type === "bookmark" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "macos-squircle",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SiteIcon, {
@@ -6806,18 +7157,13 @@ var SpeedDialGrid = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMe
 						iconScaleClass: "text-xl"
 					})
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					style: {
-						backgroundColor: "var(--surface-card)",
-						backdropFilter: "blur(12px)",
-						WebkitBackdropFilter: "blur(12px)",
-						border: "1px solid var(--border-strong)"
-					},
-					className: `${squircleSizeMap[tileSize]} macos-squircle overflow-hidden p-2 grid grid-cols-2 grid-rows-2 gap-1.5 items-center justify-items-center`,
+					className: `${squircleSizeMap[tileSize]} uniform-icon-squircle p-2 grid grid-cols-2 grid-rows-2 gap-1.5 items-center justify-items-center`,
 					children: [dragSession.item.children.slice(0, 4).map((child) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SiteIcon, {
 						title: child.title,
 						url: child.url,
 						customIcon: child.customIcon,
 						brandColor: child.brandColor,
+						embeddedInTile: true,
 						sizeClass: "w-full h-full",
 						iconScaleClass: "text-[9px]"
 					}, child.id)), dragSession.item.children.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Folder, { className: "w-6 h-6 opacity-50 col-span-2 row-span-2" })]
@@ -6829,6 +7175,7 @@ var SpeedDialGrid = ({ onAddClick, onEditBookmark, onOpenFolder, onItemContextMe
 		})]
 	});
 };
+var SpeedDialGrid = import_react.memo(SpeedDialGridInner);
 // src/components/workspaces/WorkspaceLockScreen.tsx
 var WorkspaceLockScreen = ({ workspace }) => {
 	const { t, unlockWorkspace } = useApp();
@@ -7372,13 +7719,13 @@ var BookmarkModal = ({ isOpen, mode, initialBookmark, folderId, onClose }) => {
 	const previewHostname = extractCleanHostname(previewUrl);
 	const previewTitle = title.trim() || suggestTitleFromUrl(previewUrl) || "Site";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4",
+		className: "fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 spring-modal-backdrop",
 		onClick: onClose,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			role: "dialog",
 			"aria-modal": "true",
 			"aria-label": modalTitle,
-			className: "macos-modal-surface w-full max-w-md rounded-2xl p-6 shadow-2xl",
+			className: "macos-modal-surface spring-modal-pop w-full max-w-md rounded-2xl p-6 shadow-2xl",
 			onClick: (e) => e.stopPropagation(),
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex items-center justify-between mb-4",
@@ -7527,13 +7874,13 @@ var FolderModal = ({ folder, onClose, onEditBookmark }) => {
 		openExternalUrl(url, state.settings.openInNewTab, { switchToExistingTab: state.settings.switchToExistingTabForBookmarks });
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "fixed inset-0 z-40 flex items-center justify-center bg-black/45 backdrop-blur-md p-4",
+		className: "fixed inset-0 z-40 flex items-center justify-center bg-black/45 backdrop-blur-md p-4 spring-modal-backdrop",
 		onClick: onClose,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			role: "dialog",
 			"aria-modal": "true",
 			"aria-label": currentFolder.title,
-			className: "macos-modal-surface w-full max-w-xl rounded-3xl p-6 shadow-2xl transition-all",
+			className: "macos-modal-surface spring-modal-pop w-full max-w-xl rounded-3xl p-6 shadow-2xl",
 			onClick: (e) => e.stopPropagation(),
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex items-center justify-between gap-3 mb-6 pb-3 border-b macos-border-subtle",
@@ -7568,12 +7915,93 @@ var FolderModal = ({ folder, onClose, onEditBookmark }) => {
 				})]
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "grid grid-cols-3 sm:grid-cols-4 gap-5 py-2",
-				children: currentFolder.children.map((bm) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "group relative flex flex-col items-center text-center p-2.5 rounded-2xl macos-row-hover transition-colors",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "relative inline-flex items-center justify-center",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				children: currentFolder.children.map((bm, idx) => {
+					const glowColor = resolveAmbientGlowColor({
+						url: bm.url,
+						brandColor: bm.brandColor
+					});
+					const staggerDelayMs = computeStaggerDelayMs(idx, {
+						baseDelayMs: 45,
+						stepMs: 32,
+						maxDelayMs: 280
+					});
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						onPointerMove: (e) => {
+							const { xPct, yPct } = computePointerGlowOffset(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+							e.currentTarget.style.setProperty("--glow-x", `${xPct}%`);
+							e.currentTarget.style.setProperty("--glow-y", `${yPct}%`);
+						},
+						onPointerLeave: (e) => {
+							e.currentTarget.style.setProperty("--glow-x", "50%");
+							e.currentTarget.style.setProperty("--glow-y", "50%");
+						},
+						style: {
+							"--tile-glow-color": glowColor,
+							"--stagger-delay": `${staggerDelayMs}ms`
+						},
+						className: "group relative flex flex-col items-center text-center p-2.5 rounded-2xl spring-tile stagger-tile-enter",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "relative inline-flex items-center justify-center",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									"aria-hidden": "true",
+									className: "tile-ambient-glow"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => openBookmark(bm.url),
+									onAuxClick: (e) => {
+										if (e.button === 1) {
+											e.preventDefault();
+											openExternalUrl(bm.url, true);
+										}
+									},
+									"aria-label": bm.title,
+									className: "relative z-[1] cursor-pointer focus:outline-none macos-squircle spring-tile-icon",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SiteIcon, {
+										title: bm.title,
+										url: bm.url,
+										customIcon: bm.customIcon,
+										brandColor: bm.brandColor,
+										sizeClass: "w-14 h-14"
+									})
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto spring-action-reveal absolute -top-2 -right-2 flex items-center gap-1 z-10",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => {
+												removeBookmarkFromFolder(currentFolder.id, bm.id);
+												if (currentFolder.children.length <= 1) onClose();
+											},
+											"aria-label": `${t.speedDial.moveOutOfFolder} ${bm.title}`,
+											className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md transition-colors cursor-pointer",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderInput, { className: "w-3 h-3" })
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => onEditBookmark(bm, currentFolder.id),
+											"aria-label": `${t.speedDial.edit} ${bm.title}`,
+											className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md transition-colors cursor-pointer",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-3 h-3" })
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => {
+												deleteSpeedDialItem(bm.id, currentFolder.id);
+												if (currentFolder.children.length <= 1) onClose();
+											},
+											"aria-label": `${t.speedDial.delete} ${bm.title}`,
+											className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-rose-600 hover:text-white shadow-md transition-colors cursor-pointer",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3 h-3" })
+										})
+									]
+								})
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
+							tabIndex: -1,
 							onClick: () => openBookmark(bm.url),
 							onAuxClick: (e) => {
 								if (e.button === 1) {
@@ -7581,61 +8009,11 @@ var FolderModal = ({ folder, onClose, onEditBookmark }) => {
 									openExternalUrl(bm.url, true);
 								}
 							},
-							"aria-label": bm.title,
-							className: "cursor-pointer focus:outline-none macos-squircle",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SiteIcon, {
-								title: bm.title,
-								url: bm.url,
-								customIcon: bm.customIcon,
-								brandColor: bm.brandColor,
-								sizeClass: "w-14 h-14"
-							})
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto absolute -top-2 -right-2 flex items-center gap-1 transition-opacity duration-150 z-10",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: () => {
-										removeBookmarkFromFolder(currentFolder.id, bm.id);
-										if (currentFolder.children.length <= 1) onClose();
-									},
-									"aria-label": `${t.speedDial.moveOutOfFolder} ${bm.title}`,
-									className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md transition-colors cursor-pointer",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderInput, { className: "w-3 h-3" })
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: () => onEditBookmark(bm, currentFolder.id),
-									"aria-label": `${t.speedDial.edit} ${bm.title}`,
-									className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md transition-colors cursor-pointer",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-3 h-3" })
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: () => {
-										deleteSpeedDialItem(bm.id, currentFolder.id);
-										if (currentFolder.children.length <= 1) onClose();
-									},
-									"aria-label": `${t.speedDial.delete} ${bm.title}`,
-									className: "w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-rose-600 hover:text-white shadow-md transition-colors cursor-pointer",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3 h-3" })
-								})
-							]
+							className: "mt-2 text-xs font-medium truncate max-w-[110px] macos-text-primary cursor-pointer focus:outline-none",
+							children: bm.title
 						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-						type: "button",
-						tabIndex: -1,
-						onClick: () => openBookmark(bm.url),
-						onAuxClick: (e) => {
-							if (e.button === 1) {
-								e.preventDefault();
-								openExternalUrl(bm.url, true);
-							}
-						},
-						className: "mt-2 text-xs font-medium truncate max-w-[110px] macos-text-primary cursor-pointer focus:outline-none",
-						children: bm.title
-					})]
-				}, bm.id))
+					}, bm.id);
+				})
 			})]
 		})
 	});
@@ -7659,14 +8037,18 @@ var ContextMenu = ({ menu, onClose, onAddBookmark, onAddFolder, onEditItem, onDe
 		};
 	}, [menu, onClose]);
 	if (!menu) return null;
-	const clampedX = Math.min(menu.x, window.innerWidth - 230);
-	const clampedY = Math.min(menu.y, window.innerHeight - 240);
+	const safeX = Number.isFinite(menu.x) ? menu.x : 16;
+	const safeY = Number.isFinite(menu.y) ? menu.y : 16;
+	const clampedX = Math.max(12, Math.min(safeX, window.innerWidth - 230));
+	const clampedY = Math.max(12, Math.min(safeY, window.innerHeight - 240));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		role: "menu",
+		"data-testid": "speeddial-context-menu",
 		style: {
 			top: clampedY,
 			left: clampedX
 		},
-		className: "fixed z-50 w-56 macos-modal-surface rounded-2xl p-1.5 shadow-2xl text-xs font-medium select-none",
+		className: "fixed z-50 w-56 macos-modal-surface spring-popover-pop rounded-2xl p-1.5 shadow-2xl text-xs font-medium select-none",
 		onClick: (e) => e.stopPropagation(),
 		children: menu.targetItem ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 			menu.targetItem.type === "bookmark" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
@@ -7858,14 +8240,14 @@ var TabManagerDrawer = ({ isOpen, onClose }) => {
 		timersRef.current.push(tid);
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs",
+		className: "fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs spring-modal-backdrop",
 		onClick: onClose,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
 			role: "dialog",
 			"aria-modal": "true",
 			"aria-label": t.tabs.panelTitle,
 			"data-testid": "tab-manager-drawer",
-			className: "macos-modal-surface w-full max-w-md h-full flex flex-col p-5 shadow-2xl border-l macos-border-strong",
+			className: "macos-modal-surface spring-drawer-slide w-full max-w-md h-full flex flex-col p-5 shadow-2xl border-l macos-border-strong",
 			onClick: (e) => e.stopPropagation(),
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -8068,6 +8450,41 @@ var TabManagerDrawer = ({ isOpen, onClose }) => {
 		})
 	});
 };
+// src/components/common/SlidingSegmentedControl.tsx
+function SlidingSegmentedControl({ options, value, onChange, disabled = false, ariaLabel, groupTestId, indicatorTestId, className = "", buttonClassName = "px-3 py-1.5 rounded-lg text-xs font-medium", pillRadiusClass = "rounded-lg" }) {
+	const activeKey = disabled ? null : value;
+	const { containerRef, registerItem, pillStyle, isIndicatorActive, hasAnimated } = useSlidingPill({
+		activeKey,
+		deps: [options.map((o) => `${o.value}:${o.label}`).join("|")],
+		hidden: disabled || activeKey === null
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		ref: containerRef,
+		role: "group",
+		"aria-label": ariaLabel,
+		"data-testid": groupTestId,
+		className: `sliding-pill-track macos-input-surface inline-flex items-center p-1 rounded-xl gap-1 ${className}`,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			"aria-hidden": "true",
+			"data-testid": indicatorTestId,
+			"data-pill-ready": hasAnimated ? "true" : "false",
+			style: pillStyle,
+			className: `sliding-pill-indicator ${pillRadiusClass}`
+		}), options.map((opt) => {
+			const isActive = !disabled && value === opt.value;
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				ref: registerItem(opt.value),
+				type: "button",
+				disabled,
+				"aria-pressed": isActive,
+				"data-testid": opt.testId,
+				onClick: () => onChange(opt.value),
+				className: `sliding-pill-tab whitespace-nowrap ${buttonClassName} ${disabled ? "cursor-not-allowed" : "cursor-pointer"} ${isActive ? isIndicatorActive ? "sliding-pill-tab-active" : "macos-accent-bg shadow-xs" : "macos-text-secondary macos-row-hover"}`,
+				children: opt.label
+			}, opt.value);
+		})]
+	});
+}
 var GEOLOCATION_TIMEOUT_MS = 8e3;
 var GEOCODING_FETCH_TIMEOUT_MS = 8e3;
 /**
@@ -8344,7 +8761,7 @@ var WeatherLocationSettings = () => {
 						className: "text-[10px] font-semibold macos-accent-text",
 						children: isAutoMode ? t.settings.widgets.weatherAutoModeBadge : t.settings.widgets.weatherManualPinnedBadge
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "text-[10px] macos-text-muted [font-variant-numeric:tabular-nums]",
+						className: "text-[10px] macos-text-muted tabular-nums tabular-figures",
 						children: formatCoordinatesShort(weather.latitude, weather.longitude)
 					})]
 				})]
@@ -8477,7 +8894,7 @@ var WeatherLocationSettings = () => {
 								children: formatGeocodingEntryLabel(item.name, item.admin1, item.country)
 							})]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-[11px] macos-text-muted shrink-0 [font-variant-numeric:tabular-nums]",
+							className: "text-[11px] macos-text-muted shrink-0 tabular-nums tabular-figures",
 							children: formatCoordinatesShort(item.latitude, item.longitude)
 						})]
 					}, item.id))
@@ -8743,42 +9160,6 @@ function resolveMessengerSymbolCssColor(mode, customHex) {
 		case "accent": return "var(--accent)";
 		case "custom": return customHex || "#FFFFFF";
 	}
-}
-/**
-* Pure calculation for macOS Dock magnification wave & press feedback.
-* - Hovered icon: `scale(1.28) translateY(-8px)`
-* - Immediate neighbor (`|i - hovered| === 1`): `scale(1.12) translateY(-3px)`
-* - Active click press: `scale(0.95)`
-* - Respects `animationsAllowed` (false when `animationsEnabled === false` or `prefers-reduced-motion: reduce`).
-*/
-function computeDockWaveTransform(params) {
-	const { index, hoveredIndex, pressedIndex, animationsAllowed } = params;
-	if (pressedIndex === index) return {
-		scale: .95,
-		translateY: 0,
-		cssTransform: "translateY(0px) scale(0.95)"
-	};
-	if (!animationsAllowed || hoveredIndex === null) return {
-		scale: 1,
-		translateY: 0,
-		cssTransform: "translateY(0px) scale(1)"
-	};
-	const dist = Math.abs(index - hoveredIndex);
-	if (dist === 0) return {
-		scale: 1.28,
-		translateY: -8,
-		cssTransform: "translateY(-8px) scale(1.28)"
-	};
-	if (dist === 1) return {
-		scale: 1.12,
-		translateY: -3,
-		cssTransform: "translateY(-3px) scale(1.12)"
-	};
-	return {
-		scale: 1,
-		translateY: 0,
-		cssTransform: "translateY(0px) scale(1)"
-	};
 }
 var MessengerVectorSvg = ({ iconId, className = "w-6 h-6" }) => {
 	switch (iconId) {
@@ -9146,36 +9527,68 @@ async function writeMediaStreamToDirectory(opts) {
 		} catch {}
 		throw new Error("unsafe-redirect-url");
 	}
-	if (!response.ok) throw new Error(`http-${response.status}`);
+	if (!response.ok) {
+		try {
+			await response.body?.cancel();
+		} catch {}
+		throw new Error(`http-${response.status}`);
+	}
+	const contentType = (response.headers.get("content-type") || "").toLowerCase();
+	if (isBlockedNonMediaContentType(contentType) || isPlaylistUrl(opts.mediaUrl, contentType)) {
+		try {
+			await response.body?.cancel();
+		} catch {}
+		const cleanMime = contentType.split(";")[0].trim() || "playlist";
+		throw new Error(`invalid-media-type:${cleanMime}`);
+	}
 	const totalBytes = Number(response.headers.get("content-length") || 0) || 0;
-	const cleanName = safeFilename(opts.filename, ".mp4");
-	const writable = await (await opts.handle.getFileHandle(cleanName, { create: true })).createWritable();
+	const fallbackExt = contentType ? extByContentType(contentType) : ".mp4";
+	const cleanName = safeFilename(opts.filename, fallbackExt, contentType.startsWith("video/"));
+	let writable = null;
 	let bytesWritten = 0;
+	const openWritable = async () => {
+		return (await opts.handle.getFileHandle(cleanName, { create: true })).createWritable();
+	};
 	try {
 		if (response.body && typeof response.body.getReader === "function") {
 			const reader = response.body.getReader();
+			let checkedFirstChunk = false;
 			while (true) {
 				const { done, value } = await reader.read();
 				if (done) break;
 				if (value && value.byteLength > 0) {
+					if (!checkedFirstChunk) {
+						checkedFirstChunk = true;
+						if (isLikelyTextOrMarkupBytes(value)) {
+							try {
+								await reader.cancel();
+							} catch {}
+							throw new Error("invalid-media-type:text-payload");
+						}
+					}
+					if (!writable) writable = await openWritable();
 					await writable.write(value);
 					bytesWritten += value.byteLength;
 					opts.onProgress?.(bytesWritten, totalBytes);
 				}
 			}
+			if (bytesWritten === 0) throw new Error("invalid-media-type:empty-response");
 		} else {
 			const buf = new Uint8Array(await response.arrayBuffer());
+			if (buf.byteLength === 0) throw new Error("invalid-media-type:empty-response");
+			if (isLikelyTextOrMarkupBytes(buf)) throw new Error("invalid-media-type:text-payload");
+			writable = await openWritable();
 			await writable.write(buf);
 			bytesWritten = buf.byteLength;
 			opts.onProgress?.(bytesWritten, bytesWritten);
 		}
-		await writable.close();
+		if (writable) await writable.close();
 		return {
 			bytesWritten,
 			filename: cleanName
 		};
 	} catch (err) {
-		try {
+		if (writable) try {
 			await writable.abort?.();
 		} catch {}
 		throw err;
@@ -9185,6 +9598,14 @@ async function writeMediaStreamToDirectory(opts) {
 var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMessengerEditor, onOpenAddMessenger, onOpenMigrationCenter }) => {
 	const { state, persistedState, t, activeTheme, updateSettings, toggleWidget, updateWidgetOpacity, updateWeatherConfig, updateCurrencyConfig, updateElementPosition, resetAllElementPositions, updateMessengerDock, updateMessengerItem, deleteMessengerItem, moveMessengerItem, resetMessengerItemToDefault, resetMessengerDockToDefaults, updateRadioConfig, updateVideoLoaderConfig, importFullState, resetToFactoryDefaults, autoBackupInfo, pickAutoBackupFile, resumeAutoBackup, disconnectAutoBackupFile, chromeSyncInfo, updateStatus, importBrowserBookmarksToDesktop } = useApp();
 	const [activeTab, setActiveTab] = (0, import_react.useState)(initialTab);
+	const sidebarPill = useSlidingPill({
+		activeKey: isOpen ? activeTab : null,
+		deps: [
+			isOpen,
+			state.settings.language,
+			Boolean(updateStatus?.hasUpdate)
+		]
+	});
 	const [confirmReset, setConfirmReset] = (0, import_react.useState)(false);
 	const [importStatus, setImportStatus] = (0, import_react.useState)("idle");
 	const [wallpaperError, setWallpaperError] = (0, import_react.useState)(null);
@@ -9339,14 +9760,14 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 		}
 	];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4",
+		className: "fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 spring-modal-backdrop",
 		onClick: onClose,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			role: "dialog",
 			"aria-modal": "true",
 			"aria-label": t.settings.title,
 			"data-testid": "settings-modal-dialog",
-			className: "macos-modal-surface w-full max-w-4xl h-[650px] max-h-[90vh] rounded-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl",
+			className: "macos-modal-surface spring-modal-pop w-full max-w-4xl h-[650px] max-h-[90vh] rounded-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl",
 			onClick: (e) => e.stopPropagation(),
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
 				"data-testid": "settings-modal-sidebar",
@@ -9368,45 +9789,59 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 						})
 					]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
-					className: "flex md:flex-col gap-1 overflow-x-auto",
+					ref: sidebarPill.containerRef,
+					className: "sliding-pill-track flex md:flex-col gap-1 overflow-x-auto",
 					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							"aria-hidden": "true",
+							"data-testid": "settings-sidebar-sliding-pill",
+							"data-pill-ready": sidebarPill.hasAnimated ? "true" : "false",
+							style: sidebarPill.pillStyle,
+							className: "sliding-pill-indicator rounded-xl"
+						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							ref: sidebarPill.registerItem("appearance"),
 							type: "button",
 							onClick: () => setActiveTab("appearance"),
-							className: `flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "appearance" ? "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
+							className: `sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "appearance" ? sidebarPill.isIndicatorActive ? "sliding-pill-tab-active" : "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Palette, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.settings.tabs.appearance })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							ref: sidebarPill.registerItem("messengers"),
 							type: "button",
 							onClick: () => setActiveTab("messengers"),
 							"data-testid": "settings-tab-messengers",
-							className: `flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "messengers" ? "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
+							className: `sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "messengers" ? sidebarPill.isIndicatorActive ? "sliding-pill-tab-active" : "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageCircle, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.settings.tabs.messengers })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							ref: sidebarPill.registerItem("bookmarks"),
 							type: "button",
 							onClick: () => setActiveTab("bookmarks"),
-							className: `flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "bookmarks" ? "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
+							className: `sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "bookmarks" ? sidebarPill.isIndicatorActive ? "sliding-pill-tab-active" : "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.settings.tabs.bookmarks })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							ref: sidebarPill.registerItem("widgets"),
 							type: "button",
 							onClick: () => setActiveTab("widgets"),
-							className: `flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "widgets" ? "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
+							className: `sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "widgets" ? sidebarPill.isIndicatorActive ? "sliding-pill-tab-active" : "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LayoutGrid, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.settings.tabs.widgets })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							ref: sidebarPill.registerItem("data"),
 							type: "button",
 							onClick: () => setActiveTab("data"),
 							"data-testid": "settings-tab-data",
-							className: `flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "data" ? "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
+							className: `sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "data" ? sidebarPill.isIndicatorActive ? "sliding-pill-tab-active" : "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Database, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.settings.tabs.data })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							ref: sidebarPill.registerItem("about"),
 							type: "button",
 							onClick: () => setActiveTab("about"),
 							"data-testid": "settings-tab-about",
-							className: `flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "about" ? "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
+							className: `sliding-pill-tab flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${activeTab === "about" ? sidebarPill.isIndicatorActive ? "sliding-pill-tab-active" : "macos-accent-bg shadow-sm" : "macos-row-hover macos-text-secondary"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 								className: "inline-flex items-center gap-2.5",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Info, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.settings.tabs.about })]
@@ -9435,7 +9870,7 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex-1 overflow-y-auto p-6 space-y-6",
+					className: "flex-1 overflow-y-auto p-6 space-y-6 stagger-panel-enter",
 					children: [
 						activeTab === "appearance" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -9559,29 +9994,31 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: "text-xs font-semibold macos-text-primary",
 												children: t.settings.appearance.themeTextureIntensity
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												role: "group",
-												"aria-label": t.settings.appearance.themeTextureIntensity,
-												"data-testid": "theme-texture-intensity-group",
-												className: `macos-input-surface inline-flex p-1 rounded-xl gap-1 ${settings.wallpaperType === "solid" || settings.wallpaperType === "custom" ? "opacity-50" : ""}`,
-												children: [
-													["off", t.settings.appearance.textureOff],
-													["soft", t.settings.appearance.textureSoft],
-													["vivid", t.settings.appearance.textureVivid]
-												].map(([mode, label]) => {
-													const isDisabled = settings.wallpaperType === "solid" || settings.wallpaperType === "custom";
-													const currentIntensity = settings.themeTextureIntensity || "soft";
-													const isActive = !isDisabled && currentIntensity === mode;
-													return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-														type: "button",
-														disabled: isDisabled,
-														"aria-pressed": isActive,
-														"data-testid": `texture-intensity-${mode}`,
-														onClick: () => updateSettings({ themeTextureIntensity: mode }),
-														className: `px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${isDisabled ? "cursor-not-allowed" : "cursor-pointer"} ${isActive ? "macos-accent-bg shadow-xs" : "macos-text-secondary macos-row-hover"}`,
-														children: label
-													}, mode);
-												})
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidingSegmentedControl, {
+												ariaLabel: t.settings.appearance.themeTextureIntensity,
+												groupTestId: "theme-texture-intensity-group",
+												indicatorTestId: "texture-intensity-sliding-pill",
+												disabled: settings.wallpaperType === "solid" || settings.wallpaperType === "custom",
+												className: settings.wallpaperType === "solid" || settings.wallpaperType === "custom" ? "opacity-50" : "",
+												value: settings.themeTextureIntensity || "soft",
+												onChange: (mode) => updateSettings({ themeTextureIntensity: mode }),
+												options: [
+													{
+														value: "off",
+														label: t.settings.appearance.textureOff,
+														testId: "texture-intensity-off"
+													},
+													{
+														value: "soft",
+														label: t.settings.appearance.textureSoft,
+														testId: "texture-intensity-soft"
+													},
+													{
+														value: "vivid",
+														label: t.settings.appearance.textureVivid,
+														testId: "texture-intensity-vivid"
+													}
+												]
 											})]
 										}), settings.wallpaperType === "solid" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 											"data-testid": "texture-disabled-solid-hint",
@@ -9671,19 +10108,28 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 										className: "text-xs font-semibold macos-text-primary",
 										children: t.settings.appearance.desktopTextColor
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "macos-input-surface inline-flex p-1 rounded-xl gap-1",
-										children: [
-											["auto", t.settings.appearance.desktopTextAuto],
-											["light", t.settings.appearance.desktopTextLight],
-											["dark", t.settings.appearance.desktopTextDark]
-										].map(([mode, label]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-											type: "button",
-											onClick: () => updateSettings({ desktopTextColorMode: mode }),
-											"data-testid": `desktop-text-mode-${mode}`,
-											className: `px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${settings.desktopTextColorMode === mode ? "macos-accent-bg shadow-xs" : "macos-text-secondary macos-row-hover"}`,
-											children: label
-										}, mode))
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidingSegmentedControl, {
+										ariaLabel: t.settings.appearance.desktopTextColor,
+										indicatorTestId: "desktop-text-sliding-pill",
+										value: settings.desktopTextColorMode,
+										onChange: (mode) => updateSettings({ desktopTextColorMode: mode }),
+										options: [
+											{
+												value: "auto",
+												label: t.settings.appearance.desktopTextAuto,
+												testId: "desktop-text-mode-auto"
+											},
+											{
+												value: "light",
+												label: t.settings.appearance.desktopTextLight,
+												testId: "desktop-text-mode-light"
+											},
+											{
+												value: "dark",
+												label: t.settings.appearance.desktopTextDark,
+												testId: "desktop-text-mode-dark"
+											}
+										]
 									})]
 								})]
 							}),
@@ -9697,18 +10143,20 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: "text-xs font-semibold macos-text-primary",
 												children: t.settings.appearance.iconBackdrop
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: "macos-input-surface inline-flex p-1 rounded-xl gap-1",
-												role: "group",
-												"aria-label": t.settings.appearance.iconBackdrop,
-												children: [["borderless", t.settings.appearance.iconBackdropBorderless], ["glass", t.settings.appearance.iconBackdropGlass]].map(([mode, label]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													type: "button",
-													onClick: () => updateSettings({ iconBackdropMode: mode }),
-													"aria-pressed": settings.iconBackdropMode === mode,
-													"data-testid": `icon-backdrop-${mode}`,
-													className: `px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${settings.iconBackdropMode === mode ? "macos-accent-bg shadow-xs" : "macos-text-secondary macos-row-hover"}`,
-													children: label
-												}, mode))
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidingSegmentedControl, {
+												ariaLabel: t.settings.appearance.iconBackdrop,
+												indicatorTestId: "icon-backdrop-sliding-pill",
+												value: settings.iconBackdropMode,
+												onChange: (mode) => updateSettings({ iconBackdropMode: mode }),
+												options: [{
+													value: "borderless",
+													label: t.settings.appearance.iconBackdropBorderless,
+													testId: "icon-backdrop-borderless"
+												}, {
+													value: "glass",
+													label: t.settings.appearance.iconBackdropGlass,
+													testId: "icon-backdrop-glass"
+												}]
 											})]
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 											className: "text-[11px] macos-text-muted leading-relaxed",
@@ -9720,18 +10168,25 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: "text-xs font-semibold macos-text-primary",
 											children: t.settings.appearance.tileSize
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "macos-input-surface inline-flex p-1 rounded-xl gap-1",
-											children: [
-												["small", t.settings.appearance.sizeSmall],
-												["medium", t.settings.appearance.sizeMedium],
-												["large", t.settings.appearance.sizeLarge]
-											].map(([sz, label]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-												type: "button",
-												onClick: () => updateSettings({ tileSize: sz }),
-												className: `px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${settings.tileSize === sz ? "macos-accent-bg shadow-xs" : "macos-text-secondary macos-row-hover"}`,
-												children: label
-											}, sz))
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidingSegmentedControl, {
+											ariaLabel: t.settings.appearance.tileSize,
+											indicatorTestId: "tile-size-sliding-pill",
+											value: settings.tileSize,
+											onChange: (sz) => updateSettings({ tileSize: sz }),
+											options: [
+												{
+													value: "small",
+													label: t.settings.appearance.sizeSmall
+												},
+												{
+													value: "medium",
+													label: t.settings.appearance.sizeMedium
+												},
+												{
+													value: "large",
+													label: t.settings.appearance.sizeLarge
+												}
+											]
 										})]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -10215,28 +10670,28 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 										className: "text-xs font-medium macos-text-secondary",
 										children: t.settings.messengers.dockSize
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "grid grid-cols-3 gap-1.5",
-										children: [
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidingSegmentedControl, {
+										ariaLabel: t.settings.messengers.dockSize,
+										indicatorTestId: "dock-size-sliding-pill",
+										value: messengerDock.dockSize,
+										onChange: (size) => updateMessengerDock({ dockSize: size }),
+										options: [
 											{
-												id: "compact",
-												label: t.settings.messengers.sizeCompact
+												value: "compact",
+												label: t.settings.messengers.sizeCompact,
+												testId: "settings-dock-size-compact"
 											},
 											{
-												id: "normal",
-												label: t.settings.messengers.sizeNormal
+												value: "normal",
+												label: t.settings.messengers.sizeNormal,
+												testId: "settings-dock-size-normal"
 											},
 											{
-												id: "large",
-												label: t.settings.messengers.sizeLarge
+												value: "large",
+												label: t.settings.messengers.sizeLarge,
+												testId: "settings-dock-size-large"
 											}
-										].map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-											type: "button",
-											onClick: () => updateMessengerDock({ dockSize: opt.id }),
-											"data-testid": `settings-dock-size-${opt.id}`,
-											className: `px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer whitespace-nowrap ${messengerDock.dockSize === opt.id ? "macos-accent-bg border-transparent shadow-sm" : "macos-input-surface macos-row-hover"}`,
-											children: opt.label
-										}, opt.id))
+										]
 									})]
 								})]
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -11415,7 +11870,7 @@ var SettingsModal = ({ isOpen, onClose, initialTab = "appearance", onOpenMesseng
 						}),
 						activeTab === "about" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AboutUpdatesSection, {})
 					]
-				})]
+				}, activeTab)]
 			})]
 		})
 	});
@@ -13182,6 +13637,8 @@ async function fetchFromMetNo(lat, lon, city, country, countryCode, language, si
 		city,
 		country,
 		countryCode,
+		latitude: Number(lat.toFixed(4)),
+		longitude: Number(lon.toFixed(4)),
 		tempC,
 		feelsLikeC,
 		windSpeedMs,
@@ -13203,6 +13660,8 @@ async function fetchFromOpenMeteo(lat, lon, city, country, countryCode, language
 		city,
 		country,
 		countryCode,
+		latitude: Number(lat.toFixed(4)),
+		longitude: Number(lon.toFixed(4)),
 		tempC: json.current.temperature_2m,
 		feelsLikeC: json.current.apparent_temperature ?? json.current.temperature_2m,
 		windSpeedMs: Number((json.current.wind_speed_10m ?? 0).toFixed(1)),
@@ -13229,6 +13688,8 @@ async function fetchFromWttrIn(lat, lon, city, country, countryCode, language, s
 		city,
 		country,
 		countryCode,
+		latitude: Number(lat.toFixed(4)),
+		longitude: Number(lon.toFixed(4)),
 		tempC: Number.isFinite(tempC) ? tempC : 18,
 		feelsLikeC: Number.isFinite(feelsLikeC) ? feelsLikeC : tempC,
 		windSpeedMs: Number.isFinite(windSpeedMs) ? windSpeedMs : 0,
@@ -13264,7 +13725,7 @@ async function fetchWeatherWithFallback(params) {
 	throw lastError || /* @__PURE__ */ new Error("All weather providers failed");
 }
 // src/widgets/WeatherWidget.tsx
-var AUTO_REFRESH_INTERVAL_MS = 12e5;
+var AUTO_REFRESH_INTERVAL_MS = WEATHER_CACHE_TTL_MS;
 var DEFAULT_WEATHER_FALLBACK = {
 	city: "Москва",
 	country: "Россия",
@@ -13439,12 +13900,33 @@ var WeatherWidget = () => {
 		strictOfflineMode
 	]);
 	(0, import_react.useEffect)(() => {
-		loadWeatherFromCascade(weather.latitude, weather.longitude, weather.city, weather.country || "", weather.countryCode);
-		const timer = window.setInterval(() => {
+		const cached = loadLocalCache("weather_v4");
+		const freshness = isWeatherCacheFresh(cached, {
+			city: weather.city,
+			latitude: weather.latitude,
+			longitude: weather.longitude,
+			ttlMs: AUTO_REFRESH_INTERVAL_MS
+		});
+		let initialTimer = null;
+		let recurringTimer = null;
+		const triggerRefresh = () => {
 			loadWeatherFromCascade(weather.latitude, weather.longitude, weather.city, weather.country || "", weather.countryCode);
-		}, AUTO_REFRESH_INTERVAL_MS);
+		};
+		if (freshness.fresh && cached) {
+			setData(cached);
+			setIsOffline(strictOfflineMode);
+			setLoading(false);
+			initialTimer = window.setTimeout(() => {
+				triggerRefresh();
+				recurringTimer = window.setInterval(triggerRefresh, AUTO_REFRESH_INTERVAL_MS);
+			}, freshness.remainingMs);
+		} else {
+			triggerRefresh();
+			recurringTimer = window.setInterval(triggerRefresh, AUTO_REFRESH_INTERVAL_MS);
+		}
 		return () => {
-			window.clearInterval(timer);
+			if (initialTimer !== null) window.clearTimeout(initialTimer);
+			if (recurringTimer !== null) window.clearInterval(recurringTimer);
 			weatherAbortRef.current?.abort();
 		};
 	}, [
@@ -13453,6 +13935,7 @@ var WeatherWidget = () => {
 		weather.city,
 		weather.country,
 		weather.countryCode,
+		strictOfflineMode,
 		loadWeatherFromCascade
 	]);
 	const selectLocation = (loc) => {
@@ -13606,7 +14089,7 @@ var WeatherWidget = () => {
 			]
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			ref: contentRef,
-			className: "relative",
+			className: "relative tabular-nums tabular-figures",
 			children: [isMini ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "relative z-10 flex items-center gap-3",
 				children: [
@@ -13616,8 +14099,9 @@ var WeatherWidget = () => {
 						animationsEnabled
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						"data-testid": "weather-mini-temp",
 						style: TEXT_SHADOW_STYLE,
-						className: "text-2xl font-semibold tracking-tight [font-variant-numeric:tabular-nums] shrink-0",
+						className: "text-2xl font-semibold tracking-tight tabular-nums tabular-figures shrink-0",
 						children: [
 							convertCelsius(data.tempC, weather.unit),
 							"°",
@@ -13706,8 +14190,9 @@ var WeatherWidget = () => {
 								})]
 							})]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							"data-testid": "weather-date-condition",
 							style: TEXT_SHADOW_STYLE,
-							className: "text-[11px] font-medium macos-desktop-text-muted capitalize mt-0.5 pl-5 truncate",
+							className: "text-[11px] font-medium macos-desktop-text-muted capitalize tabular-nums tabular-figures mt-0.5 pl-5 truncate",
 							children: [
 								formattedDate,
 								" · ",
@@ -13726,14 +14211,16 @@ var WeatherWidget = () => {
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								style: TEXT_SHADOW_STYLE,
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "text-4xl font-semibold tracking-tight [font-variant-numeric:tabular-nums] leading-none",
+									"data-testid": "weather-full-temp",
+									className: "text-4xl font-semibold tracking-tight tabular-nums tabular-figures leading-none",
 									children: [
 										convertCelsius(data.tempC, weather.unit),
 										"°",
 										weather.unit
 									]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "text-xs font-medium macos-desktop-text-muted [font-variant-numeric:tabular-nums] mt-1.5 whitespace-nowrap",
+									"data-testid": "weather-feels-like",
+									className: "text-xs font-medium macos-desktop-text-muted tabular-nums tabular-figures mt-1.5 whitespace-nowrap",
 									children: [
 										t.widgets.weather.feelsLike,
 										":",
@@ -13760,7 +14247,8 @@ var WeatherWidget = () => {
 									children: [t.widgets.weather.wind, ":"]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "font-semibold [font-variant-numeric:tabular-nums]",
+									"data-testid": "weather-wind-value",
+									className: "font-semibold tabular-nums tabular-figures",
 									children: [
 										data.windSpeedMs,
 										" ",
@@ -13780,7 +14268,8 @@ var WeatherWidget = () => {
 									children: [t.widgets.weather.precipitation, ":"]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "font-semibold [font-variant-numeric:tabular-nums]",
+									"data-testid": "weather-precip-value",
+									className: "font-semibold tabular-nums tabular-figures",
 									children: [
 										data.precipitationMm,
 										" ",
@@ -13795,7 +14284,7 @@ var WeatherWidget = () => {
 						className: "flex items-center justify-between pt-1 pl-1 text-[11px] macos-desktop-text-muted",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 							"data-testid": "weather-provider-status",
-							className: "[font-variant-numeric:tabular-nums] truncate",
+							className: "tabular-nums tabular-figures truncate",
 							children: [
 								data.provider,
 								isOffline ? ` ${t.widgets.weather.cacheTag}` : "",
@@ -13898,7 +14387,7 @@ var WeatherWidget = () => {
 											children: formatGeocodingEntryLabel(item.name, item.admin1, item.country)
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "text-[11px] macos-text-muted [font-variant-numeric:tabular-nums]",
+										className: "text-[11px] macos-text-muted tabular-nums tabular-figures",
 										children: [item.country_code ? `${item.country_code} · ` : "", formatCoordinatesShort(item.latitude, item.longitude)]
 									})]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -13945,7 +14434,7 @@ var WeatherWidget = () => {
 											children: [saved.city, regionCountry ? ` · ${regionCountry}` : ""]
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "text-[11px] macos-text-muted [font-variant-numeric:tabular-nums]",
+										className: "text-[11px] macos-text-muted tabular-nums tabular-figures",
 										children: formatCoordinatesShort(saved.latitude, saved.longitude)
 									})]
 								}), savedLocations.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -14427,7 +14916,8 @@ var CurrencyWidget = () => {
 			const nextPayload = {
 				base: currency.baseCurrency,
 				rates: mergedRates,
-				updatedAt: nowStr
+				updatedAt: nowStr,
+				timestamp: Date.now()
 			};
 			setPayload(nextPayload);
 			saveLocalCache("currency_v1", nextPayload);
@@ -14443,13 +14933,41 @@ var CurrencyWidget = () => {
 		strictOfflineMode
 	]);
 	(0, import_react.useEffect)(() => {
-		fetchRates();
-		const timer = setInterval(fetchRates, Math.max(5, refreshIntervalMinutes) * 60 * 1e3);
+		const ttlMs = Math.max(5, refreshIntervalMinutes) * 60 * 1e3;
+		const cached = loadLocalCache("currency_v1");
+		const freshness = isCurrencyCacheFresh(cached, {
+			baseCurrency: currency.baseCurrency,
+			ttlMs
+		});
+		let initialTimer = null;
+		let recurringTimer = null;
+		if (freshness.fresh && cached) {
+			setPayload(cached);
+			setIsCached(strictOfflineMode);
+			setLoading(false);
+			initialTimer = window.setTimeout(() => {
+				fetchRates();
+				recurringTimer = window.setInterval(() => {
+					fetchRates();
+				}, ttlMs);
+			}, freshness.remainingMs);
+		} else {
+			fetchRates();
+			recurringTimer = window.setInterval(() => {
+				fetchRates();
+			}, ttlMs);
+		}
 		return () => {
-			clearInterval(timer);
+			if (initialTimer !== null) window.clearTimeout(initialTimer);
+			if (recurringTimer !== null) window.clearInterval(recurringTimer);
 			abortControllerRef.current?.abort();
 		};
-	}, [fetchRates, refreshIntervalMinutes]);
+	}, [
+		currency.baseCurrency,
+		fetchRates,
+		refreshIntervalMinutes,
+		strictOfflineMode
+	]);
 	const parsedAmount = parseFloat(amount);
 	const numericAmount = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : 0;
 	const displaySymbols = currency.trackedSymbols.filter((sym) => sym !== currency.baseCurrency);
@@ -14879,6 +15397,7 @@ function buildFaviconBox(tab) {
 	if (safeSrc) {
 		const img = document.createElement("img");
 		img.className = "icon-img";
+		img.referrerPolicy = "no-referrer";
 		img.src = safeSrc;
 		img.alt = "";
 		img.addEventListener("error", () => {
@@ -15228,11 +15747,105 @@ function resolveCustomWallpaperLayers(params) {
 		}
 	};
 }
+// src/utils/dockMagnification.ts
+var RESTING_DOCK_MAGNIFICATION = {
+	scale: 1,
+	intensity: 0,
+	translateY: 0,
+	extraMarginPx: 0,
+	cssTransform: "translate3d(0, 0px, 0) scale(1)"
+};
+function getDockMagnificationConfig(dockSize) {
+	switch (dockSize) {
+		case "compact": return {
+			baseSize: 40,
+			maxScale: 1.48,
+			influenceRadius: 112,
+			liftFactor: .42
+		};
+		case "large": return {
+			baseSize: 56,
+			maxScale: 1.4,
+			influenceRadius: 146,
+			liftFactor: .36
+		};
+		default: return {
+			baseSize: 48,
+			maxScale: 1.46,
+			influenceRadius: 128,
+			liftFactor: .38
+		};
+	}
+}
+function roundTo(value, decimals) {
+	const factor = Math.pow(10, decimals);
+	const rounded = Math.round(value * factor) / factor;
+	return rounded === 0 ? 0 : rounded;
+}
+/**
+* Computes the continuous raised-cosine macOS Dock magnification state for a single icon
+* given the pointer's X coordinate and the icon's resting center X coordinate.
+*/
+function computeContinuousDockMagnification(params) {
+	const { pointerX, itemCenterX, config, isPressed, animationsAllowed } = params;
+	if (!animationsAllowed) {
+		if (isPressed) return {
+			scale: .94,
+			intensity: 0,
+			translateY: 0,
+			extraMarginPx: 0,
+			cssTransform: "translate3d(0, 0px, 0) scale(0.94)"
+		};
+		return RESTING_DOCK_MAGNIFICATION;
+	}
+	let intensity = 0;
+	if (pointerX !== null && Number.isFinite(pointerX) && Number.isFinite(itemCenterX) && config.influenceRadius > 0) {
+		const distance = Math.abs(pointerX - itemCenterX);
+		if (distance < config.influenceRadius) {
+			const ratio = distance / config.influenceRadius;
+			intensity = .5 * (1 + Math.cos(Math.PI * ratio));
+		}
+	}
+	if (intensity === 0 && !isPressed) return RESTING_DOCK_MAGNIFICATION;
+	const baseScale = 1 + (config.maxScale - 1) * intensity;
+	const scale = roundTo(isPressed ? baseScale * .9 : baseScale, 3);
+	const extraMarginPx = roundTo(Math.max(0, (baseScale - 1) * config.baseSize / 2), 2);
+	const translateY = roundTo(-(isPressed ? Math.max(0, (baseScale - 1) * .5) : baseScale - 1) * config.baseSize * config.liftFactor, 2);
+	return {
+		scale,
+		intensity: roundTo(intensity, 3),
+		translateY,
+		extraMarginPx,
+		cssTransform: `translate3d(0, ${translateY}px, 0) scale(${scale})`
+	};
+}
+/**
+* Finds the index of the icon whose resting center is closest to the pointer
+* (within a generous slot hit radius) so tooltips track smoothly without gaps.
+*/
+function findClosestDockItemIndex(pointerX, centers, maxDistancePx) {
+	if (pointerX === null || !Number.isFinite(pointerX) || centers.length === 0) return null;
+	let bestIdx = null;
+	let bestDist = maxDistancePx;
+	for (let i = 0; i < centers.length; i += 1) {
+		const dist = Math.abs(pointerX - centers[i]);
+		if (dist <= bestDist) {
+			bestDist = dist;
+			bestIdx = i;
+		}
+	}
+	return bestIdx;
+}
 // src/components/dock/MessengerDock.tsx
 var MessengerDock = ({ onEditMessenger, onAddMessenger }) => {
 	const { state, t, updateMessengerItem, resetMessengerItemToDefault } = useApp();
 	const { settings, messengerDock } = state;
 	const dockRef = (0, import_react.useRef)(null);
+	const slotRefs = (0, import_react.useRef)([]);
+	const baseCentersRef = (0, import_react.useRef)([]);
+	const rafPointerRef = (0, import_react.useRef)(null);
+	const pendingPointerXRef = (0, import_react.useRef)(null);
+	const [pointerX, setPointerX] = (0, import_react.useState)(null);
 	const [hoveredIndex, setHoveredIndex] = (0, import_react.useState)(null);
 	const [pressedIndex, setPressedIndex] = (0, import_react.useState)(null);
 	const [isEditButtonHovered, setIsEditButtonHovered] = (0, import_react.useState)(false);
@@ -15262,11 +15875,62 @@ var MessengerDock = ({ onEditMessenger, onAddMessenger }) => {
 			window.removeEventListener("keydown", onKeyDown);
 		};
 	}, [dockMenu]);
-	const enabledItems = messengerDock.items.filter((i) => i.enabled);
+	const enabledItems = (0, import_react.useMemo)(() => messengerDock.items.filter((i) => i.enabled && Boolean(sanitizeHttpUrl(i.url))), [messengerDock.items]);
 	const isDockVisible = messengerDock.showDock && enabledItems.length > 0;
+	const magConfig = (0, import_react.useMemo)(() => getDockMagnificationConfig(messengerDock.dockSize), [messengerDock.dockSize]);
+	(0, import_react.useEffect)(() => {
+		baseCentersRef.current = [];
+		const handleResize = () => {
+			baseCentersRef.current = [];
+		};
+		window.addEventListener("resize", handleResize, { passive: true });
+		return () => {
+			window.removeEventListener("resize", handleResize);
+			if (rafPointerRef.current !== null) window.cancelAnimationFrame(rafPointerRef.current);
+		};
+	}, [enabledItems.length, messengerDock.dockSize]);
+	const captureRestingCenters = (0, import_react.useCallback)(() => {
+		const centers = [];
+		for (let i = 0; i < enabledItems.length; i += 1) {
+			const el = slotRefs.current[i];
+			if (el) {
+				const rect = el.getBoundingClientRect();
+				centers.push(rect.left + rect.width / 2);
+			} else centers.push(0);
+		}
+		baseCentersRef.current = centers;
+		return centers;
+	}, [enabledItems.length]);
+	const handleDockPointerEnter = (0, import_react.useCallback)((e) => {
+		if (baseCentersRef.current.length !== enabledItems.length) captureRestingCenters();
+		setPointerX(e.clientX);
+	}, [captureRestingCenters, enabledItems.length]);
+	const handleDockPointerMove = (0, import_react.useCallback)((e) => {
+		if (baseCentersRef.current.length !== enabledItems.length) captureRestingCenters();
+		pendingPointerXRef.current = e.clientX;
+		if (rafPointerRef.current === null) rafPointerRef.current = window.requestAnimationFrame(() => {
+			rafPointerRef.current = null;
+			setPointerX(pendingPointerXRef.current);
+		});
+	}, [captureRestingCenters, enabledItems.length]);
+	const handleDockPointerLeave = (0, import_react.useCallback)(() => {
+		if (rafPointerRef.current !== null) {
+			window.cancelAnimationFrame(rafPointerRef.current);
+			rafPointerRef.current = null;
+		}
+		pendingPointerXRef.current = null;
+		setPointerX(null);
+		setHoveredIndex(null);
+		setPressedIndex(null);
+		setIsEditButtonHovered(false);
+		baseCentersRef.current = [];
+	}, []);
 	useStaticObstacleZone("static-messenger-dock", dockRef, isDockVisible);
 	if (!isDockVisible) return null;
 	const animationsAllowed = settings.animationsEnabled && !prefersReducedMotion;
+	const isTrackingPointer = pointerX !== null && animationsAllowed;
+	const centers = baseCentersRef.current;
+	const activeClosestIndex = pointerX !== null && centers.length === enabledItems.length ? findClosestDockItemIndex(pointerX, centers, magConfig.baseSize * .72) : hoveredIndex;
 	const handleIconContextMenu = (e, item) => {
 		e.preventDefault();
 		e.stopPropagation();
@@ -15281,6 +15945,10 @@ var MessengerDock = ({ onEditMessenger, onAddMessenger }) => {
 		"aria-label": t.messengerDock.dockAria,
 		"data-testid": "macos-messenger-dock",
 		"data-dock-size": messengerDock.dockSize,
+		"data-magnify-active": isTrackingPointer ? "true" : "false",
+		onPointerEnter: handleDockPointerEnter,
+		onPointerMove: handleDockPointerMove,
+		onPointerLeave: handleDockPointerLeave,
 		onContextMenu: (e) => {
 			e.preventDefault();
 			e.stopPropagation();
@@ -15289,85 +15957,130 @@ var MessengerDock = ({ onEditMessenger, onAddMessenger }) => {
 			bottom: "16px",
 			left: "50%",
 			transform: "translateX(-50%)",
-			backgroundColor: "var(--surface-card)",
-			borderColor: "var(--border-subtle)",
+			backgroundColor: "var(--spatial-glass-bg)",
+			backgroundImage: "var(--spatial-glass-sheen)",
+			borderColor: "var(--spatial-glass-border)",
 			color: "var(--text-primary)",
-			boxShadow: "var(--panel-shadow)",
-			backdropFilter: "blur(22px) saturate(180%)",
-			WebkitBackdropFilter: "blur(22px) saturate(180%)"
+			boxShadow: "var(--spatial-glass-shadow-elevated)",
+			backdropFilter: "var(--spatial-glass-blur)",
+			WebkitBackdropFilter: "var(--spatial-glass-blur)"
 		},
-		className: "group/dock fixed z-30 flex items-center gap-2.5 px-3.5 py-2.5 rounded-[24px] border select-none",
+		className: "group/dock fixed z-30 flex items-end gap-2 px-3.5 py-2.5 rounded-[26px] border select-none",
 		children: [
 			enabledItems.map((item, idx) => {
 				const safeUrl = sanitizeHttpUrl(item.url);
-				if (!safeUrl) return null;
-				const wave = computeDockWaveTransform({
-					index: idx,
-					hoveredIndex,
-					pressedIndex,
+				const itemCenterX = centers.length === enabledItems.length ? centers[idx] : 0;
+				const mag = computeContinuousDockMagnification({
+					pointerX: pointerX !== null && centers.length === enabledItems.length ? pointerX : null,
+					itemCenterX,
+					config: magConfig,
+					isPressed: pressedIndex === idx,
 					animationsAllowed
 				});
-				const isHovered = hoveredIndex === idx;
+				const isHovered = activeClosestIndex === idx || hoveredIndex === idx;
+				const staggerDelayMs = computeStaggerDelayMs(idx, {
+					baseDelayMs: 110,
+					stepMs: 42,
+					maxDelayMs: 360
+				});
 				return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					ref: (el) => {
+						slotRefs.current[idx] = el;
+					},
+					"data-dock-slot-index": idx,
+					style: {
+						marginLeft: `${mag.extraMarginPx}px`,
+						marginRight: `${mag.extraMarginPx}px`,
+						transition: animationsAllowed ? isTrackingPointer ? "margin 85ms ease-out" : "margin var(--spring-snappy-ms, 420ms) var(--spring-snappy)" : "none"
+					},
 					className: "relative flex flex-col items-center",
-					onMouseEnter: () => setHoveredIndex(idx),
+					onMouseEnter: () => {
+						setHoveredIndex(idx);
+						if (pointerX === null) {
+							const freshCenters = baseCentersRef.current.length === enabledItems.length ? baseCentersRef.current : captureRestingCenters();
+							if (freshCenters[idx]) setPointerX(freshCenters[idx]);
+						}
+					},
 					onMouseLeave: () => {
 						setHoveredIndex((prev) => prev === idx ? null : prev);
 						setPressedIndex((prev) => prev === idx ? null : prev);
 					},
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						role: "tooltip",
-						"aria-hidden": !isHovered,
-						"data-testid": `dock-tooltip-${item.id}`,
-						style: {
-							backgroundColor: "var(--surface-modal)",
-							borderColor: "var(--border-subtle)",
-							color: "var(--text-primary)",
-							backdropFilter: "blur(16px) saturate(180%)",
-							WebkitBackdropFilter: "blur(16px) saturate(180%)",
-							opacity: isHovered ? 1 : 0,
-							transform: isHovered ? "translate(-50%, 0px) scale(1)" : "translate(-50%, 4px) scale(0.95)",
-							transition: animationsAllowed ? "opacity 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1)" : "none"
-						},
-						className: "pointer-events-none absolute -top-9 left-1/2 z-40 px-2.5 py-1 rounded-lg border text-[11px] font-semibold tracking-tight whitespace-nowrap shadow-lg",
-						children: item.title
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
-						href: safeUrl,
-						target: settings.openInNewTab ? "_blank" : "_self",
-						rel: "noopener noreferrer",
-						"aria-label": item.title,
-						"data-testid": `dock-messenger-link-${item.id}`,
-						"data-scale": String(wave.scale),
-						onContextMenu: (e) => handleIconContextMenu(e, item),
-						onPointerDown: () => setPressedIndex(idx),
-						onPointerUp: () => setPressedIndex(null),
-						onPointerCancel: () => setPressedIndex(null),
-						onClick: (e) => {
-							e.preventDefault();
-							openExternalUrl(safeUrl, settings.openInNewTab, { switchToExistingTab: settings.switchToExistingTabForMessengers });
-						},
-						style: {
-							transform: wave.cssTransform,
-							transition: animationsAllowed ? "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)" : "none"
-						},
-						className: "relative flex items-center justify-center rounded-2xl focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessengerTileIcon, {
-							item,
-							size: messengerDock.dockSize,
-							offlineMode: settings.strictOfflineMode,
-							testId: `dock-messenger-icon-${item.id}`
+					children: [
+						(() => {
+							const tooltipOffsetY = Math.round(mag.translateY - (mag.scale - 1) * magConfig.baseSize - 36);
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								role: "tooltip",
+								"aria-hidden": !isHovered,
+								"data-testid": `dock-tooltip-${item.id}`,
+								style: {
+									backgroundColor: "var(--surface-modal)",
+									borderColor: "var(--border-subtle)",
+									color: "var(--text-primary)",
+									backdropFilter: "blur(16px) saturate(180%)",
+									WebkitBackdropFilter: "blur(16px) saturate(180%)",
+									top: 0,
+									opacity: isHovered ? 1 : 0,
+									transform: isHovered ? `translate3d(-50%, ${tooltipOffsetY}px, 0) scale(1)` : `translate3d(-50%, ${tooltipOffsetY + 6}px, 0) scale(0.92)`,
+									transition: animationsAllowed ? "opacity 150ms ease, transform var(--spring-snappy-ms, 420ms) var(--spring-snappy, cubic-bezier(0.16, 1, 0.3, 1))" : "none"
+								},
+								className: "pointer-events-none absolute left-1/2 z-40 px-2.5 py-1 rounded-lg border text-[11px] font-semibold tracking-tight whitespace-nowrap shadow-lg will-change-transform",
+								children: item.title
+							});
+						})(),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							"aria-hidden": "true",
+							className: "dock-magnify-reflection",
+							style: {
+								backgroundColor: item.bgMode === "solid" && item.bgColor ? item.bgColor : "var(--accent)",
+								opacity: animationsAllowed ? mag.intensity * .52 : 0
+							}
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "stagger-dock-item relative z-[1]",
+							style: { "--stagger-delay": `${staggerDelayMs}ms` },
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+								href: safeUrl,
+								target: settings.openInNewTab ? "_blank" : "_self",
+								rel: "noopener noreferrer",
+								"aria-label": item.title,
+								"data-testid": `dock-messenger-link-${item.id}`,
+								"data-scale": String(mag.scale),
+								onContextMenu: (e) => handleIconContextMenu(e, item),
+								onPointerDown: () => setPressedIndex(idx),
+								onPointerUp: () => setPressedIndex(null),
+								onPointerCancel: () => setPressedIndex(null),
+								onClick: (e) => {
+									e.preventDefault();
+									openExternalUrl(safeUrl, settings.openInNewTab, { switchToExistingTab: settings.switchToExistingTabForMessengers });
+								},
+								style: {
+									transformOrigin: "center bottom",
+									transform: mag.cssTransform,
+									transition: animationsAllowed ? pressedIndex === idx ? "transform 90ms cubic-bezier(0.2, 0, 0, 1)" : isTrackingPointer ? "transform 85ms ease-out" : "transform var(--spring-bouncy-ms, 560ms) var(--spring-bouncy, cubic-bezier(0.22, 1, 0.36, 1))" : "none"
+								},
+								className: "relative flex items-center justify-center rounded-2xl focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer will-change-transform",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessengerTileIcon, {
+									item,
+									size: messengerDock.dockSize,
+									offlineMode: settings.strictOfflineMode,
+									testId: `dock-messenger-icon-${item.id}`
+								})
+							})
 						})
-					})]
+					]
 				}, item.id);
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				"aria-hidden": "true",
 				style: { backgroundColor: "var(--border-subtle)" },
-				className: "w-px h-7 mx-0.5 shrink-0 opacity-65 group-hover/dock:opacity-100 transition-opacity duration-150"
+				className: "w-px h-7 mx-0.5 self-center shrink-0 opacity-65 group-hover/dock:opacity-100 transition-opacity duration-150"
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "relative flex flex-col items-center",
-				onMouseEnter: () => setIsEditButtonHovered(true),
+				className: "relative flex flex-col items-center self-center",
+				onMouseEnter: () => {
+					setIsEditButtonHovered(true);
+					setHoveredIndex(null);
+				},
 				onMouseLeave: () => setIsEditButtonHovered(false),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					role: "tooltip",
@@ -15379,10 +16092,10 @@ var MessengerDock = ({ onEditMessenger, onAddMessenger }) => {
 						backdropFilter: "blur(16px) saturate(180%)",
 						WebkitBackdropFilter: "blur(16px) saturate(180%)",
 						opacity: isEditButtonHovered ? 1 : 0,
-						transform: isEditButtonHovered ? "translate(-50%, 0px) scale(1)" : "translate(-50%, 4px) scale(0.95)",
-						transition: animationsAllowed ? "opacity 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1)" : "none"
+						transform: isEditButtonHovered ? "translate3d(-50%, 0px, 0) scale(1)" : "translate3d(-50%, 6px, 0) scale(0.92)",
+						transition: animationsAllowed ? "opacity 160ms ease, transform var(--spring-snappy-ms, 420ms) var(--spring-snappy, cubic-bezier(0.16, 1, 0.3, 1))" : "none"
 					},
-					className: "pointer-events-none absolute -top-9 left-1/2 z-40 px-2.5 py-1 rounded-lg border text-[11px] font-semibold tracking-tight whitespace-nowrap shadow-lg",
+					className: "pointer-events-none absolute -top-9 left-1/2 z-40 px-2.5 py-1 rounded-lg border text-[11px] font-semibold tracking-tight whitespace-nowrap shadow-lg will-change-transform",
 					children: t.messengerDock.customizeTooltip
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
@@ -15394,7 +16107,7 @@ var MessengerDock = ({ onEditMessenger, onAddMessenger }) => {
 						borderColor: "var(--border-subtle)",
 						color: "var(--text-secondary)"
 					},
-					className: "w-8 h-8 rounded-xl border flex items-center justify-center opacity-55 group-hover/dock:opacity-100 focus-visible:opacity-100 hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer",
+					className: "w-8 h-8 rounded-xl border flex items-center justify-center opacity-55 group-hover/dock:opacity-100 focus-visible:opacity-100 spring-interactive cursor-pointer",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, { className: "w-3.5 h-3.5" })
 				})]
 			})
@@ -15413,7 +16126,7 @@ var MessengerDock = ({ onEditMessenger, onAddMessenger }) => {
 			backdropFilter: "blur(24px) saturate(190%)",
 			WebkitBackdropFilter: "blur(24px) saturate(190%)"
 		},
-		className: "fixed z-50 w-56 rounded-2xl border p-1.5 text-xs shadow-2xl",
+		className: "fixed z-50 w-56 rounded-2xl border p-1.5 text-xs shadow-2xl spring-popover-pop",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "px-2.5 py-1.5 border-b macos-border-subtle font-semibold macos-text-primary truncate",
@@ -16262,8 +16975,8 @@ var DpiToggleButton = () => {
 				backdropFilter: "blur(16px) saturate(180%)",
 				WebkitBackdropFilter: "blur(16px) saturate(180%)",
 				opacity: isHovered ? 1 : 0,
-				transform: isHovered ? "translateY(0px) scale(1)" : "translateY(4px) scale(0.96)",
-				transition: settings.animationsEnabled ? "opacity 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1)" : "none"
+				transform: isHovered ? "translateY(0px) scale(1)" : "translateY(6px) scale(0.92)",
+				transition: settings.animationsEnabled ? "opacity 160ms ease, transform var(--spring-snappy-ms, 420ms) var(--spring-snappy, cubic-bezier(0.16, 1, 0.3, 1))" : "none"
 			},
 			className: "pointer-events-none absolute -top-10 right-0 z-40 px-2.5 py-1 rounded-lg border text-[11px] font-medium font-mono tabular-nums whitespace-nowrap shadow-lg",
 			children: isActive ? `${endpointLabel} · ${protocol}` : tooltipText
@@ -16272,20 +16985,13 @@ var DpiToggleButton = () => {
 			type: "button",
 			"data-testid": "dpi-toggle-button",
 			"data-dpi-active": isActive ? "true" : "false",
+			"data-capsule-active": isActive ? "true" : "false",
 			"data-dpi-endpoint": endpointLabel,
 			"aria-pressed": isActive,
 			"aria-label": `${t.dpi.ariaToggle} (${endpointLabel})`,
 			disabled: isBusy,
 			onClick: () => void handleToggle(),
-			style: {
-				backgroundColor: isActive ? "color-mix(in srgb, var(--accent) 18%, var(--surface-card))" : "var(--surface-card)",
-				borderColor: isActive ? "var(--accent)" : "var(--border-subtle)",
-				color: "var(--text-primary)",
-				boxShadow: "var(--panel-shadow)",
-				backdropFilter: "blur(22px) saturate(180%)",
-				WebkitBackdropFilter: "blur(22px) saturate(180%)"
-			},
-			className: "h-11 px-3.5 rounded-[18px] border inline-flex items-center gap-2 text-xs font-semibold tracking-tight transition-all duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer whitespace-nowrap",
+			className: "glass-noise-capsule h-11 px-4 rounded-full inline-flex items-center gap-2 text-xs font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer whitespace-nowrap",
 			children: isActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 					"aria-hidden": "true",
@@ -17948,6 +18654,7 @@ var webRequestSeq = 0;
 var webBroadcast = null;
 var listeners = /* @__PURE__ */ new Set();
 var bridgeBound = false;
+var extensionMessageHandler = null;
 function getWebAudio() {
 	if (typeof Audio === "undefined") return null;
 	if (!webAudio) {
@@ -18066,8 +18773,13 @@ async function playWebStream(url, reqId, isFallback) {
 }
 function ensureExtensionListenerBound() {
 	if (bridgeBound) return;
+	const rt = getChromeRuntime();
+	if (!rt?.onMessage?.addListener) return;
 	bridgeBound = true;
-	getChromeRuntime()?.onMessage?.addListener((message) => {
+	extensionMessageHandler = (message, sender) => {
+		if (rt.id && sender) {
+			if (sender.id !== rt.id || sender.tab !== void 0) return;
+		}
 		if (!message || typeof message !== "object") return;
 		const msg = message;
 		if (msg.type === "NEXUS_RADIO_STATE_CHANGED" && msg.state) {
@@ -18075,7 +18787,8 @@ function ensureExtensionListenerBound() {
 			webSnapshot = clean;
 			notifyListeners(clean);
 		}
-	});
+	};
+	rt.onMessage.addListener(extensionMessageHandler);
 }
 async function getRadioPlaybackState(defaultVolume = .7) {
 	if (isExtensionRadioBridgeAvailable()) {
@@ -18340,6 +19053,16 @@ var NexusRadio = () => {
 	const [isOpen, setIsOpen] = (0, import_react.useState)(false);
 	const [innerPanel, setInnerPanel] = (0, import_react.useState)("none");
 	const [stationTab, setStationTab] = (0, import_react.useState)("stations");
+	const radioTabPill = useSlidingPill({
+		activeKey: innerPanel === "stations" ? stationTab : null,
+		deps: [
+			innerPanel,
+			radioConfig.showFavorites,
+			radioConfig.favorites.length,
+			t.radio.stationsTab,
+			t.radio.favoritesTab
+		]
+	});
 	const [rightOffsetPx, setRightOffsetPx] = (0, import_react.useState)(16);
 	const [playback, setPlayback] = (0, import_react.useState)(() => createIdleRadioSnapshot(radioConfig.defaultVolume));
 	const [catalog, setCatalog] = (0, import_react.useState)(createEmptyRadioCatalogCache);
@@ -19127,25 +19850,38 @@ var NexusRadio = () => {
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center justify-between gap-1 shrink-0",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-1",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										"data-testid": "radio-tab-stations",
-										onClick: () => setStationTab("stations"),
-										className: `px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer ${stationTab === "stations" ? "macos-accent-bg" : "macos-row-hover macos-text-secondary"}`,
-										children: t.radio.stationsTab
-									}), radioConfig.showFavorites && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										"data-testid": "radio-tab-favorites",
-										onClick: () => setStationTab("favorites"),
-										className: `px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer ${stationTab === "favorites" ? "macos-accent-bg" : "macos-row-hover macos-text-secondary"}`,
-										children: [
-											t.radio.favoritesTab,
-											" (",
-											favoriteStations.length,
-											")"
-										]
-									})]
+									ref: radioTabPill.containerRef,
+									className: "sliding-pill-track macos-input-surface inline-flex items-center p-0.5 rounded-xl gap-0.5",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											"aria-hidden": "true",
+											"data-testid": "radio-tabs-sliding-pill",
+											"data-pill-ready": radioTabPill.hasAnimated ? "true" : "false",
+											style: radioTabPill.pillStyle,
+											className: "sliding-pill-indicator rounded-lg"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											ref: radioTabPill.registerItem("stations"),
+											type: "button",
+											"data-testid": "radio-tab-stations",
+											onClick: () => setStationTab("stations"),
+											className: `sliding-pill-tab px-2.5 py-1 rounded-lg text-[10px] font-semibold cursor-pointer ${stationTab === "stations" ? radioTabPill.isIndicatorActive ? "sliding-pill-tab-active" : "macos-accent-bg" : "macos-row-hover macos-text-secondary"}`,
+											children: t.radio.stationsTab
+										}),
+										radioConfig.showFavorites && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											ref: radioTabPill.registerItem("favorites"),
+											type: "button",
+											"data-testid": "radio-tab-favorites",
+											onClick: () => setStationTab("favorites"),
+											className: `sliding-pill-tab px-2.5 py-1 rounded-lg text-[10px] font-semibold cursor-pointer ${stationTab === "favorites" ? radioTabPill.isIndicatorActive ? "sliding-pill-tab-active" : "macos-accent-bg" : "macos-row-hover macos-text-secondary"}`,
+											children: [
+												t.radio.favoritesTab,
+												" (",
+												favoriteStations.length,
+												")"
+											]
+										})
+									]
 								}), stationTab === "stations" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
 									"data-testid": "radio-sort-toggle",
@@ -19389,21 +20125,14 @@ var NexusRadio = () => {
 			"data-testid": "radio-toggle-button",
 			"data-radio-open": isOpen ? "true" : "false",
 			"data-radio-playing": isPlaying ? "true" : "false",
+			"data-capsule-active": isOpen || isPlaying ? "true" : "false",
 			"aria-expanded": isOpen,
 			"aria-label": t.radio.buttonAria,
 			onClick: () => {
 				setIsOpen((prev) => !prev);
 				setInnerPanel("none");
 			},
-			style: {
-				backgroundColor: isOpen || isPlaying ? "color-mix(in srgb, var(--accent) 18%, var(--surface-card))" : "var(--surface-card)",
-				borderColor: isOpen || isPlaying ? "var(--accent)" : "var(--border-subtle)",
-				color: "var(--text-primary)",
-				boxShadow: "var(--panel-shadow)",
-				backdropFilter: "blur(22px) saturate(180%)",
-				WebkitBackdropFilter: "blur(22px) saturate(180%)"
-			},
-			className: "h-11 px-3.5 rounded-[18px] border inline-flex items-center gap-2 text-xs font-semibold tracking-tight transition-all duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer whitespace-nowrap",
+			className: "glass-noise-capsule h-11 px-4 rounded-full inline-flex items-center gap-2 text-xs font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer whitespace-nowrap",
 			children: [
 				isPlaying && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 					"aria-hidden": "true",
@@ -19436,12 +20165,87 @@ function createIdleVideoStatus(history = [], helperUp = false) {
 	};
 }
 // src/services/videoLoaderService.ts
+var VIDEO_HELPER_ORIGIN = "http://127.0.0.1:8765/*";
+var PLATFORM_OPTIONAL_ORIGINS = {
+	tiktok: [
+		"https://www.tiktok.com/*",
+		"https://vm.tiktok.com/*",
+		"https://vt.tiktok.com/*",
+		"https://*.tiktokcdn.com/*",
+		"https://*.tiktokv.com/*"
+	],
+	instagram: [
+		"https://www.instagram.com/*",
+		"https://*.cdninstagram.com/*",
+		"https://*.fbcdn.net/*"
+	],
+	youtube: [
+		"https://www.youtube.com/*",
+		"https://youtu.be/*",
+		"https://*.googlevideo.com/*"
+	],
+	suno: [
+		"https://suno.com/*",
+		"https://*.suno.com/*",
+		"https://*.suno.ai/*"
+	],
+	vimeo: ["https://vimeo.com/*"],
+	x: ["https://x.com/*", "https://twitter.com/*"],
+	vk: ["https://vk.com/*"],
+	direct: [],
+	generic: []
+};
+function getOptionalOriginsForVideoPlatform(platform) {
+	const platformOrigins = PLATFORM_OPTIONAL_ORIGINS[platform] ?? [];
+	return Array.from(/* @__PURE__ */ new Set([...platformOrigins, VIDEO_HELPER_ORIGIN]));
+}
+function getChromeNamespace() {
+	return globalThis.chrome ?? null;
+}
 function getRuntime() {
-	return globalThis.chrome?.runtime ?? null;
+	return getChromeNamespace()?.runtime ?? null;
 }
 function isVideoLoaderExtensionRuntime() {
 	const rt = getRuntime();
 	return Boolean(rt?.id && typeof rt.sendMessage === "function");
+}
+function runPermissionsCall(method, perms) {
+	const chromeApi = getChromeNamespace();
+	const fn = chromeApi?.permissions?.[method];
+	if (typeof fn !== "function") return Promise.resolve(true);
+	return new Promise((resolve) => {
+		try {
+			let settled = false;
+			const done = (value) => {
+				if (settled) return;
+				settled = true;
+				resolve(Boolean(value));
+			};
+			const maybe = fn(perms, (granted) => {
+				if (chromeApi?.runtime?.lastError) {
+					done(false);
+					return;
+				}
+				done(granted);
+			});
+			if (maybe && typeof maybe.then === "function") maybe.then((granted) => done(granted)).catch(() => done(false));
+		} catch {
+			resolve(false);
+		}
+	});
+}
+/**
+* Requests optional Least-Privilege permissions (`downloads` + platform host origins +
+* localhost:8765 helper) on demand inside a user click gesture before starting a download.
+*/
+async function ensureVideoLoaderPermissions(rawUrl, includeDownloadsPermission = true) {
+	if (!isVideoLoaderExtensionRuntime()) return true;
+	const normalized = normalizeVideoInputUrl(rawUrl);
+	if (!normalized) return true;
+	const requestPayload = { origins: getOptionalOriginsForVideoPlatform(detectMediaPlatform(normalized)) };
+	if (includeDownloadsPermission) requestPayload.permissions = ["downloads"];
+	if (await runPermissionsCall("contains", requestPayload)) return true;
+	return runPermissionsCall("request", requestPayload);
 }
 function sendVlMessage(payload) {
 	const rt = getRuntime();
@@ -19545,7 +20349,10 @@ async function clearVideoLoaderHistory() {
 function subscribeVideoLoaderStatus(handler) {
 	const rt = getRuntime();
 	if (!rt?.onMessage?.addListener) return () => void 0;
-	const listener = (message) => {
+	const listener = (message, sender) => {
+		if (rt.id && sender) {
+			if (sender.id !== rt.id || sender.tab !== void 0) return;
+		}
 		if (!message || typeof message !== "object") return;
 		const msg = message;
 		if (msg.type === "NEXUS_VL_STATUS_CHANGED" && msg.status && typeof msg.status === "object") handler(msg.status);
@@ -19995,7 +20802,7 @@ function hexToRgba(hex, alpha) {
 	return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
 }
 function isSameStatusSnapshot(prev, next) {
-	return prev.phase === next.phase && prev.progress === next.progress && prev.bytesReceived === next.bytesReceived && prev.totalBytes === next.totalBytes && prev.filename === next.filename && prev.title === next.title && prev.platform === next.platform && prev.downloadId === next.downloadId && prev.errorCode === next.errorCode && prev.resolvedDownloadDir === next.resolvedDownloadDir && prev.helperUp === next.helperUp && prev.history.length === next.history.length && (prev.history.length === 0 || prev.history[0]?.downloadId === next.history[0]?.downloadId);
+	return prev.phase === next.phase && prev.progress === next.progress && prev.bytesReceived === next.bytesReceived && prev.totalBytes === next.totalBytes && prev.filename === next.filename && prev.title === next.title && prev.platform === next.platform && prev.downloadId === next.downloadId && prev.errorCode === next.errorCode && prev.errorDetail === next.errorDetail && prev.resolvedDownloadDir === next.resolvedDownloadDir && prev.helperUp === next.helperUp && prev.history.length === next.history.length && (prev.history.length === 0 || prev.history[0]?.downloadId === next.history[0]?.downloadId);
 }
 var VideoLoaderWidget = () => {
 	const { state, activeTheme, t, updateVideoLoaderConfig } = useApp();
@@ -20118,11 +20925,14 @@ var VideoLoaderWidget = () => {
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [isOpen, settingsOpen]);
-	const errorMessage = (0, import_react.useCallback)((code) => {
+	const errorMessage = (0, import_react.useCallback)((code, detail) => {
+		const cleanDetail = typeof detail === "string" && detail.trim().length > 0 && detail.trim().length <= 36 ? detail.trim() : "";
 		switch (code) {
 			case "BAD_URL": return t.videoLoader.errBadUrl;
 			case "PLAYLIST": return t.videoLoader.errPlaylist;
 			case "NO_DIRECT_FILE": return t.videoLoader.errNoDirect;
+			case "INSTAGRAM_ACCESS_DENIED": return cleanDetail ? `${t.videoLoader.errInstagramBlocked} (${cleanDetail})` : t.videoLoader.errInstagramBlocked;
+			case "INVALID_MEDIA_TYPE": return cleanDetail ? `${t.videoLoader.errInvalidMedia} (${cleanDetail})` : t.videoLoader.errInvalidMedia;
 			case "SITE_TIMEOUT": return t.videoLoader.errTimeout;
 			case "HELPER_FAILED": return t.videoLoader.errHelper;
 			case "UNAVAILABLE": return t.videoLoader.errUnavailable;
@@ -20157,6 +20967,16 @@ var VideoLoaderWidget = () => {
 			updatedAt: Date.now()
 		}));
 		try {
+			if (!await ensureVideoLoaderPermissions(target, true)) {
+				setStatus((prev) => ({
+					...prev,
+					phase: "idle",
+					progress: 0,
+					errorCode: "CANCELLED",
+					updatedAt: Date.now()
+				}));
+				return;
+			}
 			const customDirHandle = await loadSavedDownloadDirectory();
 			if (customDirHandle) {
 				if (!await ensureDirectoryWritePermission(customDirHandle)) {
@@ -20257,6 +21077,23 @@ var VideoLoaderWidget = () => {
 							bytesReceived: 0,
 							totalBytes: 0,
 							errorCode: "CANCELLED",
+							updatedAt: Date.now()
+						}));
+						return;
+					}
+					const errMsg = streamErr instanceof Error ? streamErr.message : String(streamErr ?? "");
+					if (errMsg.startsWith("invalid-media-type:") || /^http-[45]\d\d$/i.test(errMsg)) {
+						const detail = errMsg.startsWith("invalid-media-type:") ? errMsg.slice(19) : errMsg.toUpperCase().replace("-", " ");
+						const isIgDenied = resolved.platform === "instagram" && /^http-(?:401|403|429)$/i.test(errMsg);
+						setStatus((prev) => ({
+							...prev,
+							phase: "error",
+							progress: 0,
+							bytesReceived: 0,
+							totalBytes: 0,
+							downloadId: null,
+							errorCode: isIgDenied ? "INSTAGRAM_ACCESS_DENIED" : "INVALID_MEDIA_TYPE",
+							errorDetail: detail,
 							updatedAt: Date.now()
 						}));
 						return;
@@ -20478,7 +21315,7 @@ var VideoLoaderWidget = () => {
 				const tot = humanBytes(status.totalBytes);
 				return tot ? formatText(t.videoLoader.subtitleCompleted, { total: tot }) : t.videoLoader.subtitleCompletedSimple;
 			}
-			case "error": return errorMessage(status.errorCode) || t.videoLoader.statusError;
+			case "error": return errorMessage(status.errorCode, status.errorDetail) || t.videoLoader.statusError;
 			default: return t.videoLoader.subtitleReady;
 		}
 	})();
@@ -20876,6 +21713,7 @@ var VideoLoaderWidget = () => {
 			type: "button",
 			"data-testid": "videoloader-toggle-button",
 			"data-videoloader-open": isOpen ? "true" : "false",
+			"data-capsule-active": isOpen || isBusy || isCompleted ? "true" : "false",
 			"aria-expanded": isOpen,
 			"aria-label": t.videoLoader.buttonAria,
 			onPointerDown: handlePointerDown,
@@ -20888,16 +21726,12 @@ var VideoLoaderWidget = () => {
 				setSettingsOpen(false);
 			},
 			style: {
-				backgroundColor: isOpen || isBusy || isCompleted ? accentTokens.accentSoft : "var(--surface-card)",
-				borderColor: isOpen || isBusy || isCompleted ? accentTokens.accent : "var(--border-subtle)",
-				color: "var(--text-primary)",
-				boxShadow: "var(--panel-shadow)",
-				backdropFilter: "blur(22px) saturate(180%)",
-				WebkitBackdropFilter: "blur(22px) saturate(180%)",
+				"--capsule-active-accent": accentTokens.accent,
+				"--capsule-active-bg": accentTokens.accentSoft,
 				cursor: isDragging ? "grabbing" : !isPinned ? "grab" : "pointer",
 				touchAction: "none"
 			},
-			className: "h-11 px-3.5 rounded-[18px] border inline-flex items-center gap-2 text-xs font-semibold tracking-tight transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[var(--accent)] whitespace-nowrap",
+			className: "glass-noise-capsule h-11 px-4 rounded-full inline-flex items-center gap-2 text-xs font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-[var(--accent)] whitespace-nowrap",
 			children: [
 				isBusy && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 					"aria-hidden": "true",
@@ -20926,7 +21760,6 @@ var NexusTabDesktop = () => {
 	const { settings, messengerDock } = state;
 	const isActiveWorkspaceLocked = isWorkspaceCurrentlyLocked(activeWorkspace.id);
 	const isTrashWorkspace = activeWorkspace.id === TRASH_WORKSPACE_ID;
-	const [searchQuery, setSearchQuery] = (0, import_react.useState)("");
 	const [bookmarkModalState, setBookmarkModalState] = (0, import_react.useState)({
 		isOpen: false,
 		mode: "add"
@@ -21003,14 +21836,30 @@ var NexusTabDesktop = () => {
 			y: e.clientY
 		});
 	};
-	const handleItemContextMenu = (e, item) => {
+	const handleItemContextMenu = (0, import_react.useCallback)((e, item) => {
 		e.preventDefault();
 		setContextMenu({
 			x: e.clientX,
 			y: e.clientY,
 			targetItem: item
 		});
-	};
+	}, []);
+	const handleOpenAddBookmarkModal = (0, import_react.useCallback)(() => {
+		setBookmarkModalState({
+			isOpen: true,
+			mode: "add"
+		});
+	}, []);
+	const handleEditBookmark = (0, import_react.useCallback)((bm) => {
+		setBookmarkModalState({
+			isOpen: true,
+			mode: "edit",
+			initialBookmark: bm
+		});
+	}, []);
+	const handleOpenFolder = (0, import_react.useCallback)((folder) => {
+		setActiveFolder(folder);
+	}, []);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		onContextMenu: handleDesktopContextMenu,
 		className: `relative min-h-screen w-full overflow-x-hidden flex flex-col justify-between ${!settings.animationsEnabled ? "no-animations" : ""}`,
@@ -21049,7 +21898,12 @@ var NexusTabDesktop = () => {
 					backgroundPosition: "center",
 					backgroundRepeat: "no-repeat",
 					filter: settings.wallpaperBlur > 0 ? `blur(${settings.wallpaperBlur}px) scale(1.04)` : void 0
-				}
+				},
+				children: !(settings.wallpaperType === "solid" && !settings.syncWallpaperWithTheme) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					"aria-hidden": "true",
+					"data-testid": "desktop-aurora-layer",
+					className: `aurora-mesh-veil${settings.animationsEnabled ? "" : " aurora-mesh-veil--static"}`
+				})
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				"aria-hidden": "true",
@@ -21060,7 +21914,8 @@ var NexusTabDesktop = () => {
 			canRenderDesktop && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
 					ref: headerRef,
-					className: "w-full px-6 pt-4 pb-2 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_minmax(340px,660px)_1fr] items-start gap-x-4 gap-y-3 z-30 pointer-events-none",
+					style: { "--stagger-delay": "0ms" },
+					className: "stagger-section-enter w-full px-6 pt-4 pb-2 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_minmax(340px,660px)_1fr] items-start gap-x-4 gap-y-3 z-30 pointer-events-none",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "pointer-events-auto justify-self-start order-1 pt-1",
@@ -21068,14 +21923,11 @@ var NexusTabDesktop = () => {
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "w-full justify-self-center order-3 col-span-2 lg:order-2 lg:col-span-1",
-							children: (settings.showSearchBar || settings.showClock !== false) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SearchBar, {
-								searchQuery,
-								onSearchQueryChange: setSearchQuery
-							})
+							children: (settings.showSearchBar || settings.showClock !== false) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SearchBar, {})
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							ref: actionsZoneRef,
-							className: "flex items-center gap-2 pointer-events-auto justify-self-end order-2 lg:order-3",
+							className: "flex items-center gap-1.5 pointer-events-auto justify-self-end order-2 lg:order-3 pt-0.5",
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									ref: langMenuRef,
@@ -21086,11 +21938,11 @@ var NexusTabDesktop = () => {
 										onClick: () => setIsLangMenuOpen((prev) => !prev),
 										"aria-label": t.settings.data.language,
 										"aria-expanded": isLangMenuOpen,
-										className: "macos-glass macos-row-hover inline-flex items-center gap-1 px-2.5 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Globe, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: settings.language.toUpperCase() })]
+										className: "macos-glass macos-row-hover h-9 inline-flex items-center gap-1.5 px-3 rounded-full text-xs font-medium tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Globe, { className: "w-3.5 h-3.5 opacity-75 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: settings.language.toUpperCase() })]
 									}), isLangMenuOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										"data-testid": "header-language-menu",
-										className: "absolute right-0 top-full mt-2 w-44 macos-modal-surface rounded-2xl p-1.5 shadow-2xl z-50",
+										className: "absolute right-0 top-full mt-2 w-44 macos-modal-surface rounded-xl p-1.5 shadow-2xl z-50",
 										children: SUPPORTED_LANGUAGES.map((lang) => {
 											const isCurrent = settings.language === lang.code;
 											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -21100,7 +21952,7 @@ var NexusTabDesktop = () => {
 													updateSettings({ language: lang.code });
 													setIsLangMenuOpen(false);
 												},
-												className: `w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${isCurrent ? "macos-accent-bg" : "macos-row-hover"}`,
+												className: `w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${isCurrent ? "macos-accent-bg" : "macos-row-hover"}`,
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 													className: "truncate",
 													children: lang.nativeLabel
@@ -21117,16 +21969,16 @@ var NexusTabDesktop = () => {
 									}),
 									"aria-label": t.speedDial.createFolder,
 									title: t.speedDial.createFolder,
-									className: "macos-glass macos-row-hover inline-flex items-center justify-center p-2.5 rounded-2xl text-xs font-semibold transition-colors cursor-pointer shrink-0",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderPlus, { className: "w-4 h-4" })
+									className: "macos-glass macos-row-hover h-9 w-9 inline-flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderPlus, { className: "w-4 h-4 opacity-80" })
 								}),
 								settings.showTabManagerButton && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: () => setIsTabDrawerOpen(true),
 									"aria-label": t.tabs.buttonLabel,
 									title: t.tabs.buttonLabel,
-									className: "macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Layers, { className: "w-3.5 h-3.5 macos-accent-text" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "macos-glass macos-row-hover h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Layers, { className: "w-4 h-4 opacity-80" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 										className: "hidden 2xl:inline",
 										children: t.tabs.buttonLabel
 									})]
@@ -21139,19 +21991,20 @@ var NexusTabDesktop = () => {
 									},
 									"aria-label": t.settings.title,
 									title: t.settings.title,
-									className: "macos-glass macos-row-hover p-2.5 rounded-2xl transition-colors cursor-pointer shrink-0",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, { className: "w-4 h-4" })
+									className: "macos-glass macos-row-hover h-9 w-9 inline-flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, { className: "w-4 h-4 opacity-80" })
 								})
 							]
 						})
 					]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
-					className: "flex-1 flex flex-col items-center justify-start space-y-4 pt-3 pb-0",
+					className: "flex-1 flex flex-col items-center justify-start space-y-6 pt-4 pb-0",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SessionRestoreBanner, {}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "w-full px-4",
+							style: { "--stagger-delay": "45ms" },
+							className: "stagger-section-enter w-full px-4",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WorkspaceBar, { onOpenPinModal: (mode, workspace) => setPinModalState({
 								isOpen: true,
 								mode,
@@ -21160,18 +22013,19 @@ var NexusTabDesktop = () => {
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							"data-testid": "workspace-subheader",
-							className: "w-full max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-3",
+							style: { "--stagger-delay": "85ms" },
+							className: "stagger-section-enter w-full max-w-5xl mx-auto px-4 pt-1 pb-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-end justify-between gap-4",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0",
+								className: "flex flex-col gap-1 min-w-0",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
 									"data-testid": "workspace-subheader-title",
-									className: "text-base sm:text-lg font-semibold tracking-tight macos-desktop-text macos-label-shadow truncate inline-flex items-center gap-2",
+									className: "text-xl sm:text-2xl font-semibold tracking-[-0.02em] leading-none macos-desktop-text macos-label-shadow truncate inline-flex items-center gap-2",
 									children: [isActiveWorkspaceLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, {
-										className: "w-4 h-4 shrink-0 opacity-90",
+										className: "w-4 h-4 shrink-0 opacity-85",
 										"aria-hidden": "true"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isTrashWorkspace ? t.workspaces.trashName : activeWorkspace.name })]
 								}), !isActiveWorkspaceLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-xs macos-desktop-text-muted hidden sm:inline",
+									className: "text-[11px] font-normal macos-desktop-text-muted opacity-65 hidden sm:inline",
 									children: t.speedDial.workspaceSubheaderHint
 								})]
 							}), !isActiveWorkspaceLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -21181,7 +22035,7 @@ var NexusTabDesktop = () => {
 										type: "button",
 										"data-testid": "empty-trash-btn",
 										onClick: emptyTrash,
-										className: "macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-500 dark:text-rose-400 transition-colors cursor-pointer whitespace-nowrap",
+										className: "macos-row-hover border border-rose-500/35 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium text-rose-400 transition-colors cursor-pointer whitespace-nowrap",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.workspaces.emptyTrashBtn })]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -21196,8 +22050,8 @@ var NexusTabDesktop = () => {
 												setIsImportingBrowser(false);
 											}
 										},
-										className: "macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderInput, { className: "w-3.5 h-3.5 macos-accent-text" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.speedDial.importFromBrowserBtn })]
+										className: "spatial-glass-pill inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap disabled:opacity-60",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderInput, { className: "w-3.5 h-3.5 opacity-80" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.speedDial.importFromBrowserBtn })]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
@@ -21206,23 +22060,16 @@ var NexusTabDesktop = () => {
 											isOpen: true,
 											mode: "add"
 										}),
-										className: "macos-accent-bg inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-sm hover:brightness-110 transition-all cursor-pointer whitespace-nowrap",
+										className: "macos-accent-bg inline-flex items-center gap-1 h-8 px-4 rounded-full text-xs font-semibold shadow-sm hover:brightness-110 transition-all cursor-pointer whitespace-nowrap",
 										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.speedDial.addBtn })
 									})
 								]
 							})]
 						}),
 						isActiveWorkspaceLocked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WorkspaceLockScreen, { workspace: activeWorkspace }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SpeedDialGrid, {
-							onAddClick: () => setBookmarkModalState({
-								isOpen: true,
-								mode: "add"
-							}),
-							onEditBookmark: (bm) => setBookmarkModalState({
-								isOpen: true,
-								mode: "edit",
-								initialBookmark: bm
-							}),
-							onOpenFolder: (folder) => setActiveFolder(folder),
+							onAddClick: handleOpenAddBookmarkModal,
+							onEditBookmark: handleEditBookmark,
+							onOpenFolder: handleOpenFolder,
 							onItemContextMenu: handleItemContextMenu
 						})
 					]
@@ -21327,7 +22174,7 @@ var NexusTabDesktop = () => {
 					setIsSettingsOpen(true);
 				} }),
 				!isActiveWorkspaceLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("footer", {
-					className: `w-full px-6 text-center text-[11px] macos-desktop-text-muted select-none ${isMessengerDockVisible ? "pb-24 pt-1" : "py-3"}`,
+					className: `w-full px-6 text-center text-[11px] macos-desktop-text-muted select-none ${isMessengerDockVisible ? "pb-40 pt-1" : "py-3"}`,
 					children: t.speedDial.dropToFolderHint
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WorkspacePinModal, {

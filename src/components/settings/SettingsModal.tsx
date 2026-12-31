@@ -35,6 +35,8 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
+import { useSlidingPill } from '../../hooks/useSlidingPill';
+import { SlidingSegmentedControl } from '../common/SlidingSegmentedControl';
 import {
   createDefaultRadioConfig,
   createDefaultVideoLoaderConfig,
@@ -139,6 +141,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
+  const sidebarPill = useSlidingPill<HTMLElement>({
+    activeKey: isOpen ? activeTab : null,
+    deps: [isOpen, state.settings.language, Boolean(updateStatus?.hasUpdate)],
+  });
   const [confirmReset, setConfirmReset] = useState(false);
   const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'err'>('idle');
   const [wallpaperError, setWallpaperError] = useState<string | null>(null);
@@ -332,7 +338,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 spring-modal-backdrop"
       onClick={onClose}
     >
       <div
@@ -340,7 +346,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         aria-modal="true"
         aria-label={t.settings.title}
         data-testid="settings-modal-dialog"
-        className="macos-modal-surface w-full max-w-4xl h-[650px] max-h-[90vh] rounded-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl"
+        className="macos-modal-surface spring-modal-pop w-full max-w-4xl h-[650px] max-h-[90vh] rounded-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* System Settings Sidebar */}
@@ -364,13 +370,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </span>
             </div>
 
-            <nav className="flex md:flex-col gap-1 overflow-x-auto">
+            <nav
+              ref={sidebarPill.containerRef}
+              className="sliding-pill-track flex md:flex-col gap-1 overflow-x-auto"
+            >
+              <span
+                aria-hidden="true"
+                data-testid="settings-sidebar-sliding-pill"
+                data-pill-ready={sidebarPill.hasAnimated ? 'true' : 'false'}
+                style={sidebarPill.pillStyle}
+                className="sliding-pill-indicator rounded-xl"
+              />
               <button
+                ref={sidebarPill.registerItem('appearance')}
                 type="button"
                 onClick={() => setActiveTab('appearance')}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
+                className={`sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'appearance'
-                    ? 'macos-accent-bg shadow-sm'
+                    ? sidebarPill.isIndicatorActive
+                      ? 'sliding-pill-tab-active'
+                      : 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
                 }`}
               >
@@ -379,12 +398,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
 
               <button
+                ref={sidebarPill.registerItem('messengers')}
                 type="button"
                 onClick={() => setActiveTab('messengers')}
                 data-testid="settings-tab-messengers"
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
+                className={`sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'messengers'
-                    ? 'macos-accent-bg shadow-sm'
+                    ? sidebarPill.isIndicatorActive
+                      ? 'sliding-pill-tab-active'
+                      : 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
                 }`}
               >
@@ -393,11 +415,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
 
               <button
+                ref={sidebarPill.registerItem('bookmarks')}
                 type="button"
                 onClick={() => setActiveTab('bookmarks')}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
+                className={`sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'bookmarks'
-                    ? 'macos-accent-bg shadow-sm'
+                    ? sidebarPill.isIndicatorActive
+                      ? 'sliding-pill-tab-active'
+                      : 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
                 }`}
               >
@@ -406,11 +431,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
 
               <button
+                ref={sidebarPill.registerItem('widgets')}
                 type="button"
                 onClick={() => setActiveTab('widgets')}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
+                className={`sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'widgets'
-                    ? 'macos-accent-bg shadow-sm'
+                    ? sidebarPill.isIndicatorActive
+                      ? 'sliding-pill-tab-active'
+                      : 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
                 }`}
               >
@@ -419,12 +447,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
 
               <button
+                ref={sidebarPill.registerItem('data')}
                 type="button"
                 onClick={() => setActiveTab('data')}
                 data-testid="settings-tab-data"
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
+                className={`sliding-pill-tab flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'data'
-                    ? 'macos-accent-bg shadow-sm'
+                    ? sidebarPill.isIndicatorActive
+                      ? 'sliding-pill-tab-active'
+                      : 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
                 }`}
               >
@@ -433,12 +464,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
 
               <button
+                ref={sidebarPill.registerItem('about')}
                 type="button"
                 onClick={() => setActiveTab('about')}
                 data-testid="settings-tab-about"
-                className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
+                className={`sliding-pill-tab flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap md:whitespace-normal md:text-left ${
                   activeTab === 'about'
-                    ? 'macos-accent-bg shadow-sm'
+                    ? sidebarPill.isIndicatorActive
+                      ? 'sliding-pill-tab-active'
+                      : 'macos-accent-bg shadow-sm'
                     : 'macos-row-hover macos-text-secondary'
                 }`}
               >
@@ -478,7 +512,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <div
+            key={activeTab}
+            className="flex-1 overflow-y-auto p-6 space-y-6 stagger-panel-enter"
+          >
             {/* TAB 1: APPEARANCE */}
             {activeTab === 'appearance' && (
               <>
@@ -627,53 +664,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <span className="text-xs font-semibold macos-text-primary">
                         {t.settings.appearance.themeTextureIntensity}
                       </span>
-                      <div
-                        role="group"
-                        aria-label={t.settings.appearance.themeTextureIntensity}
-                        data-testid="theme-texture-intensity-group"
-                        className={`macos-input-surface inline-flex p-1 rounded-xl gap-1 ${
+                      <SlidingSegmentedControl<ThemeTextureIntensity>
+                        ariaLabel={t.settings.appearance.themeTextureIntensity}
+                        groupTestId="theme-texture-intensity-group"
+                        indicatorTestId="texture-intensity-sliding-pill"
+                        disabled={
+                          settings.wallpaperType === 'solid' ||
+                          settings.wallpaperType === 'custom'
+                        }
+                        className={
                           settings.wallpaperType === 'solid' ||
                           settings.wallpaperType === 'custom'
                             ? 'opacity-50'
                             : ''
-                        }`}
-                      >
-                        {(
-                          [
-                            ['off', t.settings.appearance.textureOff],
-                            ['soft', t.settings.appearance.textureSoft],
-                            ['vivid', t.settings.appearance.textureVivid],
-                          ] as Array<[ThemeTextureIntensity, string]>
-                        ).map(([mode, label]) => {
-                          const isDisabled =
-                            settings.wallpaperType === 'solid' ||
-                            settings.wallpaperType === 'custom';
-                          const currentIntensity =
-                            settings.themeTextureIntensity || 'soft';
-                          const isActive = !isDisabled && currentIntensity === mode;
-                          return (
-                            <button
-                              key={mode}
-                              type="button"
-                              disabled={isDisabled}
-                              aria-pressed={isActive}
-                              data-testid={`texture-intensity-${mode}`}
-                              onClick={() =>
-                                updateSettings({ themeTextureIntensity: mode })
-                              }
-                              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                                isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
-                              } ${
-                                isActive
-                                  ? 'macos-accent-bg shadow-xs'
-                                  : 'macos-text-secondary macos-row-hover'
-                              }`}
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
+                        }
+                        value={settings.themeTextureIntensity || 'soft'}
+                        onChange={(mode) =>
+                          updateSettings({ themeTextureIntensity: mode })
+                        }
+                        options={[
+                          {
+                            value: 'off',
+                            label: t.settings.appearance.textureOff,
+                            testId: 'texture-intensity-off',
+                          },
+                          {
+                            value: 'soft',
+                            label: t.settings.appearance.textureSoft,
+                            testId: 'texture-intensity-soft',
+                          },
+                          {
+                            value: 'vivid',
+                            label: t.settings.appearance.textureVivid,
+                            testId: 'texture-intensity-vivid',
+                          },
+                        ]}
+                      />
                     </div>
                     {settings.wallpaperType === 'solid' && (
                       <p
@@ -794,29 +820,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span className="text-xs font-semibold macos-text-primary">
                       {t.settings.appearance.desktopTextColor}
                     </span>
-                    <div className="macos-input-surface inline-flex p-1 rounded-xl gap-1">
-                      {(
-                        [
-                          ['auto', t.settings.appearance.desktopTextAuto],
-                          ['light', t.settings.appearance.desktopTextLight],
-                          ['dark', t.settings.appearance.desktopTextDark],
-                        ] as Array<[DesktopTextColorMode, string]>
-                      ).map(([mode, label]) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => updateSettings({ desktopTextColorMode: mode })}
-                          data-testid={`desktop-text-mode-${mode}`}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                            settings.desktopTextColorMode === mode
-                              ? 'macos-accent-bg shadow-xs'
-                              : 'macos-text-secondary macos-row-hover'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                    <SlidingSegmentedControl<DesktopTextColorMode>
+                      ariaLabel={t.settings.appearance.desktopTextColor}
+                      indicatorTestId="desktop-text-sliding-pill"
+                      value={settings.desktopTextColorMode}
+                      onChange={(mode) =>
+                        updateSettings({ desktopTextColorMode: mode })
+                      }
+                      options={[
+                        {
+                          value: 'auto',
+                          label: t.settings.appearance.desktopTextAuto,
+                          testId: 'desktop-text-mode-auto',
+                        },
+                        {
+                          value: 'light',
+                          label: t.settings.appearance.desktopTextLight,
+                          testId: 'desktop-text-mode-light',
+                        },
+                        {
+                          value: 'dark',
+                          label: t.settings.appearance.desktopTextDark,
+                          testId: 'desktop-text-mode-dark',
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -827,33 +855,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <span className="text-xs font-semibold macos-text-primary">
                         {t.settings.appearance.iconBackdrop}
                       </span>
-                      <div
-                        className="macos-input-surface inline-flex p-1 rounded-xl gap-1"
-                        role="group"
-                        aria-label={t.settings.appearance.iconBackdrop}
-                      >
-                        {(
-                          [
-                            ['borderless', t.settings.appearance.iconBackdropBorderless],
-                            ['glass', t.settings.appearance.iconBackdropGlass],
-                          ] as Array<[IconBackdropMode, string]>
-                        ).map(([mode, label]) => (
-                          <button
-                            key={mode}
-                            type="button"
-                            onClick={() => updateSettings({ iconBackdropMode: mode })}
-                            aria-pressed={settings.iconBackdropMode === mode}
-                            data-testid={`icon-backdrop-${mode}`}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                              settings.iconBackdropMode === mode
-                                ? 'macos-accent-bg shadow-xs'
-                                : 'macos-text-secondary macos-row-hover'
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
+                      <SlidingSegmentedControl<IconBackdropMode>
+                        ariaLabel={t.settings.appearance.iconBackdrop}
+                        indicatorTestId="icon-backdrop-sliding-pill"
+                        value={settings.iconBackdropMode}
+                        onChange={(mode) =>
+                          updateSettings({ iconBackdropMode: mode })
+                        }
+                        options={[
+                          {
+                            value: 'borderless',
+                            label: t.settings.appearance.iconBackdropBorderless,
+                            testId: 'icon-backdrop-borderless',
+                          },
+                          {
+                            value: 'glass',
+                            label: t.settings.appearance.iconBackdropGlass,
+                            testId: 'icon-backdrop-glass',
+                          },
+                        ]}
+                      />
                     </div>
                     <p className="text-[11px] macos-text-muted leading-relaxed">
                       {t.settings.appearance.iconBackdropHint}
@@ -864,28 +885,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span className="text-xs font-semibold macos-text-primary">
                       {t.settings.appearance.tileSize}
                     </span>
-                    <div className="macos-input-surface inline-flex p-1 rounded-xl gap-1">
-                      {(
-                        [
-                          ['small', t.settings.appearance.sizeSmall],
-                          ['medium', t.settings.appearance.sizeMedium],
-                          ['large', t.settings.appearance.sizeLarge],
-                        ] as Array<[TileSize, string]>
-                      ).map(([sz, label]) => (
-                        <button
-                          key={sz}
-                          type="button"
-                          onClick={() => updateSettings({ tileSize: sz })}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                            settings.tileSize === sz
-                              ? 'macos-accent-bg shadow-xs'
-                              : 'macos-text-secondary macos-row-hover'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                    <SlidingSegmentedControl<TileSize>
+                      ariaLabel={t.settings.appearance.tileSize}
+                      indicatorTestId="tile-size-sliding-pill"
+                      value={settings.tileSize}
+                      onChange={(sz) => updateSettings({ tileSize: sz })}
+                      options={[
+                        {
+                          value: 'small',
+                          label: t.settings.appearance.sizeSmall,
+                        },
+                        {
+                          value: 'medium',
+                          label: t.settings.appearance.sizeMedium,
+                        },
+                        {
+                          value: 'large',
+                          label: t.settings.appearance.sizeLarge,
+                        },
+                      ]}
+                    />
                   </div>
 
                   {/* Columns & Spacing Sliders */}
@@ -1457,40 +1476,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span className="text-xs font-medium macos-text-secondary">
                       {t.settings.messengers.dockSize}
                     </span>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(
-                        [
-                          {
-                            id: 'compact',
-                            label: t.settings.messengers.sizeCompact,
-                          },
-                          {
-                            id: 'normal',
-                            label: t.settings.messengers.sizeNormal,
-                          },
-                          {
-                            id: 'large',
-                            label: t.settings.messengers.sizeLarge,
-                          },
-                        ] as Array<{ id: MessengerDockSize; label: string }>
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() =>
-                            updateMessengerDock({ dockSize: opt.id })
-                          }
-                          data-testid={`settings-dock-size-${opt.id}`}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer whitespace-nowrap ${
-                            messengerDock.dockSize === opt.id
-                              ? 'macos-accent-bg border-transparent shadow-sm'
-                              : 'macos-input-surface macos-row-hover'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
+                    <SlidingSegmentedControl<MessengerDockSize>
+                      ariaLabel={t.settings.messengers.dockSize}
+                      indicatorTestId="dock-size-sliding-pill"
+                      value={messengerDock.dockSize}
+                      onChange={(size) => updateMessengerDock({ dockSize: size })}
+                      options={[
+                        {
+                          value: 'compact',
+                          label: t.settings.messengers.sizeCompact,
+                          testId: 'settings-dock-size-compact',
+                        },
+                        {
+                          value: 'normal',
+                          label: t.settings.messengers.sizeNormal,
+                          testId: 'settings-dock-size-normal',
+                        },
+                        {
+                          value: 'large',
+                          label: t.settings.messengers.sizeLarge,
+                          testId: 'settings-dock-size-large',
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
 

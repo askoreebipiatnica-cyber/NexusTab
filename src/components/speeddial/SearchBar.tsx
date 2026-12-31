@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
   ChevronDown,
@@ -22,10 +22,8 @@ import { activateBrowserTab, queryOpenTabs } from '../../platform/tabs';
 import { SiteIcon } from './SiteIcon';
 import { useStaticObstacleZone } from '../layout/DesktopDraggable';
 
-interface SearchBarProps {
-  searchQuery: string;
-  onSearchQueryChange: (q: string) => void;
-}
+export const SEARCH_FILTER_DEBOUNCE_MS = 90;
+export const SEARCH_TABS_QUERY_DEBOUNCE_MS = 160;
 
 const ENGINE_ORDER: SearchEngineId[] = [
   'google',
@@ -35,11 +33,10 @@ const ENGINE_ORDER: SearchEngineId[] = [
   'perplexity',
 ];
 
-export const SearchBar: React.FC<SearchBarProps> = ({
-  searchQuery,
-  onSearchQueryChange,
-}) => {
+export const SearchBar: React.FC = () => {
   const { state, t, updateSettings, isWorkspaceCurrentlyLocked } = useApp();
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedQuery, setDebouncedQuery] = useState<string>('');
   const [engineMenuOpen, setEngineMenuOpen] = useState(false);
   const [openTabs, setOpenTabs] = useState<BrowserTabItem[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
@@ -63,6 +60,18 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     }, 15000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Debounce Spotlight filtering so rapid typing avoids unnecessary scans on every keystroke
+  useEffect(() => {
+    if (searchQuery.trim().length === 0) {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, SEARCH_FILTER_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   const currentEngine =
     SEARCH_ENGINES[state.settings.defaultSearchEngine] || SEARCH_ENGINES.google;
@@ -104,15 +113,26 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     return () => window.removeEventListener('keydown', handleGlobalSearchShortcut);
   }, [showSearchBar]);
 
+  // Debounced open-tabs lookup to prevent spamming chrome.tabs.query while typing
   useEffect(() => {
     let active = true;
-    if (showSearchBar && searchQuery.trim().length > 0) {
-      queryOpenTabs().then((tabs) => {
-        if (active) setOpenTabs(tabs);
-      });
+    const trimmed = searchQuery.trim();
+    if (!showSearchBar || trimmed.length === 0) {
+      setOpenTabs([]);
+      return;
     }
+    const timer = window.setTimeout(() => {
+      queryOpenTabs()
+        .then((tabs) => {
+          if (active) setOpenTabs(tabs);
+        })
+        .catch(() => {
+          if (active) setOpenTabs([]);
+        });
+    }, SEARCH_TABS_QUERY_DEBOUNCE_MS);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [showSearchBar, searchQuery]);
 
@@ -130,22 +150,28 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
+  // Gather all bookmarks from unlocked, non-trash workspaces for Spotlight suggestions (memoized)
+  const allWorkspaceItems = useMemo(
+    () =>
+      state.workspaces
+        .filter((ws) => ws.id !== TRASH_WORKSPACE_ID && !isWorkspaceCurrentlyLocked(ws.id))
+        .flatMap((ws) => ws.items),
+    [state.workspaces, isWorkspaceCurrentlyLocked]
+  );
+
+  const matchedBookmarks = useMemo(() => {
+    if (debouncedQuery.trim().length === 0) return [];
+    return filterBookmarksByQuery(allWorkspaceItems, debouncedQuery).slice(0, 5);
+  }, [allWorkspaceItems, debouncedQuery]);
+
+  const matchedTabs = useMemo(() => {
+    if (debouncedQuery.trim().length === 0) return [];
+    return filterTabsByQuery(openTabs, debouncedQuery).slice(0, 4);
+  }, [openTabs, debouncedQuery]);
+
   if (!showSearchBar && !showClock) {
     return null;
   }
-
-  // Gather all bookmarks from unlocked, non-trash workspaces for instant Spotlight suggestions
-  const allWorkspaceItems = state.workspaces
-    .filter((ws) => ws.id !== TRASH_WORKSPACE_ID && !isWorkspaceCurrentlyLocked(ws.id))
-    .flatMap((ws) => ws.items);
-  const matchedBookmarks = filterBookmarksByQuery(
-    allWorkspaceItems,
-    searchQuery
-  ).slice(0, 5);
-  const matchedTabs =
-    searchQuery.trim().length > 0
-      ? filterTabsByQuery(openTabs, searchQuery).slice(0, 4)
-      : [];
 
   const totalSuggestions = matchedBookmarks.length + matchedTabs.length;
 
@@ -173,7 +199,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         );
       }
     } else if (e.key === 'Escape') {
-      onSearchQueryChange('');
+      setSearchQuery('');
+      setDebouncedQuery('');
       setIsFocused(false);
     } else if (e.key === 'Enter') {
       e.preventDefault();
@@ -191,7 +218,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       ) {
         const tab = matchedTabs[selectedIndex - matchedBookmarks.length - 1];
         activateBrowserTab(tab.id);
-        onSearchQueryChange('');
+        setSearchQuery('');
+        setDebouncedQuery('');
         return;
       }
 
@@ -216,30 +244,37 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 ? {
                     borderColor: 'var(--accent)',
                     boxShadow:
-                      '0 0 0 2px var(--accent-soft), var(--panel-shadow)',
+                      '0 0 0 2px var(--accent-soft), var(--spatial-glass-shadow-elevated)',
+                    transform: 'scale(1.012)',
+                    transition:
+                      'transform var(--spring-snappy-ms, 420ms) var(--spring-snappy), border-color 180ms ease, box-shadow 220ms ease',
                   }
-                : undefined
+                : {
+                    transform: 'scale(1)',
+                    transition:
+                      'transform var(--spring-snappy-ms, 420ms) var(--spring-snappy), border-color 180ms ease, box-shadow 220ms ease',
+                  }
             }
-            className="macos-glass flex items-center gap-2.5 px-3.5 py-2 rounded-2xl transition-all duration-150"
+            className="macos-glass flex items-center gap-2.5 px-4 h-12 rounded-full"
           >
-            {/* Engine Selector Button */}
-            <div className="relative shrink-0">
+            {/* Engine Selector Button (flat inline with hairline divider) */}
+            <div className="relative shrink-0 pr-2.5 border-r border-[var(--border-subtle)]">
               <button
                 type="button"
                 onClick={() => setEngineMenuOpen((prev) => !prev)}
                 aria-label={t.search.switchEngine}
-                className="macos-input-surface macos-row-hover flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="macos-row-hover flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium macos-text-secondary hover:macos-text-primary transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: currentEngine.accentColor }}
                 />
                 <span>{currentEngine.name}</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                <ChevronDown className="w-3 h-3 opacity-60" />
               </button>
 
               {engineMenuOpen && (
-                <div className="absolute left-0 top-full mt-2 w-44 macos-modal-surface rounded-xl p-1.5 shadow-2xl z-50 cursor-default">
+                <div className="absolute left-0 top-full mt-2 w-44 macos-modal-surface spring-popover-pop rounded-xl p-1.5 shadow-2xl z-50 cursor-default">
                   {ENGINE_ORDER.map((engId) => {
                     const eng = SEARCH_ENGINES[engId];
                     const isActive = eng.id === currentEngine.id;
@@ -281,7 +316,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               value={searchQuery}
               onFocus={() => setIsFocused(true)}
               onChange={(e) => {
-                onSearchQueryChange(e.target.value);
+                setSearchQuery(e.target.value);
                 setSelectedIndex(0);
               }}
               onKeyDown={handleKeyDown}
@@ -298,7 +333,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onSearchQueryChange('');
+                  setSearchQuery('');
+                  setDebouncedQuery('');
                   inputRef.current?.focus();
                 }}
                 aria-label={t.search.clearSearch}
@@ -310,7 +346,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
             <kbd
               data-testid="search-shortcut-badge"
-              className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md macos-input-surface border macos-border-subtle text-[10px] font-mono font-semibold macos-text-muted shrink-0 select-none pointer-events-none"
+              className="hidden sm:inline-flex items-center px-1 text-[10.5px] font-mono font-medium tracking-tight macos-text-muted opacity-65 shrink-0 select-none pointer-events-none"
             >
               Ctrl K
             </kbd>
@@ -318,7 +354,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
           {/* Spotlight Live Autocomplete Dropdown for Bookmarks + Open Tabs */}
           {isAutocompleteOpen && (
-            <div className="absolute left-0 right-0 top-full mt-2 macos-modal-surface rounded-2xl p-2 shadow-2xl z-50 max-h-96 overflow-y-auto cursor-default">
+            <div className="absolute left-0 right-0 top-full mt-2 macos-modal-surface spring-popover-pop rounded-2xl p-2 shadow-2xl z-50 max-h-96 overflow-y-auto cursor-default">
               {/* Primary Web Search Action */}
               <button
                 type="button"
@@ -436,13 +472,25 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       {showClock && (
         <div
           data-testid="search-clock-bar"
-          className={`w-full pointer-events-none text-center text-xs sm:text-[13px] font-medium macos-desktop-text macos-label-shadow select-none tracking-tight flex items-center justify-center gap-1.5 transition-opacity duration-150 ${
-            showSearchBar ? 'mt-2' : 'py-1.5'
+          className={`w-full pointer-events-none text-center text-[12.5px] font-normal macos-desktop-text macos-label-shadow select-none tracking-[0.005em] tabular-nums tabular-figures flex items-center justify-center gap-2 transition-opacity duration-150 ${
+            showSearchBar ? 'mt-2.5' : 'py-1.5'
           } ${isAutocompleteOpen ? 'opacity-0' : 'opacity-100'}`}
         >
-          <span className="font-semibold tabular-nums">{formattedTime}</span>
-          <span className="opacity-65">·</span>
-          <span className="opacity-90">{formattedDate}</span>
+          <time
+            dateTime={now.toISOString()}
+            data-testid="search-clock-time"
+            className="font-semibold tabular-nums tabular-figures"
+          >
+            {formattedTime}
+          </time>
+          <span className="opacity-45" aria-hidden="true">·</span>
+          <time
+            dateTime={now.toISOString().slice(0, 10)}
+            data-testid="search-clock-date"
+            className="opacity-75 tabular-nums tabular-figures"
+          >
+            {formattedDate}
+          </time>
         </div>
       )}
     </div>

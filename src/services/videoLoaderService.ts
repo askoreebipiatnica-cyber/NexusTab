@@ -20,20 +20,149 @@ interface ChromeRuntimeLike {
       cb?: (res?: unknown) => void
     ) => Promise<unknown> | void;
     onMessage?: {
-      addListener: (listener: (msg: unknown) => void) => void;
-      removeListener?: (listener: (msg: unknown) => void) => void;
+      addListener: (
+        listener: (
+          msg: unknown,
+          sender?: { id?: string; tab?: unknown }
+        ) => void
+      ) => void;
+      removeListener?: (
+        listener: (
+          msg: unknown,
+          sender?: { id?: string; tab?: unknown }
+        ) => void
+      ) => void;
     };
+  };
+  permissions?: {
+    contains?: (
+      perms: { permissions?: string[]; origins?: string[] },
+      cb?: (granted: boolean) => void
+    ) => Promise<boolean> | void;
+    request?: (
+      perms: { permissions?: string[]; origins?: string[] },
+      cb?: (granted: boolean) => void
+    ) => Promise<boolean> | void;
   };
 }
 
-function getRuntime(): ChromeRuntimeLike['runtime'] | null {
+const VIDEO_HELPER_ORIGIN = 'http://127.0.0.1:8765/*';
+
+const PLATFORM_OPTIONAL_ORIGINS: Record<MediaPlatform, ReadonlyArray<string>> = {
+  tiktok: [
+    'https://www.tiktok.com/*',
+    'https://vm.tiktok.com/*',
+    'https://vt.tiktok.com/*',
+    'https://*.tiktokcdn.com/*',
+    'https://*.tiktokv.com/*',
+  ],
+  instagram: [
+    'https://www.instagram.com/*',
+    'https://*.cdninstagram.com/*',
+    'https://*.fbcdn.net/*',
+  ],
+  youtube: [
+    'https://www.youtube.com/*',
+    'https://youtu.be/*',
+    'https://*.googlevideo.com/*',
+  ],
+  suno: [
+    'https://suno.com/*',
+    'https://*.suno.com/*',
+    'https://*.suno.ai/*',
+  ],
+  vimeo: ['https://vimeo.com/*'],
+  x: ['https://x.com/*', 'https://twitter.com/*'],
+  vk: ['https://vk.com/*'],
+  direct: [],
+  generic: [],
+};
+
+export function getOptionalOriginsForVideoPlatform(
+  platform: MediaPlatform
+): string[] {
+  const platformOrigins = PLATFORM_OPTIONAL_ORIGINS[platform] ?? [];
+  return Array.from(new Set([...platformOrigins, VIDEO_HELPER_ORIGIN]));
+}
+
+function getChromeNamespace(): ChromeRuntimeLike | null {
   const g = globalThis as unknown as { chrome?: ChromeRuntimeLike };
-  return g.chrome?.runtime ?? null;
+  return g.chrome ?? null;
+}
+
+function getRuntime(): ChromeRuntimeLike['runtime'] | null {
+  return getChromeNamespace()?.runtime ?? null;
 }
 
 export function isVideoLoaderExtensionRuntime(): boolean {
   const rt = getRuntime();
   return Boolean(rt?.id && typeof rt.sendMessage === 'function');
+}
+
+function runPermissionsCall(
+  method: 'contains' | 'request',
+  perms: { permissions?: string[]; origins?: string[] }
+): Promise<boolean> {
+  const chromeApi = getChromeNamespace();
+  const fn = chromeApi?.permissions?.[method];
+  if (typeof fn !== 'function') {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    try {
+      let settled = false;
+      const done = (value: unknown) => {
+        if (settled) return;
+        settled = true;
+        resolve(Boolean(value));
+      };
+      const maybe = fn(perms, (granted) => {
+        if (chromeApi?.runtime?.lastError) {
+          done(false);
+          return;
+        }
+        done(granted);
+      });
+      if (maybe && typeof (maybe as Promise<boolean>).then === 'function') {
+        (maybe as Promise<boolean>)
+          .then((granted) => done(granted))
+          .catch(() => done(false));
+      }
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+/**
+ * Requests optional Least-Privilege permissions (`downloads` + platform host origins +
+ * localhost:8765 helper) on demand inside a user click gesture before starting a download.
+ */
+export async function ensureVideoLoaderPermissions(
+  rawUrl: string,
+  includeDownloadsPermission: boolean = true
+): Promise<boolean> {
+  if (!isVideoLoaderExtensionRuntime()) {
+    return true;
+  }
+  const normalized = normalizeVideoInputUrl(rawUrl);
+  if (!normalized) {
+    return true;
+  }
+  const platform = detectMediaPlatform(normalized);
+  const origins = getOptionalOriginsForVideoPlatform(platform);
+  const requestPayload: { permissions?: string[]; origins?: string[] } = {
+    origins,
+  };
+  if (includeDownloadsPermission) {
+    requestPayload.permissions = ['downloads'];
+  }
+
+  const alreadyGranted = await runPermissionsCall('contains', requestPayload);
+  if (alreadyGranted) {
+    return true;
+  }
+  return runPermissionsCall('request', requestPayload);
 }
 
 function sendVlMessage<T>(payload: Record<string, unknown>): Promise<T | null> {
@@ -182,7 +311,13 @@ export function subscribeVideoLoaderStatus(
 ): () => void {
   const rt = getRuntime();
   if (!rt?.onMessage?.addListener) return () => undefined;
-  const listener = (message: unknown) => {
+  const listener = (
+    message: unknown,
+    sender?: { id?: string; tab?: unknown }
+  ) => {
+    if (rt.id && sender) {
+      if (sender.id !== rt.id || sender.tab !== undefined) return;
+    }
     if (!message || typeof message !== 'object') return;
     const msg = message as { type?: unknown; status?: unknown };
     if (msg.type === 'NEXUS_VL_STATUS_CHANGED' && msg.status && typeof msg.status === 'object') {

@@ -4,6 +4,8 @@ import {
   analyzeImagePixelStats,
   buildFaviconCascade,
   classifyFaviconDisplay,
+  computeOptimalIconRenderSize,
+  evictCachedFaviconUrl,
   extractCleanHostname,
   FaviconCascadeSource,
   FaviconContentKind,
@@ -13,7 +15,10 @@ import {
   markFaviconImageLoadedInSession,
   resolveSiteIconPresentation,
   setCachedFaviconUrl,
+  shouldCacheResolvedFavicon,
+  stripUniformWhiteBackgroundToPng,
 } from '../../utils/favicon';
+import { extractDominantGlowColorFromImage } from '../../utils/ambientGlow';
 
 export interface SiteFaviconProps {
   url: string;
@@ -26,6 +31,7 @@ export interface SiteFaviconProps {
   iconScaleClass?: string;
   offlineMode?: boolean;
   testId?: string;
+  onAmbientColorDetected?: (color: string) => void;
   onStatusChange?: (status: {
     mode: 'custom' | 'auto-image' | 'monogram';
     activeUrl?: string;
@@ -33,7 +39,7 @@ export interface SiteFaviconProps {
   }) => void;
 }
 
-const HD_MIN_DIMENSION = 64;
+const HD_MIN_DIMENSION = 96;
 const TINY_ICON_MAX_DIMENSION = 24;
 
 interface BestLowResCandidate {
@@ -41,10 +47,14 @@ interface BestLowResCandidate {
   kind: FaviconCascadeSource['kind'];
   area: number;
   isTiny: boolean;
+  naturalWidth: number;
+  naturalHeight: number;
 }
 
 const sessionContentKindCache = new Map<string, FaviconContentKind>();
 const sessionTinyIconCache = new Map<string, boolean>();
+const sessionCleanPngCache = new Map<string, string>();
+const sessionNaturalDimCache = new Map<string, { w: number; h: number }>();
 
 /**
  * Smart macOS Squircle site icon component (`<SiteFavicon />`) with:
@@ -65,6 +75,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
   iconScaleClass = 'text-lg',
   offlineMode = false,
   testId,
+  onAmbientColorDetected,
   onStatusChange,
 }) => {
   const hostname = useMemo(() => extractCleanHostname(url), [url]);
@@ -99,10 +110,21 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
   });
   const [exhaustedLowResFallback, setExhaustedLowResFallback] =
     useState<BestLowResCandidate | null>(null);
+  const [strippedPngUrl, setStrippedPngUrl] = useState<string | null>(() => {
+    const first = cascade[0]?.url;
+    return first ? (sessionCleanPngCache.get(first) ?? null) : null;
+  });
+  const [naturalDims, setNaturalDims] = useState<{ w: number; h: number } | null>(() => {
+    const first = cascade[0]?.url;
+    return first ? (sessionNaturalDimCache.get(first) ?? null) : null;
+  });
+  const [hasVerifiedOpaqueCorners, setHasVerifiedOpaqueCorners] = useState<boolean>(false);
 
   const bestLowResRef = useRef<BestLowResCandidate | null>(null);
   const onStatusChangeRef = useRef(onStatusChange);
   onStatusChangeRef.current = onStatusChange;
+  const onAmbientColorDetectedRef = useRef(onAmbientColorDetected);
+  onAmbientColorDetectedRef.current = onAmbientColorDetected;
 
   useEffect(() => {
     bestLowResRef.current = null;
@@ -114,6 +136,9 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
       (first && sessionContentKindCache.get(first)) || 'full-bleed'
     );
     setIsTinyRaster(Boolean(first && sessionTinyIconCache.get(first)));
+    setStrippedPngUrl(first ? (sessionCleanPngCache.get(first) ?? null) : null);
+    setNaturalDims(first ? (sessionNaturalDimCache.get(first) ?? null) : null);
+    setHasVerifiedOpaqueCorners(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cascadeSignature]);
 
@@ -121,6 +146,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
   const effectiveUrl = activeSource?.url ?? exhaustedLowResFallback?.url;
   const effectiveKind = activeSource?.kind ?? exhaustedLowResFallback?.kind;
   const hasLowResFallback = Boolean(exhaustedLowResFallback);
+  const renderedSrc = strippedPngUrl ?? effectiveUrl;
 
   const monogram = useMemo(() => getMonogramFallback(title, url), [title, url]);
 
@@ -143,9 +169,12 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
     setAttemptIndex(next);
     if (next >= cascade.length) {
       if (bestLowResRef.current) {
-        setExhaustedLowResFallback(bestLowResRef.current);
+        const winner = bestLowResRef.current;
+        setExhaustedLowResFallback(winner);
         setContentKind('small-transparent');
-        setIsTinyRaster(bestLowResRef.current.isTiny);
+        setIsTinyRaster(winner.isTiny);
+        setNaturalDims({ w: winner.naturalWidth, h: winner.naturalHeight });
+        setStrippedPngUrl(sessionCleanPngCache.get(winner.url) ?? null);
         setImageLoaded(true);
       }
       return;
@@ -156,6 +185,9 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
       (nextUrl && sessionContentKindCache.get(nextUrl)) || 'full-bleed'
     );
     setIsTinyRaster(Boolean(nextUrl && sessionTinyIconCache.get(nextUrl)));
+    setStrippedPngUrl(nextUrl ? (sessionCleanPngCache.get(nextUrl) ?? null) : null);
+    setNaturalDims(nextUrl ? (sessionNaturalDimCache.get(nextUrl) ?? null) : null);
+    setHasVerifiedOpaqueCorners(false);
   };
 
   const isCustom = effectiveKind === 'custom';
@@ -176,38 +208,47 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
     embeddedInTile,
   });
 
-  const containerStyle: React.CSSProperties = embeddedInTile
-    ? { backgroundColor: 'transparent', backgroundImage: 'none' }
-    : presentation.useGlassContainer
+  const isStrippedTransparent = Boolean(strippedPngUrl);
+
+  // Show a frosted spatial glass squircle backing ONLY when explicitly requested ('glass'),
+  // or when no site image is loaded yet (monogram / loading placeholder).
+  // In default 'borderless' mode, ALL loaded icons float completely frameless directly on the wallpaper.
+  const useSpatialGlassBacking =
+    !embeddedInTile &&
+    (backdropMode === 'glass' ||
+      !effectiveLoaded ||
+      presentationState === 'monogram' ||
+      presentationState === 'loading');
+
+  const containerStyle: React.CSSProperties =
+    embeddedInTile || !useSpatialGlassBacking
       ? {
-          backgroundColor: 'var(--surface-card)',
-          backgroundImage:
-            presentation.fillMode === 'monogram' && brandColor
-              ? `radial-gradient(circle at 28% 24%, ${brandColor}30 0%, transparent 72%)`
-              : 'none',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          border: '1px solid var(--border-subtle)',
-          filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))',
-        }
-      : {
           backgroundColor: 'transparent',
           backgroundImage: 'none',
-          backdropFilter: 'none',
-          WebkitBackdropFilter: 'none',
-          border: 'none',
-          filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))',
-        };
+          transform: 'translateZ(0)',
+        }
+      : presentation.fillMode === 'monogram' && brandColor
+        ? {
+            backgroundImage: `radial-gradient(circle at 28% 24%, ${brandColor}38 0%, transparent 72%), var(--icon-squircle-sheen)`,
+            transform: 'translateZ(0)',
+          }
+        : {
+            transform: 'translateZ(0)',
+          };
 
-  // Final offline / fallback state: delicate glass monogram squircle (no harsh white border)
+  // Final offline / fallback state: frosted squircle monogram tile
   if (!effectiveUrl || !effectiveKind) {
     return (
       <div
         data-testid={testId}
         data-favicon-mode="monogram"
         data-backdrop-mode={backdropMode}
-        data-glass-backing={presentation.useGlassContainer ? 'true' : 'false'}
-        className={`${sizeClass} macos-squircle overflow-hidden flex items-center justify-center shrink-0 font-semibold tracking-tight select-none ${iconScaleClass}`}
+        data-glass-backing={useSpatialGlassBacking ? 'true' : 'false'}
+        className={`${sizeClass} ${
+          useSpatialGlassBacking
+            ? 'uniform-icon-squircle'
+            : 'macos-squircle overflow-hidden'
+        } flex items-center justify-center shrink-0 font-semibold tracking-tight select-none ${iconScaleClass}`}
         style={{
           ...containerStyle,
           color: embeddedInTile ? 'currentColor' : 'var(--text-primary)',
@@ -218,10 +259,44 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
     );
   }
 
+  const isSmallOrTiny =
+    (exhaustedLowResFallback?.isTiny ?? isTinyRaster) ||
+    Boolean(exhaustedLowResFallback);
+
+  // Balanced scaling: inset cleanly in 'glass' mode, generous frameless optical balance in 'borderless' mode
   const containScaleClass =
-    (exhaustedLowResFallback?.isTiny ?? isTinyRaster)
-      ? 'w-[44%] h-[44%]'
-      : 'w-[66%] h-[66%]';
+    backdropMode === 'glass'
+      ? isSmallOrTiny
+        ? 'w-[58%] h-[58%]'
+        : 'w-[66%] h-[66%] rounded-[18%]'
+      : isSmallOrTiny
+        ? 'w-[76%] h-[76%]'
+        : isStrippedTransparent || contentKind === 'small-transparent'
+          ? 'w-[86%] h-[86%]'
+          : 'w-full h-full';
+
+  const approxContainerPx = sizeClass.includes('w-24')
+    ? 96
+    : sizeClass.includes('w-20')
+      ? 80
+      : sizeClass.includes('w-18')
+        ? 72
+        : sizeClass.includes('w-16')
+          ? 64
+          : sizeClass.includes('w-12')
+            ? 48
+            : sizeClass.includes('w-10')
+              ? 40
+              : 56;
+
+  const optimalCap =
+    !isCustom && naturalDims
+      ? computeOptimalIconRenderSize({
+          naturalWidth: naturalDims.w,
+          naturalHeight: naturalDims.h,
+          containerPx: approxContainerPx,
+        })
+      : null;
 
   return (
     <div
@@ -238,8 +313,13 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
           : 'loading'
       }
       data-backdrop-mode={backdropMode}
-      data-glass-backing={presentation.useGlassContainer ? 'true' : 'false'}
-      className={`${sizeClass} relative macos-squircle overflow-hidden flex items-center justify-center shrink-0 select-none transition-transform duration-150`}
+      data-glass-backing={useSpatialGlassBacking ? 'true' : 'false'}
+      data-opaque-corners={hasVerifiedOpaqueCorners ? 'true' : 'false'}
+      className={`${sizeClass} relative ${
+        useSpatialGlassBacking
+          ? 'uniform-icon-squircle'
+          : 'macos-squircle overflow-hidden'
+      } flex items-center justify-center shrink-0 select-none transition-transform duration-200`}
       style={containerStyle}
     >
       {/* Subtle monogram underlayer while image loads */}
@@ -256,19 +336,27 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
       )}
 
       <img
-        key={effectiveUrl}
-        src={effectiveUrl}
+        key={renderedSrc}
+        src={renderedSrc}
         alt=""
         aria-hidden="true"
         draggable={false}
         referrerPolicy="no-referrer"
         decoding="async"
+        style={
+          optimalCap
+            ? {
+                maxWidth: `${optimalCap.maxWidth}px`,
+                maxHeight: `${optimalCap.maxHeight}px`,
+              }
+            : undefined
+        }
         className={
-          presentation.fillMode === 'cover'
+          presentation.fillMode === 'cover' && !isStrippedTransparent
             ? `w-full h-full object-cover pointer-events-none select-none transition-opacity duration-150 ${
                 effectiveLoaded ? 'opacity-100' : 'opacity-0 absolute inset-0'
               }`
-            : `${containScaleClass} object-contain rounded-[16%] pointer-events-none select-none transition-opacity duration-150 ${
+            : `${containScaleClass} object-contain pointer-events-none select-none transition-opacity duration-150 ${
                 effectiveLoaded ? 'opacity-100' : 'opacity-0 absolute'
               }`
         }
@@ -277,12 +365,26 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
             setImageLoaded(true);
             return;
           }
+          // Skip re-processing when rendering an already-cleaned transparent PNG data URL
+          if (strippedPngUrl && e.currentTarget.src === strippedPngUrl) {
+            setImageLoaded(true);
+            return;
+          }
           const img = e.currentTarget;
           // Guard against 1x1 blank tracking pixels
           if (!isCustom && img.naturalWidth <= 1 && img.naturalHeight <= 1) {
+            if (effectiveKind === 'cached' && hostname) {
+              evictCachedFaviconUrl(hostname, effectiveUrl);
+            }
             advanceToNextSource();
             return;
           }
+
+          sessionNaturalDimCache.set(effectiveUrl, {
+            w: img.naturalWidth,
+            h: img.naturalHeight,
+          });
+          setNaturalDims({ w: img.naturalWidth, h: img.naturalHeight });
 
           const isLowResNetwork =
             !isCustom &&
@@ -290,6 +392,9 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
               img.naturalHeight < HD_MIN_DIMENSION);
 
           if (isLowResNetwork) {
+            if (effectiveKind === 'cached' && hostname) {
+              evictCachedFaviconUrl(hostname, effectiveUrl);
+            }
             const area = img.naturalWidth * img.naturalHeight;
             const isTiny =
               img.naturalWidth <= TINY_ICON_MAX_DIMENSION &&
@@ -301,10 +406,12 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
                 kind: effectiveKind,
                 area,
                 isTiny,
+                naturalWidth: img.naturalWidth,
+                naturalHeight: img.naturalHeight,
               };
             }
             if (attemptIndex + 1 < cascade.length) {
-              // Try remaining higher-resolution providers before settling on <64px
+              // Try remaining higher-resolution providers before settling on <96px
               advanceToNextSource();
               return;
             }
@@ -314,6 +421,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
               setAttemptIndex(cascade.length);
               setContentKind('small-transparent');
               setIsTinyRaster(winner.isTiny);
+              setNaturalDims({ w: winner.naturalWidth, h: winner.naturalHeight });
               setImageLoaded(true);
               return;
             }
@@ -323,7 +431,45 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
             return;
           }
 
+          // Strip uniform solid white padding boxes into crisp transparent PNG when CORS allows
+          const cleanPng =
+            sessionCleanPngCache.get(effectiveUrl) ??
+            stripUniformWhiteBackgroundToPng(img);
+          if (cleanPng) {
+            sessionCleanPngCache.set(effectiveUrl, cleanPng);
+            sessionContentKindCache.set(effectiveUrl, 'small-transparent');
+            sessionTinyIconCache.set(effectiveUrl, false);
+            markFaviconImageLoadedInSession(effectiveUrl);
+            if (
+              hostname &&
+              shouldCacheResolvedFavicon({
+                url: effectiveUrl,
+                kind: effectiveKind,
+                naturalWidth: img.naturalWidth,
+                naturalHeight: img.naturalHeight,
+              })
+            ) {
+              setCachedFaviconUrl(hostname, effectiveUrl);
+            }
+            const sampledCleanGlow = extractDominantGlowColorFromImage(img);
+            if (sampledCleanGlow && onAmbientColorDetectedRef.current) {
+              onAmbientColorDetectedRef.current(sampledCleanGlow);
+            }
+            setStrippedPngUrl(cleanPng);
+            setHasVerifiedOpaqueCorners(false);
+            setIsTinyRaster(false);
+            setContentKind('small-transparent');
+            setImageLoaded(true);
+            return;
+          }
+
+          const sampledGlow = extractDominantGlowColorFromImage(img);
+          if (sampledGlow && onAmbientColorDetectedRef.current) {
+            onAmbientColorDetectedRef.current(sampledGlow);
+          }
+
           const pixelStats = analyzeImagePixelStats(img);
+          setHasVerifiedOpaqueCorners(Boolean(pixelStats && pixelStats.opaqueCornerCount === 4));
           const detectedKind = classifyFaviconDisplay({
             naturalWidth: img.naturalWidth,
             naturalHeight: img.naturalHeight,
@@ -335,7 +481,15 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
           sessionContentKindCache.set(effectiveUrl, detectedKind);
           sessionTinyIconCache.set(effectiveUrl, false);
           markFaviconImageLoadedInSession(effectiveUrl);
-          if (!isCustom && hostname) {
+          if (
+            hostname &&
+            shouldCacheResolvedFavicon({
+              url: effectiveUrl,
+              kind: effectiveKind,
+              naturalWidth: img.naturalWidth,
+              naturalHeight: img.naturalHeight,
+            })
+          ) {
             setCachedFaviconUrl(hostname, effectiveUrl);
           }
           setIsTinyRaster(false);
@@ -343,6 +497,13 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
           setImageLoaded(true);
         }}
         onError={() => {
+          if (effectiveKind === 'cached' && hostname) {
+            evictCachedFaviconUrl(hostname, effectiveUrl);
+          }
+          if (strippedPngUrl) {
+            setStrippedPngUrl(null);
+            return;
+          }
           if (exhaustedLowResFallback) {
             setExhaustedLowResFallback(null);
             setImageLoaded(false);

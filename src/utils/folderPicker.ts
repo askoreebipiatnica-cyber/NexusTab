@@ -1,5 +1,9 @@
 import { openBrowserDownloadSettingsPage } from '../platform/tabs';
 import {
+  extByContentType,
+  isBlockedNonMediaContentType,
+  isLikelyTextOrMarkupBytes,
+  isPlaylistUrl,
   isSafePublicMediaUrl,
   safeFilename,
   sanitizeDownloadSubfolder,
@@ -385,40 +389,98 @@ export async function writeMediaStreamToDirectory(
     throw new Error('unsafe-redirect-url');
   }
   if (!response.ok) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Ignore
+    }
     throw new Error(`http-${response.status}`);
   }
 
-  const totalBytes = Number(response.headers.get('content-length') || 0) || 0;
-  const cleanName = safeFilename(opts.filename, '.mp4');
-  const fileHandle = await opts.handle.getFileHandle(cleanName, { create: true });
-  const writable = await fileHandle.createWritable();
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  if (
+    isBlockedNonMediaContentType(contentType) ||
+    isPlaylistUrl(opts.mediaUrl, contentType)
+  ) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Ignore
+    }
+    const cleanMime = contentType.split(';')[0].trim() || 'playlist';
+    throw new Error(`invalid-media-type:${cleanMime}`);
+  }
 
+  const totalBytes = Number(response.headers.get('content-length') || 0) || 0;
+  const fallbackExt = contentType ? extByContentType(contentType) : '.mp4';
+  const cleanName = safeFilename(
+    opts.filename,
+    fallbackExt,
+    contentType.startsWith('video/')
+  );
+
+  let writable: FileSystemWritableStreamLike | null = null;
   let bytesWritten = 0;
+
+  const openWritable = async (): Promise<FileSystemWritableStreamLike> => {
+    const fileHandle = await opts.handle.getFileHandle(cleanName, { create: true });
+    return fileHandle.createWritable();
+  };
+
   try {
     if (response.body && typeof response.body.getReader === 'function') {
       const reader = response.body.getReader();
+      let checkedFirstChunk = false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         if (value && value.byteLength > 0) {
+          if (!checkedFirstChunk) {
+            checkedFirstChunk = true;
+            if (isLikelyTextOrMarkupBytes(value)) {
+              try {
+                await reader.cancel();
+              } catch {
+                // Ignore
+              }
+              throw new Error('invalid-media-type:text-payload');
+            }
+          }
+          if (!writable) {
+            writable = await openWritable();
+          }
           await writable.write(value);
           bytesWritten += value.byteLength;
           opts.onProgress?.(bytesWritten, totalBytes);
         }
       }
+      if (bytesWritten === 0) {
+        throw new Error('invalid-media-type:empty-response');
+      }
     } else {
       const buf = new Uint8Array(await response.arrayBuffer());
+      if (buf.byteLength === 0) {
+        throw new Error('invalid-media-type:empty-response');
+      }
+      if (isLikelyTextOrMarkupBytes(buf)) {
+        throw new Error('invalid-media-type:text-payload');
+      }
+      writable = await openWritable();
       await writable.write(buf);
       bytesWritten = buf.byteLength;
       opts.onProgress?.(bytesWritten, bytesWritten);
     }
-    await writable.close();
+    if (writable) {
+      await writable.close();
+    }
     return { bytesWritten, filename: cleanName };
   } catch (err) {
-    try {
-      await writable.abort?.();
-    } catch {
-      // Ignore abort errors
+    if (writable) {
+      try {
+        await writable.abort?.();
+      } catch {
+        // Ignore abort errors
+      }
     }
     throw err;
   }

@@ -212,7 +212,7 @@ export function getCurrentExtensionVersion(): string {
   const fallbackVersion =
     typeof pkg?.version === 'string' && pkg.version.trim().length > 0
       ? pkg.version
-      : '1.6.1';
+      : '1.7.0';
   return stripVersionPrefix(fallbackVersion);
 }
 

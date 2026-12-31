@@ -705,6 +705,8 @@
     "errBadUrl": "请输入有效的 http/https 链接",
     "errPlaylist": "暂不直接支持 HLS/DASH 播放列表",
     "errNoDirect": "未找到直链文件",
+    "errInstagramBlocked": "Instagram 限制了视频访问（私密账号、需要登录或 API 限制）",
+    "errInvalidMedia": "服务器返回了文本/HTML，而非 MP4 视频流",
     "errTimeout": "站点响应超时",
     "errHelper": "本地 yt-dlp 下载失败",
     "errFailed": "下载已中断",

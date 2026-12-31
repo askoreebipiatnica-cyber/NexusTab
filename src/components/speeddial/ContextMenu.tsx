@@ -61,13 +61,17 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
   if (!menu) return null;
 
-  const clampedX = Math.min(menu.x, window.innerWidth - 230);
-  const clampedY = Math.min(menu.y, window.innerHeight - 240);
+  const safeX = Number.isFinite(menu.x) ? menu.x : 16;
+  const safeY = Number.isFinite(menu.y) ? menu.y : 16;
+  const clampedX = Math.max(12, Math.min(safeX, window.innerWidth - 230));
+  const clampedY = Math.max(12, Math.min(safeY, window.innerHeight - 240));
 
   return (
     <div
+      role="menu"
+      data-testid="speeddial-context-menu"
       style={{ top: clampedY, left: clampedX }}
-      className="fixed z-50 w-56 macos-modal-surface rounded-2xl p-1.5 shadow-2xl text-xs font-medium select-none"
+      className="fixed z-50 w-56 macos-modal-surface spring-popover-pop rounded-2xl p-1.5 shadow-2xl text-xs font-medium select-none"
       onClick={(e) => e.stopPropagation()}
     >
       {menu.targetItem ? (

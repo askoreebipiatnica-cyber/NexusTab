@@ -19,6 +19,7 @@ import { formatText } from '../../i18n';
 import { WorkspacePinModalMode } from '../workspaces/WorkspacePinModal';
 import { moveArrayItemIndex } from '../../utils/gridDnd';
 import { shouldBlockClickAfterDrag } from '../../utils/navigation';
+import { useSlidingPill } from '../../hooks/useSlidingPill';
 
 interface WorkspaceBarProps {
   onOpenPinModal?: (mode: WorkspacePinModalMode, workspace: Workspace) => void;
@@ -94,7 +95,20 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
   const [dragSession, setDragSession] = useState<ActiveTabDragSession | null>(null);
   const [previewWorkspaces, setPreviewWorkspaces] = useState<Workspace[] | null>(null);
 
-  const navRef = useRef<HTMLElement | null>(null);
+  const isActiveWorkspaceLocked = isWorkspaceCurrentlyLocked(activeWorkspace.id);
+  const workspacePill = useSlidingPill<HTMLElement>({
+    activeKey: activeWorkspace.id,
+    deps: [
+      state.workspaces,
+      previewWorkspaces,
+      editingId,
+      isCreating,
+      t.workspaces.trashName,
+      isActiveWorkspaceLocked,
+    ],
+    hidden: Boolean(dragSession) || editingId === activeWorkspace.id,
+  });
+  const navRef = workspacePill.containerRef;
   const tabElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const prevFlipRectsRef = useRef<Map<string, DOMRect>>(new Map());
   const floatingTabRef = useRef<HTMLDivElement | null>(null);
@@ -231,7 +245,8 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
       void animatedElements[0].offsetWidth;
       requestAnimationFrame(() => {
         for (const el of animatedElements) {
-          el.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+          el.style.transition =
+            'transform var(--spring-flip-ms, 480ms) var(--spring-flip, cubic-bezier(0.22, 1, 0.36, 1))';
           el.style.transform = '';
         }
       });
@@ -621,8 +636,15 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
       <nav
         ref={navRef}
         aria-label={t.app.workspacesAria}
-        className="relative macos-glass inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-2xl max-w-full"
+        className="sliding-pill-track macos-glass inline-flex flex-wrap items-center justify-center gap-0.5 p-1 rounded-full max-w-full"
       >
+        <span
+          aria-hidden="true"
+          data-testid="workspace-sliding-pill"
+          data-pill-ready={workspacePill.hasAnimated ? 'true' : 'false'}
+          style={workspacePill.pillStyle}
+          className="sliding-pill-indicator rounded-full"
+        />
         {visibleWorkspaces.map((ws) => {
           const isTrash = ws.id === TRASH_WORKSPACE_ID;
           const displayName = isTrash ? t.workspaces.trashName : ws.name;
@@ -691,6 +713,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
                 />
               )}
               <button
+                ref={workspacePill.registerItem(ws.id)}
                 type="button"
                 data-workspace-drop-id={ws.id}
                 data-testid={`workspace-tab-${ws.id}`}
@@ -748,14 +771,16 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
                         }
                       : undefined
                 }
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5 select-none ${
+                className={`sliding-pill-tab px-3.5 py-1.5 rounded-full text-xs cursor-pointer whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5 select-none ${
                   isBeingDragged ? 'opacity-0 pointer-events-none' : ''
                 } ${
                   isDropTarget
-                    ? 'scale-105 macos-text-primary shadow-md'
+                    ? 'scale-105 font-semibold macos-text-primary shadow-sm'
                     : isActive
-                      ? 'border-transparent macos-accent-bg shadow-md'
-                      : 'border-transparent macos-text-secondary hover:opacity-100 macos-row-hover'
+                      ? workspacePill.isIndicatorActive
+                        ? 'border-transparent sliding-pill-tab-active font-semibold'
+                        : 'border-transparent macos-accent-bg font-semibold shadow-sm'
+                      : 'border-transparent macos-text-muted hover:macos-text-primary font-medium macos-row-hover'
                 }`}
               >
                 {isLocked && (
@@ -807,8 +832,8 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
                     isBeingDragged ? 'opacity-0 pointer-events-none' : ''
                   } ${
                     isActive
-                      ? 'flex pr-0.5'
-                      : 'hidden group-hover:flex group-focus-within:flex pr-0.5'
+                      ? 'flex mx-0.5'
+                      : 'hidden group-hover:flex group-focus-within:flex mx-0.5'
                   }`}
                 >
                   <button
@@ -826,7 +851,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
                     title={formatText(t.workspaceLock.menuOptionsAria, {
                       name: ws.name,
                     })}
-                    className="p-1 rounded-lg opacity-70 hover:opacity-100 macos-row-hover transition-opacity cursor-pointer"
+                    className="p-1 rounded-lg opacity-55 hover:opacity-100 macos-row-hover transition-opacity cursor-pointer"
                   >
                     <MoreVertical className="w-3 h-3" />
                   </button>
@@ -912,7 +937,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({ onOpenPinModal }) =>
           ref={actionMenuRef}
           data-testid="workspace-actions-menu"
           style={{ top: actionMenu.y, left: actionMenu.x }}
-          className="fixed z-50 w-56 macos-modal-surface rounded-2xl p-1.5 shadow-2xl border macos-border-strong text-xs font-medium select-none"
+          className="fixed z-50 w-56 macos-modal-surface spring-popover-pop rounded-2xl p-1.5 shadow-2xl border macos-border-strong text-xs font-medium select-none"
           onClick={(e) => e.stopPropagation()}
         >
           {!menuTargetWorkspace.isProtected && (

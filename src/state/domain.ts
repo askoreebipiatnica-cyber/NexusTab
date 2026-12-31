@@ -55,64 +55,73 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     id: 'sequoia-twilight',
     name: 'Океан',
     cssGradient:
-      'radial-gradient(circle at 18% 20%, #3b82f6 0%, transparent 45%), radial-gradient(circle at 82% 24%, #6366f1 0%, transparent 50%), radial-gradient(circle at 50% 80%, #0f172a 0%, #020617 100%), linear-gradient(135deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%)',
-    previewGradient: 'linear-gradient(135deg, #3b82f6 0%, #4338ca 50%, #0f172a 100%)',
+      'radial-gradient(62% 54% at 15% 18%, rgba(59, 130, 246, 0.44) 0%, transparent 64%), radial-gradient(58% 52% at 84% 16%, rgba(99, 102, 241, 0.40) 0%, transparent 64%), radial-gradient(54% 46% at 54% 44%, rgba(56, 189, 248, 0.16) 0%, transparent 68%), radial-gradient(60% 52% at 78% 86%, rgba(79, 70, 229, 0.22) 0%, transparent 64%), linear-gradient(145deg, #0b1224 0%, #161b3e 48%, #070b15 100%)',
+    previewGradient:
+      'radial-gradient(70% 70% at 18% 22%, rgba(59, 130, 246, 0.78) 0%, transparent 66%), radial-gradient(68% 64% at 84% 24%, rgba(99, 102, 241, 0.72) 0%, transparent 66%), radial-gradient(58% 52% at 54% 82%, rgba(56, 189, 248, 0.28) 0%, transparent 68%), linear-gradient(145deg, #0b1224 0%, #1e1b4b 54%, #070b15 100%)',
   },
   {
     id: 'sequoia-day',
     name: 'Светлое небо',
     cssGradient:
-      'radial-gradient(circle at 18% 18%, #bae6fd 0%, transparent 48%), radial-gradient(circle at 82% 22%, #c7d2fe 0%, transparent 52%), radial-gradient(circle at 50% 85%, #fde68a 0%, transparent 58%), linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 48%, #ede9fe 100%)',
-    previewGradient: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #e0e7ff 100%)',
+      'radial-gradient(64% 58% at 14% 14%, rgba(125, 211, 252, 0.56) 0%, transparent 66%), radial-gradient(58% 54% at 86% 18%, rgba(165, 180, 252, 0.50) 0%, transparent 64%), radial-gradient(52% 48% at 74% 82%, rgba(167, 243, 208, 0.34) 0%, transparent 64%), radial-gradient(56% 50% at 24% 84%, rgba(253, 230, 138, 0.36) 0%, transparent 64%), linear-gradient(135deg, #f2f8ff 0%, #e4f1fe 46%, #efeafe 100%)',
+    previewGradient:
+      'radial-gradient(70% 70% at 18% 20%, #bae6fd 0%, transparent 68%), radial-gradient(65% 65% at 85% 24%, #c7d2fe 0%, transparent 66%), radial-gradient(60% 60% at 62% 85%, #d1fae5 0%, transparent 66%), linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #ede9fe 100%)',
   },
   {
     id: 'amoled-obsidian',
     name: 'AMOLED Obsidian',
     cssGradient:
-      'radial-gradient(circle at 50% 15%, rgba(56, 189, 248, 0.10) 0%, transparent 52%), radial-gradient(circle at 80% 80%, rgba(148, 163, 184, 0.06) 0%, transparent 50%), linear-gradient(180deg, #000000 0%, #030407 60%, #000000 100%)',
-    previewGradient: 'linear-gradient(135deg, #000000 0%, #090d14 60%, #1e293b 100%)',
+      'radial-gradient(64% 46% at 24% 12%, rgba(56, 189, 248, 0.14) 0%, transparent 66%), radial-gradient(56% 48% at 78% 18%, rgba(99, 102, 241, 0.11) 0%, transparent 64%), radial-gradient(58% 42% at 62% 88%, rgba(148, 163, 184, 0.08) 0%, transparent 64%), linear-gradient(180deg, #000000 0%, #03050a 56%, #000000 100%)',
+    previewGradient:
+      'radial-gradient(72% 58% at 24% 18%, rgba(56, 189, 248, 0.28) 0%, transparent 66%), radial-gradient(62% 56% at 80% 78%, rgba(99, 102, 241, 0.22) 0%, transparent 66%), linear-gradient(135deg, #000000 0%, #070b14 60%, #000000 100%)',
   },
   {
     id: 'nordic-frost',
     name: 'Nordic Frost',
     cssGradient:
-      'radial-gradient(circle at 22% 20%, rgba(136, 192, 208, 0.28) 0%, transparent 50%), radial-gradient(circle at 80% 75%, rgba(129, 161, 193, 0.24) 0%, transparent 52%), linear-gradient(140deg, #2e3440 0%, #3b4252 52%, #242933 100%)',
-    previewGradient: 'linear-gradient(135deg, #2e3440 0%, #434c5e 52%, #88c0d0 100%)',
+      'radial-gradient(64% 56% at 18% 18%, rgba(136, 192, 208, 0.32) 0%, transparent 64%), radial-gradient(56% 52% at 86% 24%, rgba(129, 161, 193, 0.28) 0%, transparent 62%), radial-gradient(60% 48% at 52% 88%, rgba(143, 188, 187, 0.22) 0%, transparent 66%), radial-gradient(48% 54% at 18% 82%, rgba(94, 129, 172, 0.22) 0%, transparent 62%), linear-gradient(145deg, #272d38 0%, #373f4f 50%, #20252f 100%)',
+    previewGradient:
+      'radial-gradient(70% 66% at 18% 22%, rgba(136, 192, 208, 0.56) 0%, transparent 66%), radial-gradient(64% 62% at 84% 76%, rgba(143, 188, 187, 0.38) 0%, transparent 66%), linear-gradient(140deg, #272d38 0%, #3b4252 54%, #20252f 100%)',
   },
   {
     id: 'sonoma-dusk',
     name: 'Закат',
     cssGradient:
-      'radial-gradient(circle at 20% 24%, rgba(251, 146, 60, 0.35) 0%, transparent 48%), radial-gradient(circle at 80% 30%, rgba(244, 63, 94, 0.28) 0%, transparent 50%), linear-gradient(145deg, #2a1829 0%, #3b1d38 48%, #1c1326 100%)',
-    previewGradient: 'linear-gradient(135deg, #3b1d38 0%, #9d174d 50%, #fb923c 100%)',
+      'radial-gradient(64% 56% at 16% 18%, rgba(251, 146, 60, 0.34) 0%, transparent 64%), radial-gradient(58% 52% at 86% 24%, rgba(244, 63, 94, 0.28) 0%, transparent 64%), radial-gradient(62% 48% at 54% 88%, rgba(168, 85, 247, 0.22) 0%, transparent 66%), radial-gradient(48% 52% at 20% 80%, rgba(234, 88, 12, 0.16) 0%, transparent 62%), linear-gradient(145deg, #261526 0%, #391c37 48%, #181022 100%)',
+    previewGradient:
+      'radial-gradient(70% 66% at 18% 22%, rgba(251, 146, 60, 0.62) 0%, transparent 66%), radial-gradient(66% 62% at 84% 26%, rgba(244, 63, 94, 0.50) 0%, transparent 66%), radial-gradient(60% 54% at 54% 88%, rgba(168, 85, 247, 0.34) 0%, transparent 66%), linear-gradient(145deg, #261526 0%, #3b1d38 52%, #181022 100%)',
   },
   {
     id: 'evergreen-forest',
     name: 'Evergreen Forest',
     cssGradient:
-      'radial-gradient(circle at 22% 22%, rgba(16, 185, 129, 0.22) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(52, 211, 153, 0.14) 0%, transparent 50%), linear-gradient(145deg, #111c18 0%, #1a2b24 52%, #0c1411 100%)',
-    previewGradient: 'linear-gradient(135deg, #111c18 0%, #1f352c 55%, #10b981 100%)',
+      'radial-gradient(64% 54% at 16% 18%, rgba(16, 185, 129, 0.26) 0%, transparent 64%), radial-gradient(56% 52% at 84% 22%, rgba(20, 184, 166, 0.20) 0%, transparent 64%), radial-gradient(60% 48% at 62% 86%, rgba(52, 211, 153, 0.16) 0%, transparent 66%), radial-gradient(48% 50% at 22% 82%, rgba(6, 78, 59, 0.34) 0%, transparent 62%), linear-gradient(145deg, #0d1814 0%, #172821 52%, #09110e 100%)',
+    previewGradient:
+      'radial-gradient(70% 66% at 18% 22%, rgba(16, 185, 129, 0.52) 0%, transparent 66%), radial-gradient(66% 62% at 86% 24%, rgba(20, 184, 166, 0.38) 0%, transparent 66%), linear-gradient(145deg, #0d1814 0%, #1a2e25 54%, #09110e 100%)',
   },
   {
     id: 'midnight-indigo',
     name: 'Midnight Indigo',
     cssGradient:
-      'radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.26) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(56, 189, 248, 0.18) 0%, transparent 50%), linear-gradient(140deg, #0d1026 0%, #171b3a 52%, #080a18 100%)',
-    previewGradient: 'linear-gradient(135deg, #0d1026 0%, #1e1b4b 55%, #6366f1 100%)',
+      'radial-gradient(64% 56% at 16% 18%, rgba(99, 102, 241, 0.30) 0%, transparent 64%), radial-gradient(56% 50% at 84% 20%, rgba(139, 92, 246, 0.24) 0%, transparent 64%), radial-gradient(58% 48% at 64% 86%, rgba(56, 189, 248, 0.20) 0%, transparent 66%), radial-gradient(48% 52% at 22% 80%, rgba(67, 56, 202, 0.22) 0%, transparent 64%), linear-gradient(145deg, #0b0e22 0%, #161a3c 50%, #070916 100%)',
+    previewGradient:
+      'radial-gradient(70% 66% at 18% 22%, rgba(99, 102, 241, 0.58) 0%, transparent 66%), radial-gradient(66% 62% at 84% 24%, rgba(139, 92, 246, 0.44) 0%, transparent 66%), radial-gradient(60% 54% at 60% 88%, rgba(56, 189, 248, 0.32) 0%, transparent 66%), linear-gradient(145deg, #0b0e22 0%, #1e1b4b 54%, #070916 100%)',
   },
   {
     id: 'warm-paper',
     name: 'Warm Paper',
     cssGradient:
-      'radial-gradient(circle at 20% 20%, rgba(234, 179, 8, 0.16) 0%, transparent 50%), radial-gradient(circle at 82% 75%, rgba(200, 90, 50, 0.14) 0%, transparent 52%), linear-gradient(135deg, #f7f2e7 0%, #efe6d5 52%, #e6d7c3 100%)',
-    previewGradient: 'linear-gradient(135deg, #f7f2e7 0%, #e6d7c3 60%, #c85a32 100%)',
+      'radial-gradient(64% 56% at 16% 16%, rgba(251, 191, 36, 0.24) 0%, transparent 66%), radial-gradient(58% 52% at 86% 20%, rgba(245, 158, 11, 0.16) 0%, transparent 64%), radial-gradient(60% 52% at 76% 84%, rgba(200, 90, 50, 0.18) 0%, transparent 64%), radial-gradient(54% 48% at 22% 86%, rgba(214, 190, 158, 0.42) 0%, transparent 64%), linear-gradient(135deg, #f8f3e8 0%, #efe6d4 50%, #e7d8c2 100%)',
+    previewGradient:
+      'radial-gradient(70% 66% at 18% 20%, rgba(251, 191, 36, 0.36) 0%, transparent 66%), radial-gradient(66% 62% at 84% 78%, rgba(200, 90, 50, 0.32) 0%, transparent 66%), linear-gradient(135deg, #f8f3e8 0%, #e8d9c4 56%, #dcc6ad 100%)',
   },
   {
     id: 'cupertino-slate',
     name: 'Graphite Mono',
     cssGradient:
-      'radial-gradient(circle at 25% 22%, rgba(113, 113, 122, 0.24) 0%, transparent 50%), radial-gradient(circle at 80% 78%, rgba(63, 63, 70, 0.24) 0%, transparent 50%), linear-gradient(145deg, #18181b 0%, #27272a 50%, #09090b 100%)',
-    previewGradient: 'linear-gradient(135deg, #18181b 0%, #3f3f46 55%, #d4d4d8 100%)',
+      'radial-gradient(64% 56% at 18% 18%, rgba(161, 161, 170, 0.22) 0%, transparent 64%), radial-gradient(56% 52% at 84% 22%, rgba(113, 113, 122, 0.20) 0%, transparent 64%), radial-gradient(60% 48% at 56% 86%, rgba(82, 82, 91, 0.24) 0%, transparent 66%), radial-gradient(48% 52% at 24% 82%, rgba(212, 212, 216, 0.08) 0%, transparent 64%), linear-gradient(145deg, #141417 0%, #232327 50%, #09090b 100%)',
+    previewGradient:
+      'radial-gradient(70% 66% at 18% 22%, rgba(212, 212, 216, 0.34) 0%, transparent 66%), radial-gradient(66% 62% at 84% 78%, rgba(82, 82, 91, 0.42) 0%, transparent 66%), linear-gradient(145deg, #141417 0%, #27272a 54%, #09090b 100%)',
   },
 ];
 

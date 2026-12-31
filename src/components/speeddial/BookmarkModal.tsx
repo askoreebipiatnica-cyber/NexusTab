@@ -187,14 +187,14 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 spring-modal-backdrop"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={modalTitle}
-        className="macos-modal-surface w-full max-w-md rounded-2xl p-6 shadow-2xl"
+        className="macos-modal-surface spring-modal-pop w-full max-w-md rounded-2xl p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">

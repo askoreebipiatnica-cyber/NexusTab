@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Settings,
   Layers,
@@ -79,7 +79,6 @@ const NexusTabDesktop: React.FC = () => {
   const isActiveWorkspaceLocked = isWorkspaceCurrentlyLocked(activeWorkspace.id);
   const isTrashWorkspace = activeWorkspace.id === TRASH_WORKSPACE_ID;
 
-  const [searchQuery, setSearchQuery] = useState<string>('');
   const [bookmarkModalState, setBookmarkModalState] = useState<{
     isOpen: boolean;
     mode: 'add' | 'edit' | 'folder';
@@ -198,14 +197,36 @@ const NexusTabDesktop: React.FC = () => {
     });
   };
 
-  const handleItemContextMenu = (e: React.MouseEvent, item: SpeedDialItem) => {
-    e.preventDefault();
-    setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
-      targetItem: item,
+  const handleItemContextMenu = useCallback(
+    (e: React.MouseEvent, item: SpeedDialItem) => {
+      e.preventDefault();
+      setContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        targetItem: item,
+      });
+    },
+    []
+  );
+
+  const handleOpenAddBookmarkModal = useCallback(() => {
+    setBookmarkModalState({
+      isOpen: true,
+      mode: 'add',
     });
-  };
+  }, []);
+
+  const handleEditBookmark = useCallback((bm: BookmarkTile) => {
+    setBookmarkModalState({
+      isOpen: true,
+      mode: 'edit',
+      initialBookmark: bm,
+    });
+  }, []);
+
+  const handleOpenFolder = useCallback((folder: FolderTile) => {
+    setActiveFolder(folder);
+  }, []);
 
   return (
     <div
@@ -265,7 +286,15 @@ const NexusTabDesktop: React.FC = () => {
                 ? `blur(${settings.wallpaperBlur}px) scale(1.04)`
                 : undefined,
           }}
-        />
+        >
+          {!(settings.wallpaperType === 'solid' && !settings.syncWallpaperWithTheme) && (
+            <div
+              aria-hidden="true"
+              data-testid="desktop-aurora-layer"
+              className={`aurora-mesh-veil${settings.animationsEnabled ? '' : ' aurora-mesh-veil--static'}`}
+            />
+          )}
+        </div>
       )}
 
       {/* Adjustable Wallpaper Dimming Scrim */}
@@ -285,7 +314,8 @@ const NexusTabDesktop: React.FC = () => {
           {/* Top Desktop Header Bar: Left Brand Emblem + Pinned Center Search & Clock + Right Quick Actions */}
           <header
             ref={headerRef}
-            className="w-full px-6 pt-4 pb-2 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_minmax(340px,660px)_1fr] items-start gap-x-4 gap-y-3 z-30 pointer-events-none"
+            style={{ '--stagger-delay': '0ms' } as React.CSSProperties}
+            className="stagger-section-enter w-full px-6 pt-4 pb-2 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_minmax(340px,660px)_1fr] items-start gap-x-4 gap-y-3 z-30 pointer-events-none"
           >
             <div className="pointer-events-auto justify-self-start order-1 pt-1">
               {showLogo && <NexusLogo containerRef={logoZoneRef} />}
@@ -293,16 +323,13 @@ const NexusTabDesktop: React.FC = () => {
 
             <div className="w-full justify-self-center order-3 col-span-2 lg:order-2 lg:col-span-1">
               {(settings.showSearchBar || settings.showClock !== false) && (
-                <SearchBar
-                  searchQuery={searchQuery}
-                  onSearchQueryChange={setSearchQuery}
-                />
+                <SearchBar />
               )}
             </div>
 
             <div
               ref={actionsZoneRef}
-              className="flex items-center gap-2 pointer-events-auto justify-self-end order-2 lg:order-3"
+              className="flex items-center gap-1.5 pointer-events-auto justify-self-end order-2 lg:order-3 pt-0.5"
             >
               {/* Quick Language Switcher */}
               <div ref={langMenuRef} className="relative shrink-0">
@@ -312,16 +339,16 @@ const NexusTabDesktop: React.FC = () => {
                   onClick={() => setIsLangMenuOpen((prev) => !prev)}
                   aria-label={t.settings.data.language}
                   aria-expanded={isLangMenuOpen}
-                  className="macos-glass macos-row-hover inline-flex items-center gap-1 px-2.5 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="macos-glass macos-row-hover h-9 inline-flex items-center gap-1.5 px-3 rounded-full text-xs font-medium tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Globe className="w-3.5 h-3.5 shrink-0" />
+                  <Globe className="w-3.5 h-3.5 opacity-75 shrink-0" />
                   <span>{settings.language.toUpperCase()}</span>
                 </button>
 
                 {isLangMenuOpen && (
                   <div
                     data-testid="header-language-menu"
-                    className="absolute right-0 top-full mt-2 w-44 macos-modal-surface rounded-2xl p-1.5 shadow-2xl z-50"
+                    className="absolute right-0 top-full mt-2 w-44 macos-modal-surface rounded-xl p-1.5 shadow-2xl z-50"
                   >
                     {SUPPORTED_LANGUAGES.map((lang) => {
                       const isCurrent = settings.language === lang.code;
@@ -334,7 +361,7 @@ const NexusTabDesktop: React.FC = () => {
                             updateSettings({ language: lang.code });
                             setIsLangMenuOpen(false);
                           }}
-                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                             isCurrent ? 'macos-accent-bg' : 'macos-row-hover'
                           }`}
                         >
@@ -358,9 +385,9 @@ const NexusTabDesktop: React.FC = () => {
                   }
                   aria-label={t.speedDial.createFolder}
                   title={t.speedDial.createFolder}
-                  className="macos-glass macos-row-hover inline-flex items-center justify-center p-2.5 rounded-2xl text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                  className="macos-glass macos-row-hover h-9 w-9 inline-flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0"
                 >
-                  <FolderPlus className="w-4 h-4" />
+                  <FolderPlus className="w-4 h-4 opacity-80" />
                 </button>
               )}
 
@@ -370,9 +397,9 @@ const NexusTabDesktop: React.FC = () => {
                   onClick={() => setIsTabDrawerOpen(true)}
                   aria-label={t.tabs.buttonLabel}
                   title={t.tabs.buttonLabel}
-                  className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="macos-glass macos-row-hover h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Layers className="w-3.5 h-3.5 macos-accent-text" />
+                  <Layers className="w-4 h-4 opacity-80" />
                   <span className="hidden 2xl:inline">{t.tabs.buttonLabel}</span>
                 </button>
               )}
@@ -385,20 +412,23 @@ const NexusTabDesktop: React.FC = () => {
                 }}
                 aria-label={t.settings.title}
                 title={t.settings.title}
-                className="macos-glass macos-row-hover p-2.5 rounded-2xl transition-colors cursor-pointer shrink-0"
+                className="macos-glass macos-row-hover h-9 w-9 inline-flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0"
               >
-                <Settings className="w-4 h-4" />
+                <Settings className="w-4 h-4 opacity-80" />
               </button>
             </div>
           </header>
 
           {/* Main Speed Dial Content Area */}
-          <main className="flex-1 flex flex-col items-center justify-start space-y-4 pt-3 pb-0">
+          <main className="flex-1 flex flex-col items-center justify-start space-y-6 pt-4 pb-0">
         {/* Session Crash / Accidental Close Restore Prompt */}
         <SessionRestoreBanner />
 
         {/* Workspaces / Bookmark Groups Switcher */}
-        <div className="w-full px-4">
+        <div
+          style={{ '--stagger-delay': '45ms' } as React.CSSProperties}
+          className="stagger-section-enter w-full px-4"
+        >
           <WorkspaceBar
             onOpenPinModal={(mode, workspace) =>
               setPinModalState({
@@ -413,22 +443,23 @@ const NexusTabDesktop: React.FC = () => {
         {/* Active Workspace Subheader Bar Above Grid */}
         <div
           data-testid="workspace-subheader"
-          className="w-full max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-3"
+          style={{ '--stagger-delay': '85ms' } as React.CSSProperties}
+          className="stagger-section-enter w-full max-w-5xl mx-auto px-4 pt-1 pb-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-end justify-between gap-4"
         >
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+          <div className="flex flex-col gap-1 min-w-0">
             <h2
               data-testid="workspace-subheader-title"
-              className="text-base sm:text-lg font-semibold tracking-tight macos-desktop-text macos-label-shadow truncate inline-flex items-center gap-2"
+              className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] leading-none macos-desktop-text macos-label-shadow truncate inline-flex items-center gap-2"
             >
               {isActiveWorkspaceLocked && (
-                <Lock className="w-4 h-4 shrink-0 opacity-90" aria-hidden="true" />
+                <Lock className="w-4 h-4 shrink-0 opacity-85" aria-hidden="true" />
               )}
               <span>
                 {isTrashWorkspace ? t.workspaces.trashName : activeWorkspace.name}
               </span>
             </h2>
             {!isActiveWorkspaceLocked && (
-              <span className="text-xs macos-desktop-text-muted hidden sm:inline">
+              <span className="text-[11px] font-normal macos-desktop-text-muted opacity-65 hidden sm:inline">
                 {t.speedDial.workspaceSubheaderHint}
               </span>
             )}
@@ -441,7 +472,7 @@ const NexusTabDesktop: React.FC = () => {
                   type="button"
                   data-testid="empty-trash-btn"
                   onClick={emptyTrash}
-                  className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-500 dark:text-rose-400 transition-colors cursor-pointer whitespace-nowrap"
+                  className="macos-row-hover border border-rose-500/35 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium text-rose-400 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{t.workspaces.emptyTrashBtn}</span>
@@ -460,9 +491,9 @@ const NexusTabDesktop: React.FC = () => {
                     setIsImportingBrowser(false);
                   }
                 }}
-                className="macos-glass macos-row-hover inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                className="spatial-glass-pill inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap disabled:opacity-60"
               >
-                <FolderInput className="w-3.5 h-3.5 macos-accent-text" />
+                <FolderInput className="w-3.5 h-3.5 opacity-80" />
                 <span>{t.speedDial.importFromBrowserBtn}</span>
               </button>
 
@@ -475,7 +506,7 @@ const NexusTabDesktop: React.FC = () => {
                     mode: 'add',
                   })
                 }
-                className="macos-accent-bg inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-sm hover:brightness-110 transition-all cursor-pointer whitespace-nowrap"
+                className="macos-accent-bg inline-flex items-center gap-1 h-8 px-4 rounded-full text-xs font-semibold shadow-sm hover:brightness-110 transition-all cursor-pointer whitespace-nowrap"
               >
                 <span>{t.speedDial.addBtn}</span>
               </button>
@@ -488,20 +519,9 @@ const NexusTabDesktop: React.FC = () => {
           <WorkspaceLockScreen workspace={activeWorkspace} />
         ) : (
           <SpeedDialGrid
-            onAddClick={() =>
-              setBookmarkModalState({
-                isOpen: true,
-                mode: 'add',
-              })
-            }
-            onEditBookmark={(bm) =>
-              setBookmarkModalState({
-                isOpen: true,
-                mode: 'edit',
-                initialBookmark: bm,
-              })
-            }
-            onOpenFolder={(folder) => setActiveFolder(folder)}
+            onAddClick={handleOpenAddBookmarkModal}
+            onEditBookmark={handleEditBookmark}
+            onOpenFolder={handleOpenFolder}
             onItemContextMenu={handleItemContextMenu}
           />
         )}
@@ -659,7 +679,7 @@ const NexusTabDesktop: React.FC = () => {
       {!isActiveWorkspaceLocked && (
         <footer
           className={`w-full px-6 text-center text-[11px] macos-desktop-text-muted select-none ${
-            isMessengerDockVisible ? 'pb-24 pt-1' : 'py-3'
+            isMessengerDockVisible ? 'pb-40 pt-1' : 'py-3'
           }`}
         >
           {t.speedDial.dropToFolderHint}

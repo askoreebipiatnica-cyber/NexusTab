@@ -10,6 +10,7 @@ import { getPreferredStreamCandidates, RadioStation } from '../services/radioBro
 export type RadioStateListener = (snapshot: RadioPlaybackSnapshot) => void;
 
 interface ChromeRuntimeLike {
+  id?: string;
   offscreen?: unknown;
   sendMessage?: (
     message: unknown,
@@ -17,10 +18,18 @@ interface ChromeRuntimeLike {
   ) => Promise<unknown> | void;
   onMessage?: {
     addListener: (
-      fn: (message: unknown, sender: unknown, sendResponse: () => void) => void
+      fn: (
+        message: unknown,
+        sender: { id?: string; tab?: unknown } | undefined,
+        sendResponse: () => void
+      ) => void
     ) => void;
     removeListener: (
-      fn: (message: unknown, sender: unknown, sendResponse: () => void) => void
+      fn: (
+        message: unknown,
+        sender: { id?: string; tab?: unknown } | undefined,
+        sendResponse: () => void
+      ) => void
     ) => void;
   };
   lastError?: { message?: string };
@@ -70,6 +79,13 @@ let webRequestSeq = 0;
 let webBroadcast: BroadcastChannel | null = null;
 let listeners = new Set<RadioStateListener>();
 let bridgeBound = false;
+let extensionMessageHandler:
+  | ((
+      message: unknown,
+      sender: { id?: string; tab?: unknown } | undefined,
+      sendResponse: () => void
+    ) => void)
+  | null = null;
 
 function getWebAudio(): HTMLAudioElement | null {
   if (typeof Audio === 'undefined') return null;
@@ -220,9 +236,13 @@ async function playWebStream(
 
 function ensureExtensionListenerBound(): void {
   if (bridgeBound) return;
-  bridgeBound = true;
   const rt = getChromeRuntime();
-  rt?.onMessage?.addListener((message) => {
+  if (!rt?.onMessage?.addListener) return;
+  bridgeBound = true;
+  extensionMessageHandler = (message, sender) => {
+    if (rt.id && sender) {
+      if (sender.id !== rt.id || sender.tab !== undefined) return;
+    }
     if (!message || typeof message !== 'object') return;
     const msg = message as { type?: unknown; state?: unknown };
     if (msg.type === 'NEXUS_RADIO_STATE_CHANGED' && msg.state) {
@@ -230,7 +250,46 @@ function ensureExtensionListenerBound(): void {
       webSnapshot = clean;
       notifyListeners(clean);
     }
-  });
+  };
+  rt.onMessage.addListener(extensionMessageHandler);
+}
+
+/**
+ * Cleanly disposes singleton runtime listeners, BroadcastChannel, and preview audio element.
+ */
+export function disposeRadioAudioClient(): void {
+  const rt = getChromeRuntime();
+  if (extensionMessageHandler && rt?.onMessage?.removeListener) {
+    try {
+      rt.onMessage.removeListener(extensionMessageHandler);
+    } catch {
+      // Ignore runtime teardown errors
+    }
+  }
+  extensionMessageHandler = null;
+  bridgeBound = false;
+
+  if (webBroadcast) {
+    try {
+      webBroadcast.close();
+    } catch {
+      // Ignore channel close errors
+    }
+    webBroadcast = null;
+  }
+
+  if (webAudio) {
+    try {
+      webAudio.pause();
+      webAudio.removeAttribute('src');
+      webAudio.load();
+    } catch {
+      // Ignore audio teardown errors
+    }
+    webAudio = null;
+  }
+
+  listeners.clear();
 }
 
 export async function getRadioPlaybackState(

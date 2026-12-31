@@ -35,6 +35,7 @@
     root.style.backgroundColor = bgColor;
     root.style.setProperty('--bg-wallpaper-color', bgColor);
 
+    var lowerBgImage = bgImage ? bgImage.toLowerCase() : '';
     var isSafeBgImage =
       bgImage &&
       bgImage.length > 0 &&
@@ -44,8 +45,11 @@
       bgImage.indexOf('{') === -1 &&
       bgImage.indexOf('}') === -1 &&
       bgImage.indexOf(';') === -1 &&
-      bgImage.toLowerCase().indexOf('javascript:') === -1 &&
-      bgImage.toLowerCase().indexOf('expression(') === -1;
+      lowerBgImage.indexOf('javascript:') === -1 &&
+      lowerBgImage.indexOf('expression(') === -1 &&
+      lowerBgImage.indexOf('http://') === -1 &&
+      lowerBgImage.indexOf('https://') === -1 &&
+      lowerBgImage.indexOf('//') === -1;
 
     if (isSafeBgImage) {
       root.style.backgroundImage = bgImage;

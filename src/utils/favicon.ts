@@ -7,8 +7,13 @@ import {
 import { isSafeRasterDataUrl } from '../platform/imageUtils';
 import { isChromeExtensionEnv, safeJsonParse } from '../platform/storage';
 import { IconBackdropMode } from '../state/types';
+import {
+  FAVICON_CACHE_TTL_MS,
+  isFaviconCacheEntryFresh,
+  sanitizeCachedFaviconUrl,
+} from './cacheTtl';
 
-const FAVICON_CACHE_STORAGE_KEY = 'nexus_favicon_cache_v2';
+const FAVICON_CACHE_STORAGE_KEY = 'nexus_favicon_cache_v3';
 const MAX_CACHED_FAVICONS = 300;
 const FORBIDDEN_HOST_KEYS: ReadonlySet<string> = new Set([
   '__proto__',
@@ -16,7 +21,12 @@ const FORBIDDEN_HOST_KEYS: ReadonlySet<string> = new Set([
   'prototype',
 ]);
 
-const memoryFaviconCache = new Map<string, string>();
+interface CachedFaviconEntry {
+  url: string;
+  cachedAt: number;
+}
+
+const memoryFaviconCache = new Map<string, CachedFaviconEntry>();
 const sessionLoadedImageUrls = new Set<string>();
 let isCacheHydrated = false;
 
@@ -142,6 +152,7 @@ function hydrateFaviconCacheIfNeeded(): void {
   try {
     try {
       window.localStorage.removeItem('nexus_favicon_cache_v1');
+      window.localStorage.removeItem('nexus_favicon_cache_v2');
     } catch {
       // Ignore cleanup errors
     }
@@ -151,18 +162,36 @@ function hydrateFaviconCacheIfNeeded(): void {
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       return;
     }
-    for (const [host, url] of Object.entries(parsed as Record<string, unknown>)) {
-      if (
-        typeof host === 'string' &&
-        host.length > 0 &&
-        !FORBIDDEN_HOST_KEYS.has(host) &&
-        typeof url === 'string' &&
-        (url.startsWith('https://') ||
-          url.startsWith('http://') ||
-          url.startsWith('chrome-extension://'))
-      ) {
-        memoryFaviconCache.set(host, url);
+    const now = Date.now();
+    let needsPersist = false;
+    for (const [host, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof host !== 'string' || host.length === 0 || FORBIDDEN_HOST_KEYS.has(host)) {
+        continue;
       }
+      if (typeof entry === 'string') {
+        const cleanUrl = sanitizeCachedFaviconUrl(entry);
+        if (cleanUrl) {
+          memoryFaviconCache.set(host, { url: cleanUrl, cachedAt: now });
+          needsPersist = true;
+        }
+        continue;
+      }
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const record = entry as { url?: unknown; cachedAt?: unknown };
+        const cleanUrl = sanitizeCachedFaviconUrl(record.url);
+        const cachedAt =
+          typeof record.cachedAt === 'number' && Number.isFinite(record.cachedAt)
+            ? record.cachedAt
+            : 0;
+        if (cleanUrl && isFaviconCacheEntryFresh(cachedAt, now, FAVICON_CACHE_TTL_MS)) {
+          memoryFaviconCache.set(host, { url: cleanUrl, cachedAt });
+        } else {
+          needsPersist = true;
+        }
+      }
+    }
+    if (needsPersist) {
+      persistFaviconCache();
     }
   } catch {
     // Ignore storage read errors
@@ -172,14 +201,17 @@ function hydrateFaviconCacheIfNeeded(): void {
 function persistFaviconCache(): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    const entries = Array.from(memoryFaviconCache.entries()).slice(
-      -MAX_CACHED_FAVICONS
-    );
-    const obj: Record<string, string> = {};
-    for (const [host, url] of entries) {
-      if (!FORBIDDEN_HOST_KEYS.has(host)) {
-        obj[host] = url;
-      }
+    const now = Date.now();
+    const entries = Array.from(memoryFaviconCache.entries())
+      .filter(
+        ([host, entry]) =>
+          !FORBIDDEN_HOST_KEYS.has(host) &&
+          isFaviconCacheEntryFresh(entry.cachedAt, now, FAVICON_CACHE_TTL_MS)
+      )
+      .slice(-MAX_CACHED_FAVICONS);
+    const obj: Record<string, CachedFaviconEntry> = {};
+    for (const [host, entry] of entries) {
+      obj[host] = entry;
     }
     window.localStorage.setItem(FAVICON_CACHE_STORAGE_KEY, JSON.stringify(obj));
   } catch {
@@ -188,14 +220,22 @@ function persistFaviconCache(): void {
 }
 
 /**
- * Retrieve cached working favicon URL for a hostname if previously verified.
+ * Retrieve cached working favicon URL for a hostname if previously verified
+ * and still within the 7-day TTL window.
  */
 export function getCachedFaviconUrl(hostname: string): string | null {
   if (!hostname) return null;
   const cleanHost = hostname.toLowerCase();
   if (FORBIDDEN_HOST_KEYS.has(cleanHost)) return null;
   hydrateFaviconCacheIfNeeded();
-  return memoryFaviconCache.get(cleanHost) ?? null;
+  const entry = memoryFaviconCache.get(cleanHost);
+  if (!entry) return null;
+  if (!isFaviconCacheEntryFresh(entry.cachedAt, Date.now(), FAVICON_CACHE_TTL_MS)) {
+    memoryFaviconCache.delete(cleanHost);
+    persistFaviconCache();
+    return null;
+  }
+  return entry.url;
 }
 
 /**
@@ -205,31 +245,34 @@ export function getCachedFaviconUrl(hostname: string): string | null {
 export function setCachedFaviconUrl(hostname: string, workingUrl: string): void {
   const cleanHost = hostname.trim().toLowerCase();
   if (!cleanHost || FORBIDDEN_HOST_KEYS.has(cleanHost) || !workingUrl) return;
+  const safeUrl = sanitizeCachedFaviconUrl(workingUrl);
+  if (!safeUrl) {
+    return;
+  }
+  // Reject legacy low-res Google S2 sz=128 or broken Yandex v2 URLs from being pinned in cache
   if (
-    !workingUrl.startsWith('https://') &&
-    !workingUrl.startsWith('http://') &&
-    !workingUrl.startsWith('chrome-extension://')
+    safeUrl.includes('www.google.com/s2/favicons') &&
+    safeUrl.includes('sz=128')
   ) {
     return;
   }
-  // Reject legacy low-res Google S2 sz=128 or broken Yandex v2 URLs from being pinned in v2 cache
-  if (
-    workingUrl.includes('www.google.com/s2/favicons') &&
-    workingUrl.includes('sz=128')
-  ) {
-    return;
-  }
-  if (workingUrl.includes('favicon.yandex.net/favicon/v2/')) {
+  if (safeUrl.includes('favicon.yandex.net/favicon/v2/')) {
     return;
   }
   hydrateFaviconCacheIfNeeded();
-  if (memoryFaviconCache.get(cleanHost) === workingUrl) {
+  const now = Date.now();
+  const existing = memoryFaviconCache.get(cleanHost);
+  if (
+    existing &&
+    existing.url === safeUrl &&
+    isFaviconCacheEntryFresh(existing.cachedAt, now, FAVICON_CACHE_TTL_MS)
+  ) {
     return;
   }
   if (memoryFaviconCache.has(cleanHost)) {
     memoryFaviconCache.delete(cleanHost);
   }
-  memoryFaviconCache.set(cleanHost, workingUrl);
+  memoryFaviconCache.set(cleanHost, { url: safeUrl, cachedAt: now });
   if (memoryFaviconCache.size > MAX_CACHED_FAVICONS) {
     const firstKey = memoryFaviconCache.keys().next().value;
     if (firstKey) {
@@ -237,6 +280,221 @@ export function setCachedFaviconUrl(hostname: string, workingUrl: string): void 
     }
   }
   persistFaviconCache();
+}
+
+/**
+ * Evict a stale or low-resolution cached favicon URL so future loads probe fresh HD sources.
+ */
+export function evictCachedFaviconUrl(hostname: string, badUrl?: string): void {
+  const cleanHost = hostname.trim().toLowerCase();
+  if (!cleanHost || FORBIDDEN_HOST_KEYS.has(cleanHost)) return;
+  hydrateFaviconCacheIfNeeded();
+  const current = memoryFaviconCache.get(cleanHost);
+  if (!current) return;
+  if (badUrl && current.url !== badUrl) return;
+  memoryFaviconCache.delete(cleanHost);
+  persistFaviconCache();
+}
+
+/**
+ * Only persist genuinely high-resolution icons from reliable HD sources so a
+ * temporary low-res fallback (chrome-ext _favicon, ddg .ico, origin .ico) can
+ * never permanently turn a crisp site icon into a pixelated blob.
+ */
+export function shouldCacheResolvedFavicon(params: {
+  url: string;
+  kind?: FaviconCascadeSource['kind'];
+  naturalWidth: number;
+  naturalHeight: number;
+}): boolean {
+  const { url, kind, naturalWidth, naturalHeight } = params;
+  if (!url || naturalWidth < 128 || naturalHeight < 128) {
+    return false;
+  }
+  if (
+    kind === 'custom' ||
+    kind === 'chrome-ext' ||
+    kind === 'ddg' ||
+    kind === 'origin-ico' ||
+    kind === 'yandex'
+  ) {
+    return false;
+  }
+  if (
+    url.includes('chrome-extension://') ||
+    url.includes('icons.duckduckgo.com/') ||
+    url.includes('favicon.yandex.net/favicon/v2/')
+  ) {
+    return false;
+  }
+  if (url.includes('www.google.com/s2/favicons') && url.includes('sz=128')) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Clamp rendered CSS pixel size for low/mid-resolution raster favicons so they
+ * remain crisp and dignified instead of being stretched into blurry pixels.
+ * Returns null when the source image has crisp HD resolution (>= 96px).
+ */
+export function computeOptimalIconRenderSize(params: {
+  naturalWidth: number;
+  naturalHeight: number;
+  containerPx: number;
+}): { maxWidth: number; maxHeight: number } | null {
+  const { naturalWidth, naturalHeight, containerPx } = params;
+  if (
+    !Number.isFinite(naturalWidth) ||
+    !Number.isFinite(naturalHeight) ||
+    naturalWidth <= 0 ||
+    naturalHeight <= 0
+  ) {
+    return null;
+  }
+  const minDim = Math.min(naturalWidth, naturalHeight);
+  if (minDim >= 96) {
+    return null;
+  }
+  if (minDim >= 64) {
+    const cap = Math.min(Math.round(containerPx * 0.78), minDim);
+    return { maxWidth: cap, maxHeight: cap };
+  }
+  // Small classic favicons (16..48px): never upscale past ~1.25x native (clamped 20..44px)
+  const cap = Math.max(20, Math.min(44, Math.round(minDim * 1.25)));
+  return { maxWidth: cap, maxHeight: cap };
+}
+
+/**
+ * Safely strip a uniform solid white/off-white square padding background into a
+ * crisp transparent PNG data URL using a 4-corner flood fill on CORS-clean images.
+ * Returns null if the image is CORS-tainted, non-white, or already transparent.
+ */
+export function stripUniformWhiteBackgroundToPng(
+  img: HTMLImageElement
+): string | null {
+  if (typeof document === 'undefined') return null;
+  const nw = img?.naturalWidth ?? 0;
+  const nh = img?.naturalHeight ?? 0;
+  if (nw < 32 || nh < 32) return null;
+
+  try {
+    const maxDim = 256;
+    const scale = Math.min(1, maxDim / Math.max(nw, nh));
+    const w = Math.max(1, Math.round(nw * scale));
+    const h = Math.max(1, Math.round(nh * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const imageData = ctx.getImageData(0, 0, w, h);
+    const data = imageData.data;
+
+    const isNearWhite = (idx: number): boolean => {
+      const a = data[idx + 3];
+      if (a < 235) return false;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      return r >= 242 && g >= 242 && b >= 242 && maxC - minC <= 12;
+    };
+
+    const corners: Array<[number, number]> = [
+      [1, 1],
+      [w - 2, 1],
+      [1, h - 2],
+      [w - 2, h - 2],
+    ];
+    for (const [cx, cy] of corners) {
+      if (!isNearWhite((cy * w + cx) * 4)) {
+        return null;
+      }
+    }
+
+    // BFS flood fill from all 4 outer edges through uniform near-white background pixels
+    const total = w * h;
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let head = 0;
+    let tail = 0;
+
+    const trySeed = (x: number, y: number) => {
+      const p = y * w + x;
+      if (visited[p]) return;
+      if (isNearWhite(p * 4)) {
+        visited[p] = 1;
+        queue[tail++] = p;
+      }
+    };
+
+    for (let x = 0; x < w; x += 1) {
+      trySeed(x, 0);
+      trySeed(x, h - 1);
+    }
+    for (let y = 0; y < h; y += 1) {
+      trySeed(0, y);
+      trySeed(w - 1, y);
+    }
+
+    while (head < tail) {
+      const p = queue[head++];
+      const x = p % w;
+      const y = (p - x) / w;
+      data[p * 4 + 3] = 0;
+
+      if (x > 0) trySeed(x - 1, y);
+      if (x + 1 < w) trySeed(x + 1, y);
+      if (y > 0) trySeed(x, y - 1);
+      if (y + 1 < h) trySeed(x, y + 1);
+    }
+
+    // Guard against blank icons or erasing solid icons
+    let opaqueRemaining = 0;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] >= 128) opaqueRemaining += 1;
+    }
+    const fgRatio = opaqueRemaining / total;
+    if (fgRatio < 0.06 || fgRatio > 0.88) {
+      return null;
+    }
+
+    // Gentle 1px edge anti-aliasing for bright fringe pixels bordering transparent bg
+    for (let y = 1; y < h - 1; y += 1) {
+      for (let x = 1; x < w - 1; x += 1) {
+        const p = y * w + x;
+        if (visited[p]) continue;
+        const idx = p * 4;
+        const a = data[idx + 3];
+        if (a < 180) continue;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const brightness = (r + g + b) / 3;
+        if (brightness < 228) continue;
+        const hasBgNeighbor =
+          visited[p - 1] || visited[p + 1] || visited[p - w] || visited[p + w];
+        if (hasBgNeighbor) {
+          const factor = Math.max(0.18, (255 - brightness) / 32);
+          data[idx + 3] = Math.round(a * factor);
+        }
+      }
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
+  }
 }
 
 export function markFaviconImageLoadedInSession(src: string): void {

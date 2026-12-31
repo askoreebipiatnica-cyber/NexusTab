@@ -10,7 +10,7 @@
     Local new-tab start page extension for Chromium-based browsers featuring visual bookmarks, collision-aware widgets, and a web messenger dock.
   </p>
   <p>
-    <a href="https://github.com/askoreebipiatnica-cyber/NexusTab/releases/latest"><img src="https://img.shields.io/badge/Release-v1.6.1-0EA5E9?style=flat-square" alt="Release v1.6.1" /></a>
+    <a href="https://github.com/askoreebipiatnica-cyber/NexusTab/releases/latest"><img src="https://img.shields.io/badge/Release-v1.7.0-0EA5E9?style=flat-square" alt="Release v1.7.0" /></a>
     <img src="https://img.shields.io/badge/Manifest-V3-2563EB?style=flat-square" alt="Manifest V3" />
     <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square" alt="TypeScript" />
     <img src="https://img.shields.io/badge/React-19-087EA4?style=flat-square" alt="React" />

@@ -1,6 +1,34 @@
-# Nexus Tab v1.6.1 — Release Notes
+# Nexus Tab 1.7.0 — Release Notes
 
 ---
+
+## 🇷🇺 Русский
+
+### Что нового в 1.7.0
+- **Улучшен дизайн и анимации:** убраны лишние рамки иконок, добавлены адаптивное свечение при наведении, пружинная физика, скользящий индикатор вкладок, увеличение macOS Dock, каскадное появление и табличные цифры для часов и погоды во всех темах.
+- **Исправлены ошибки VideoLoader (Instagram):** корректная обработка любых ссылок Instagram (`/reel/`, `/reels/`, `/p/`, `/tv/`, с параметрами `?igsh=...`), проверка `Content-Type` и сохранение видео строго в `.mp4` вместо `.txt`.
+- **Безопасность и быстродействие:** строгий MV3 CSP, минимальные права, валидация URL, кэширование с TTL для погоды и фавиконок, 0 секретов и уязвимостей.
+
+### Установка / Обновление
+1. Скачайте **`nexus-tab-1.7.0.zip`** из раздела **Assets** ниже и распакуйте архив.
+2. Откройте `chrome://extensions`, включите **Режим разработчика** и обновите / загрузите распакованное расширение.
+
+---
+
+## 🇬🇧 English
+
+### What's New in 1.7.0
+- **UI & Motion Upgrades:** frameless squircle icons with dynamic hover ambient glow, spring physics animations, sliding pill tab indicator, macOS Dock magnification, staggered entrances, and tabular numerals for clock & weather across all themes.
+- **VideoLoader (Instagram) Fix:** normalized all Instagram URL formats (`/reel/`, `/reels/`, `/p/`, `/tv/`, `?igsh=...`), added strict HTTP status & `Content-Type` validation, and enforced safe `.mp4` video downloads instead of `.txt`.
+- **Security & Performance:** strict MV3 CSP, least-privilege permissions, URL validation, TTL caching for weather & favicons, zero secrets or vulnerabilities.
+
+### Install / Update
+1. Download **`nexus-tab-1.7.0.zip`** from **Assets** below and extract it.
+2. Open `chrome://extensions`, enable **Developer mode**, and load or reload the unpacked folder.
+
+---
+
+## Previous Release — v1.6.1
 
 ## 🇷🇺 Русский
 

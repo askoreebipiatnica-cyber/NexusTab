@@ -4,11 +4,13 @@ import { useApp } from '../state/AppContext';
 import { convertCurrencyAmount, resolveCurrencyCrossRate } from '../state/domain';
 import { loadLocalCache, saveLocalCache } from '../platform/storage';
 import { formatText, getIntlLocaleForLanguage } from '../i18n';
+import { isCurrencyCacheFresh } from '../utils/cacheTtl';
 
 interface CachedRatesPayload {
   base: string;
   rates: Record<string, number>;
   updatedAt: string;
+  timestamp?: number;
 }
 
 const CURRENCY_FETCH_TIMEOUT_MS = 8000;
@@ -134,6 +136,7 @@ export const CurrencyWidget: React.FC = () => {
         base: currency.baseCurrency,
         rates: mergedRates,
         updatedAt: nowStr,
+        timestamp: Date.now(),
       };
       setPayload(nextPayload);
       saveLocalCache('currency_v1', nextPayload);
@@ -150,16 +153,39 @@ export const CurrencyWidget: React.FC = () => {
   }, [currency.baseCurrency, language, strictOfflineMode]);
 
   useEffect(() => {
-    fetchRates();
-    const timer = setInterval(
-      fetchRates,
-      Math.max(5, refreshIntervalMinutes) * 60 * 1000
-    );
+    const ttlMs = Math.max(5, refreshIntervalMinutes) * 60 * 1000;
+    const cached = loadLocalCache<CachedRatesPayload>('currency_v1');
+    const freshness = isCurrencyCacheFresh(cached, {
+      baseCurrency: currency.baseCurrency,
+      ttlMs,
+    });
+
+    let initialTimer: number | null = null;
+    let recurringTimer: number | null = null;
+
+    if (freshness.fresh && cached) {
+      setPayload(cached);
+      setIsCached(strictOfflineMode);
+      setLoading(false);
+      initialTimer = window.setTimeout(() => {
+        void fetchRates();
+        recurringTimer = window.setInterval(() => {
+          void fetchRates();
+        }, ttlMs);
+      }, freshness.remainingMs);
+    } else {
+      void fetchRates();
+      recurringTimer = window.setInterval(() => {
+        void fetchRates();
+      }, ttlMs);
+    }
+
     return () => {
-      clearInterval(timer);
+      if (initialTimer !== null) window.clearTimeout(initialTimer);
+      if (recurringTimer !== null) window.clearInterval(recurringTimer);
       abortControllerRef.current?.abort();
     };
-  }, [fetchRates, refreshIntervalMinutes]);
+  }, [currency.baseCurrency, fetchRates, refreshIntervalMinutes, strictOfflineMode]);
 
   const parsedAmount = parseFloat(amount);
   const numericAmount = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : 0;

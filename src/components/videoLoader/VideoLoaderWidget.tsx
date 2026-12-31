@@ -26,6 +26,7 @@ import {
 import {
   cancelVideoLoaderDownload,
   clearVideoLoaderHistory,
+  ensureVideoLoaderPermissions,
   getVideoLoaderStatus,
   isVideoLoaderExtensionRuntime,
   pauseVideoLoaderDownload,
@@ -133,6 +134,7 @@ function isSameStatusSnapshot(
     prev.platform === next.platform &&
     prev.downloadId === next.downloadId &&
     prev.errorCode === next.errorCode &&
+    prev.errorDetail === next.errorDetail &&
     prev.resolvedDownloadDir === next.resolvedDownloadDir &&
     prev.helperUp === next.helperUp &&
     prev.history.length === next.history.length &&
@@ -324,7 +326,11 @@ export const VideoLoaderWidget: React.FC = () => {
   }, [isOpen, settingsOpen]);
 
   const errorMessage = useCallback(
-    (code: VideoDownloadErrorCode | null): string => {
+    (code: VideoDownloadErrorCode | null, detail?: string): string => {
+      const cleanDetail =
+        typeof detail === 'string' && detail.trim().length > 0 && detail.trim().length <= 36
+          ? detail.trim()
+          : '';
       switch (code) {
         case 'BAD_URL':
           return t.videoLoader.errBadUrl;
@@ -332,6 +338,14 @@ export const VideoLoaderWidget: React.FC = () => {
           return t.videoLoader.errPlaylist;
         case 'NO_DIRECT_FILE':
           return t.videoLoader.errNoDirect;
+        case 'INSTAGRAM_ACCESS_DENIED':
+          return cleanDetail
+            ? `${t.videoLoader.errInstagramBlocked} (${cleanDetail})`
+            : t.videoLoader.errInstagramBlocked;
+        case 'INVALID_MEDIA_TYPE':
+          return cleanDetail
+            ? `${t.videoLoader.errInvalidMedia} (${cleanDetail})`
+            : t.videoLoader.errInvalidMedia;
         case 'SITE_TIMEOUT':
           return t.videoLoader.errTimeout;
         case 'HELPER_FAILED':
@@ -377,6 +391,20 @@ export const VideoLoaderWidget: React.FC = () => {
         updatedAt: Date.now(),
       }));
       try {
+        // Request optional Least-Privilege permissions (downloads + platform host origins)
+        // directly inside the user activation gesture before async IndexedDB reads.
+        const permissionsGranted = await ensureVideoLoaderPermissions(target, true);
+        if (!permissionsGranted) {
+          setStatus((prev) => ({
+            ...prev,
+            phase: 'idle',
+            progress: 0,
+            errorCode: 'CANCELLED',
+            updatedAt: Date.now(),
+          }));
+          return;
+        }
+
         // 1. If the user selected a custom OS folder via Explorer (File System Access API),
         // stream directly into that exact directory — 100% independent of browser Downloads.
         const customDirHandle = await loadSavedDownloadDirectory();
@@ -487,6 +515,27 @@ export const VideoLoaderWidget: React.FC = () => {
                 bytesReceived: 0,
                 totalBytes: 0,
                 errorCode: 'CANCELLED',
+                updatedAt: Date.now(),
+              }));
+              return;
+            }
+            const errMsg =
+              streamErr instanceof Error ? streamErr.message : String(streamErr ?? '');
+            if (errMsg.startsWith('invalid-media-type:') || /^http-[45]\d\d$/i.test(errMsg)) {
+              const detail = errMsg.startsWith('invalid-media-type:')
+                ? errMsg.slice('invalid-media-type:'.length)
+                : errMsg.toUpperCase().replace('-', ' ');
+              const isIgDenied =
+                resolved.platform === 'instagram' && /^http-(?:401|403|429)$/i.test(errMsg);
+              setStatus((prev) => ({
+                ...prev,
+                phase: 'error',
+                progress: 0,
+                bytesReceived: 0,
+                totalBytes: 0,
+                downloadId: null,
+                errorCode: isIgDenied ? 'INSTAGRAM_ACCESS_DENIED' : 'INVALID_MEDIA_TYPE',
+                errorDetail: detail,
                 updatedAt: Date.now(),
               }));
               return;
@@ -769,7 +818,7 @@ export const VideoLoaderWidget: React.FC = () => {
           : t.videoLoader.subtitleCompletedSimple;
       }
       case 'error':
-        return errorMessage(status.errorCode) || t.videoLoader.statusError;
+        return errorMessage(status.errorCode, status.errorDetail) || t.videoLoader.statusError;
       default:
         return t.videoLoader.subtitleReady;
     }
@@ -1279,6 +1328,7 @@ export const VideoLoaderWidget: React.FC = () => {
         type="button"
         data-testid="videoloader-toggle-button"
         data-videoloader-open={isOpen ? 'true' : 'false'}
+        data-capsule-active={isOpen || isBusy || isCompleted ? 'true' : 'false'}
         aria-expanded={isOpen}
         aria-label={t.videoLoader.buttonAria}
         onPointerDown={handlePointerDown}
@@ -1290,23 +1340,15 @@ export const VideoLoaderWidget: React.FC = () => {
           setIsOpen((prev) => !prev);
           setSettingsOpen(false);
         }}
-        style={{
-          backgroundColor:
-            isOpen || isBusy || isCompleted
-              ? accentTokens.accentSoft
-              : 'var(--surface-card)',
-          borderColor:
-            isOpen || isBusy || isCompleted
-              ? accentTokens.accent
-              : 'var(--border-subtle)',
-          color: 'var(--text-primary)',
-          boxShadow: 'var(--panel-shadow)',
-          backdropFilter: 'blur(22px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-          cursor: isDragging ? 'grabbing' : !isPinned ? 'grab' : 'pointer',
-          touchAction: 'none',
-        }}
-        className="h-11 px-3.5 rounded-[18px] border inline-flex items-center gap-2 text-xs font-semibold tracking-tight transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[var(--accent)] whitespace-nowrap"
+        style={
+          {
+            '--capsule-active-accent': accentTokens.accent,
+            '--capsule-active-bg': accentTokens.accentSoft,
+            cursor: isDragging ? 'grabbing' : !isPinned ? 'grab' : 'pointer',
+            touchAction: 'none',
+          } as React.CSSProperties
+        }
+        className="glass-noise-capsule h-11 px-4 rounded-full inline-flex items-center gap-2 text-xs font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-[var(--accent)] whitespace-nowrap"
       >
         {isBusy && (
           <span

@@ -495,9 +495,12 @@ test('10-theme registry, accent color tokens, desktop contrast adaptation, and J
 import {
   buildFaviconCascade,
   classifyFaviconDisplay,
+  computeOptimalIconRenderSize,
+  evictCachedFaviconUrl,
   extractCleanHostname,
   normalizeBookmarkUrlInput,
   resolveSiteIconPresentation,
+  shouldCacheResolvedFavicon,
   suggestTitleFromUrl,
 } from '../utils/favicon';
 import { computeDefaultSearchBarWidth } from './layoutCollision';
@@ -1862,8 +1865,10 @@ test('manifest.json complies with MV3 permissions, icons, and contains zero stat
     assert.ok(manifest.permissions.includes(perm), `Missing MV3 permission: ${perm}`);
   }
   assert.ok(manifest.optional_permissions.includes('bookmarks'));
+  assert.ok(manifest.optional_permissions.includes('downloads'));
   assert.ok(manifest.host_permissions.includes('https://api.open-meteo.com/*'));
-  assert.ok(manifest.host_permissions.includes('https://www.google.com/*'));
+  assert.equal(manifest.host_permissions.includes('https://www.google.com/*'), false);
+  assert.equal(manifest.host_permissions.includes('https://icons.duckduckgo.com/*'), false);
   for (const size of ['16', '32', '48', '128']) {
     assert.equal(manifest.icons[size], `extension/icons/icon-${size}.png`);
   }
@@ -3142,7 +3147,7 @@ test('moveSpeedDialItemToWorkspace moves bookmarks and folders across workspaces
     'utf8'
   );
   assert.ok(gridSrc.includes('setDraggingSpeedDialItemId'));
-  assert.ok(gridSrc.includes('220ms cubic-bezier(0.22, 1, 0.36, 1)'));
+  assert.ok(gridSrc.includes('var(--spring-flip'));
   assert.ok(gridSrc.includes('FOLDER_MERGE_DWELL_MS'));
   assert.ok(gridSrc.includes('commitWorkspaceItemsOrder'));
   assert.ok(gridSrc.includes("e.key === 'Escape'"));
@@ -5302,7 +5307,14 @@ test('Nexus Radio: API failover, URL safety, 96h cache, favorites persistence, M
   );
   assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
   assert.equal(manifest.host_permissions.includes('*://*/*'), false);
-  assert.equal(manifest.optional_host_permissions?.length ?? 0, 0);
+  assert.equal(
+    (manifest.optional_host_permissions ?? []).includes('<all_urls>'),
+    false
+  );
+  assert.equal(
+    (manifest.optional_host_permissions ?? []).includes('*://*/*'),
+    false
+  );
   assert.equal(
     RADIO_FALLBACK_SERVERS.includes('nl1.api.radio-browser.info'),
     false
@@ -5978,22 +5990,29 @@ test('VideoLoader parser, controller, storage sanitization, i18n, and manifest b
   assert.equal(vlWidgetSrc.includes('videoloader-pin-toggle'), false);
   assert.equal(vlWidgetSrc.includes('helperOptional'), false);
 
-  // 8. manifest.json includes downloads + explicit video hosts without wildcards
+  // 8. manifest.json applies strict Least Privilege: downloads + video hosts + localhost:8765 are optional
   const manifest = JSON.parse(
     fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf-8')
   ) as {
     permissions: string[];
+    optional_permissions?: string[];
     host_permissions: string[];
+    optional_host_permissions?: string[];
     content_security_policy: { extension_pages: string };
   };
-  assert.ok(manifest.permissions.includes('downloads'));
-  assert.ok(manifest.host_permissions.includes('https://www.tiktok.com/*'));
-  assert.ok(manifest.host_permissions.includes('https://www.instagram.com/*'));
-  assert.ok(manifest.host_permissions.includes('https://www.youtube.com/*'));
-  assert.ok(manifest.host_permissions.includes('https://suno.com/*'));
-  assert.ok(manifest.host_permissions.includes('http://127.0.0.1/*'));
+  assert.equal(manifest.permissions.includes('downloads'), false);
+  assert.ok((manifest.optional_permissions ?? []).includes('downloads'));
+  const optHosts = manifest.optional_host_permissions ?? [];
+  assert.ok(optHosts.includes('https://www.tiktok.com/*'));
+  assert.ok(optHosts.includes('https://www.instagram.com/*'));
+  assert.ok(optHosts.includes('https://www.youtube.com/*'));
+  assert.ok(optHosts.includes('https://suno.com/*'));
+  assert.ok(optHosts.includes('http://127.0.0.1:8765/*'));
+  assert.equal(manifest.host_permissions.includes('http://127.0.0.1/*'), false);
   assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
   assert.equal(manifest.host_permissions.includes('*://*/*'), false);
+  assert.equal(optHosts.includes('<all_urls>'), false);
+  assert.equal(optHosts.includes('*://*/*'), false);
   assert.equal(
     manifest.content_security_policy.extension_pages,
     "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
@@ -6704,4 +6723,134 @@ test('VideoLoader ring never blinks back to 0% during link checking or direct-fo
   assert.ok(widgetSrc.includes('shouldAcceptVideoStatusUpdate('));
   assert.ok(widgetSrc.includes('if (localFlowActiveRef.current) return;'));
 });
+
+test('Favicon HD v3 cache prevents pixelation, evicts stale URLs, clamps low-res upscaling, and renders crisp boxShadow without drop-shadow blur', () => {
+  // 1. Only >= 128px reliable HD providers may enter persistent cache
+  assert.equal(
+    shouldCacheResolvedFavicon({
+      url: 'https://www.google.com/s2/favicons?domain=example.com&sz=256',
+      kind: 'google',
+      naturalWidth: 256,
+      naturalHeight: 256,
+    }),
+    true
+  );
+  assert.equal(
+    shouldCacheResolvedFavicon({
+      url: 'https://example.com/apple-touch-icon.png',
+      kind: 'apple-touch-icon',
+      naturalWidth: 180,
+      naturalHeight: 180,
+    }),
+    true
+  );
+  assert.equal(
+    shouldCacheResolvedFavicon({
+      url: 'https://www.google.com/s2/favicons?domain=example.com&sz=256',
+      kind: 'google',
+      naturalWidth: 64,
+      naturalHeight: 64,
+    }),
+    false
+  );
+  assert.equal(
+    shouldCacheResolvedFavicon({
+      url: 'chrome-extension://abc/_favicon/?pageUrl=https://example.com&size=128',
+      kind: 'chrome-ext',
+      naturalWidth: 128,
+      naturalHeight: 128,
+    }),
+    false
+  );
+  assert.equal(
+    shouldCacheResolvedFavicon({
+      url: 'https://icons.duckduckgo.com/ip3/example.com.ico',
+      kind: 'ddg',
+      naturalWidth: 128,
+      naturalHeight: 128,
+    }),
+    false
+  );
+  assert.equal(
+    shouldCacheResolvedFavicon({
+      url: 'https://example.com/favicon.ico',
+      kind: 'origin-ico',
+      naturalWidth: 128,
+      naturalHeight: 128,
+    }),
+    false
+  );
+
+  // 2. Evicting a poisoned cached URL clears it cleanly without deleting a different newer URL
+  setCachedFaviconUrl(
+    'evict-check.example',
+    'https://evict-check.example/apple-touch-icon.png'
+  );
+  assert.equal(
+    getCachedFaviconUrl('evict-check.example'),
+    'https://evict-check.example/apple-touch-icon.png'
+  );
+  evictCachedFaviconUrl('evict-check.example', 'https://other.example/icon.png');
+  assert.equal(
+    getCachedFaviconUrl('evict-check.example'),
+    'https://evict-check.example/apple-touch-icon.png'
+  );
+  evictCachedFaviconUrl(
+    'evict-check.example',
+    'https://evict-check.example/apple-touch-icon.png'
+  );
+  assert.equal(getCachedFaviconUrl('evict-check.example'), null);
+
+  // 3. Low/mid-res upscaling caps prevent blurry pixelated squares
+  assert.equal(
+    computeOptimalIconRenderSize({
+      naturalWidth: 180,
+      naturalHeight: 180,
+      containerPx: 72,
+    }),
+    null
+  );
+  const cap64 = computeOptimalIconRenderSize({
+    naturalWidth: 64,
+    naturalHeight: 64,
+    containerPx: 72,
+  });
+  assert.ok(cap64 && cap64.maxWidth <= 64 && cap64.maxHeight <= 64);
+  const cap32 = computeOptimalIconRenderSize({
+    naturalWidth: 32,
+    naturalHeight: 32,
+    containerPx: 72,
+  });
+  assert.ok(cap32 && cap32.maxWidth <= 40 && cap32.maxHeight <= 40);
+  const cap16 = computeOptimalIconRenderSize({
+    naturalWidth: 16,
+    naturalHeight: 16,
+    containerPx: 72,
+  });
+  assert.ok(cap16 && cap16.maxWidth === 20 && cap16.maxHeight === 20);
+
+  // 4. SiteFavicon source enforces HD_MIN_DIMENSION = 96, uniform-icon-squircle (no blurry drop-shadow), and PNG white-bg cleanup
+  const faviconSrc = fs.readFileSync('src/components/speeddial/SiteFavicon.tsx', 'utf8');
+  assert.ok(faviconSrc.includes('const HD_MIN_DIMENSION = 96;'));
+  assert.ok(faviconSrc.includes('stripUniformWhiteBackgroundToPng('));
+  assert.ok(faviconSrc.includes('shouldCacheResolvedFavicon('));
+  assert.ok(faviconSrc.includes('evictCachedFaviconUrl('));
+  assert.ok(!faviconSrc.includes("filter: 'drop-shadow("));
+  assert.ok(faviconSrc.includes('useSpatialGlassBacking'));
+  assert.ok(faviconSrc.includes('uniform-icon-squircle'));
+
+  // 5. Cache key upgraded to v3, spatial glass & uniform squircle tokens defined
+  const faviconUtilSrc = fs.readFileSync('src/utils/favicon.ts', 'utf8');
+  assert.ok(faviconUtilSrc.includes("FAVICON_CACHE_STORAGE_KEY = 'nexus_favicon_cache_v3'"));
+  const macosCssSrc = fs.readFileSync('src/styles/macos.css', 'utf8');
+  assert.ok(macosCssSrc.includes('--spatial-glass-bg:'));
+  assert.ok(macosCssSrc.includes('--spatial-glass-sheen:'));
+  assert.ok(macosCssSrc.includes('--spatial-glass-border:'));
+  assert.ok(macosCssSrc.includes('--icon-squircle-bg:'));
+  assert.ok(macosCssSrc.includes('--icon-squircle-ring:'));
+  assert.ok(macosCssSrc.includes('--icon-squircle-shadow:'));
+  assert.ok(macosCssSrc.includes('box-shadow: var(--icon-squircle-shadow);'));
+  assert.ok(macosCssSrc.includes('html:not(.dark)'));
+});
+
 

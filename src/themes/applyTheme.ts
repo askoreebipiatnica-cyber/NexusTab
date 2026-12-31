@@ -44,6 +44,82 @@ const WALLPAPER_BASE_HEX: Record<string, { hex: string; contrast: 'light' | 'dar
   'cupertino-slate': { hex: '#18181b', contrast: 'dark' },
 };
 
+interface AuroraPalette {
+  a: string;
+  b: string;
+  c: string;
+  opacity: number;
+}
+
+const THEME_AURORA_MAP: Record<ThemeDefinition['id'], AuroraPalette> = {
+  'macos-light': {
+    a: 'rgba(125, 211, 252, 0.42)',
+    b: 'rgba(196, 181, 253, 0.34)',
+    c: 'rgba(167, 243, 208, 0.28)',
+    opacity: 0.72,
+  },
+  'macos-dark': {
+    a: 'rgba(56, 189, 248, 0.28)',
+    b: 'rgba(99, 102, 241, 0.32)',
+    c: 'rgba(129, 140, 248, 0.20)',
+    opacity: 0.75,
+  },
+  'amoled-obsidian': {
+    a: 'rgba(56, 189, 248, 0.12)',
+    b: 'rgba(99, 102, 241, 0.10)',
+    c: 'rgba(148, 163, 184, 0.06)',
+    opacity: 0.65,
+  },
+  'nordic-frost': {
+    a: 'rgba(136, 192, 208, 0.26)',
+    b: 'rgba(143, 188, 187, 0.20)',
+    c: 'rgba(129, 161, 193, 0.22)',
+    opacity: 0.70,
+  },
+  'sonoma-dusk': {
+    a: 'rgba(251, 146, 60, 0.28)',
+    b: 'rgba(244, 63, 94, 0.22)',
+    c: 'rgba(168, 85, 247, 0.18)',
+    opacity: 0.72,
+  },
+  evergreen: {
+    a: 'rgba(16, 185, 129, 0.24)',
+    b: 'rgba(20, 184, 166, 0.18)',
+    c: 'rgba(52, 211, 153, 0.14)',
+    opacity: 0.70,
+  },
+  'midnight-indigo': {
+    a: 'rgba(99, 102, 241, 0.28)',
+    b: 'rgba(139, 92, 246, 0.22)',
+    c: 'rgba(56, 189, 248, 0.18)',
+    opacity: 0.74,
+  },
+  'warm-paper': {
+    a: 'rgba(251, 191, 36, 0.22)',
+    b: 'rgba(200, 90, 50, 0.14)',
+    c: 'rgba(214, 190, 158, 0.26)',
+    opacity: 0.68,
+  },
+  'graphite-mono': {
+    a: 'rgba(212, 212, 216, 0.14)',
+    b: 'rgba(113, 113, 122, 0.16)',
+    c: 'rgba(161, 161, 170, 0.10)',
+    opacity: 0.66,
+  },
+};
+
+const WALLPAPER_TO_THEME_ID: Record<string, ThemeDefinition['id']> = {
+  'sequoia-twilight': 'macos-dark',
+  'sequoia-day': 'macos-light',
+  'amoled-obsidian': 'amoled-obsidian',
+  'nordic-frost': 'nordic-frost',
+  'sonoma-dusk': 'sonoma-dusk',
+  'evergreen-forest': 'evergreen',
+  'midnight-indigo': 'midnight-indigo',
+  'warm-paper': 'warm-paper',
+  'cupertino-slate': 'graphite-mono',
+};
+
 /**
  * Resolve fast-boot solid fallback hex, layered SVG + gradient backgroundImage, and contrast mode.
  * Strictly disables abstract pattern overlays in solid color or custom photo modes.
@@ -191,6 +267,16 @@ export function applyThemeCssVariablesToDocument(
   root.style.setProperty('--bg-wallpaper', bootInfo.bgCss);
   root.style.setProperty('--bg-wallpaper-color', bootInfo.bgColor);
   root.style.setProperty('--bg-wallpaper-image', bootInfo.backgroundImage);
+
+  const auroraThemeId = settings.syncWallpaperWithTheme
+    ? activeTheme.id
+    : WALLPAPER_TO_THEME_ID[settings.wallpaperId] ?? activeTheme.id;
+  const aurora = THEME_AURORA_MAP[auroraThemeId] || THEME_AURORA_MAP['macos-dark'];
+  root.style.setProperty('--aurora-a', aurora.a);
+  root.style.setProperty('--aurora-b', aurora.b);
+  root.style.setProperty('--aurora-c', aurora.c);
+  root.style.setProperty('--aurora-opacity', String(aurora.opacity));
+
   root.style.setProperty('--surface-modal', tokens.surfaceModal);
   root.style.setProperty('--surface-sidebar', tokens.surfaceSidebar);
   root.style.setProperty('--surface-card', tokens.surfaceCard);
@@ -216,6 +302,24 @@ export function applyThemeCssVariablesToDocument(
   root.style.setProperty('--tile-border', tokens.tileBorder);
   root.style.setProperty('--tile-shadow', tokens.tileShadow);
   root.style.setProperty('--panel-shadow', tokens.panelShadow);
+
+  const isLightTheme = activeTheme.contrast === 'light';
+  const spatialGlassAlpha = isLightTheme ? 0.56 : 0.34;
+  const spatialElevatedAlpha = isLightTheme ? 0.86 : 0.72;
+  root.style.setProperty(
+    '--spatial-glass-bg',
+    `rgba(${tokens.glassRgb}, ${spatialGlassAlpha})`
+  );
+  root.style.setProperty(
+    '--spatial-glass-bg-elevated',
+    `rgba(${tokens.glassRgb}, ${spatialElevatedAlpha})`
+  );
+  root.style.setProperty('--spatial-tile-bg', tokens.tileBg);
+  root.style.setProperty('--spatial-control-bg', tokens.desktopControlBg);
+  root.style.setProperty(
+    '--spatial-control-hover-bg',
+    tokens.desktopControlHoverBg
+  );
 
   root.style.setProperty('--accent', accentTokens.accent);
   root.style.setProperty('--accent-color', accentTokens.accent);

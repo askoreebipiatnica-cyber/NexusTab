@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Pencil, Trash2, Folder } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { BookmarkTile, FolderTile, SpeedDialItem } from '../../state/types';
@@ -14,6 +14,11 @@ import {
   moveArrayItemIndex,
 } from '../../utils/gridDnd';
 import { formatCleanDomain } from '../../state/domain';
+import {
+  computePointerGlowOffset,
+  resolveAmbientGlowColor,
+} from '../../utils/ambientGlow';
+import { computeGridWaveStaggerMs } from '../../utils/staggerAnimation';
 import { SiteIcon } from './SiteIcon';
 
 interface SpeedDialGridProps {
@@ -50,7 +55,7 @@ interface ActiveDragSession {
 
 const DRAG_ACTIVATION_THRESHOLD_PX = 6;
 
-export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
+const SpeedDialGridInner: React.FC<SpeedDialGridProps> = ({
   onAddClick,
   onEditBookmark,
   onOpenFolder,
@@ -72,6 +77,35 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
   const [dragSession, setDragSession] = useState<ActiveDragSession | null>(null);
   const [previewItems, setPreviewItems] = useState<SpeedDialItem[] | null>(null);
   const [folderMergeTargetId, setFolderMergeTargetId] = useState<string | null>(null);
+  const [sampledGlowColors, setSampledGlowColors] = useState<Record<string, string>>({});
+
+  const registerSampledGlowColor = useCallback((itemId: string, color: string) => {
+    setSampledGlowColors((prev) =>
+      prev[itemId] === color ? prev : { ...prev, [itemId]: color }
+    );
+  }, []);
+
+  const handleTileGlowPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (dragSessionRef.current) return;
+      const { xPct, yPct } = computePointerGlowOffset(
+        e.clientX,
+        e.clientY,
+        e.currentTarget.getBoundingClientRect()
+      );
+      e.currentTarget.style.setProperty('--glow-x', `${xPct}%`);
+      e.currentTarget.style.setProperty('--glow-y', `${yPct}%`);
+    },
+    []
+  );
+
+  const handleTileGlowPointerLeave = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      e.currentTarget.style.setProperty('--glow-x', '50%');
+      e.currentTarget.style.setProperty('--glow-y', '50%');
+    },
+    []
+  );
 
   const tileElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const prevFlipRectsRef = useRef<Map<string, DOMRect>>(new Map());
@@ -262,7 +296,8 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
       void animatedElements[0].offsetWidth;
       requestAnimationFrame(() => {
         for (const el of animatedElements) {
-          el.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+          el.style.transition =
+            'transform var(--spring-flip-ms, 480ms) var(--spring-flip, cubic-bezier(0.22, 1, 0.36, 1))';
           el.style.transform = '';
         }
       });
@@ -496,50 +531,160 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
     setHoveredWorkspaceDropId,
   ]);
 
-  const handleOpenBookmark = (url: string) => {
-    if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) {
-      return;
-    }
-    openExternalUrl(url, openInNewTab, {
-      switchToExistingTab: state.settings.switchToExistingTabForBookmarks,
-    });
-  };
-
-  const handleOpenFolderSafe = (folder: FolderTile) => {
-    if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) {
-      return;
-    }
-    onOpenFolder(folder);
-  };
-
-  const handleTilePointerDown = (e: React.PointerEvent<HTMLDivElement>, item: SpeedDialItem) => {
-    if (e.button !== 0) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('[data-no-tile-drag="true"]')) return;
-
-    const wrapperEl = e.currentTarget;
-    const squircleEl = wrapperEl.querySelector<HTMLElement>('[data-tile-squircle="true"]');
-    const wrapperRect = wrapperEl.getBoundingClientRect();
-    const sqRect = squircleEl ? squircleEl.getBoundingClientRect() : wrapperRect;
-
-    const sqCenterX = sqRect.left + sqRect.width / 2;
-    const sqCenterY = sqRect.top + sqRect.height / 2;
-
-    pendingDragRef.current = {
-      id: item.id,
-      item,
-      startX: e.clientX,
-      startY: e.clientY,
-      pointerId: e.pointerId,
-      grabOffsetX: e.clientX - sqCenterX,
-      grabOffsetY: e.clientY - sqCenterY,
-      squircleOffsetLeft: sqRect.left - wrapperRect.left + sqRect.width / 2,
-      squircleOffsetTop: sqRect.top - wrapperRect.top + sqRect.height / 2,
-      squircleSize: sqRect.width,
-    };
-  };
-
   const visibleItems = previewItems ?? activeWorkspace.items;
+
+  const visibleItemsById = useMemo(() => {
+    const map = new Map<string, SpeedDialItem>();
+    for (const item of visibleItems) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [visibleItems]);
+
+  const handleOpenBookmark = useCallback(
+    (url: string) => {
+      if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) {
+        return;
+      }
+      openExternalUrl(url, openInNewTab, {
+        switchToExistingTab: state.settings.switchToExistingTabForBookmarks,
+      });
+    },
+    [openInNewTab, state.settings.switchToExistingTabForBookmarks]
+  );
+
+  const handleOpenFolderSafe = useCallback(
+    (folder: FolderTile) => {
+      if (shouldBlockClickAfterDrag(wasDraggedRef.current, dragEndedAtRef.current, Date.now())) {
+        return;
+      }
+      onOpenFolder(folder);
+    },
+    [onOpenFolder]
+  );
+
+  const handleTilePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLElement>, item: SpeedDialItem, wrapperEl: HTMLElement) => {
+      if (e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-no-tile-drag="true"]')) return;
+
+      const squircleEl = wrapperEl.querySelector<HTMLElement>('[data-tile-squircle="true"]');
+      const wrapperRect = wrapperEl.getBoundingClientRect();
+      const sqRect = squircleEl ? squircleEl.getBoundingClientRect() : wrapperRect;
+
+      const sqCenterX = sqRect.left + sqRect.width / 2;
+      const sqCenterY = sqRect.top + sqRect.height / 2;
+
+      pendingDragRef.current = {
+        id: item.id,
+        item,
+        startX: e.clientX,
+        startY: e.clientY,
+        pointerId: e.pointerId,
+        grabOffsetX: e.clientX - sqCenterX,
+        grabOffsetY: e.clientY - sqCenterY,
+        squircleOffsetLeft: sqRect.left - wrapperRect.left + sqRect.width / 2,
+        squircleOffsetTop: sqRect.top - wrapperRect.top + sqRect.height / 2,
+        squircleSize: sqRect.width,
+      };
+    },
+    []
+  );
+
+  // Delegated event handlers on the grid container avoid allocating per-tile closures
+  const handleGridClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement | null;
+      const actionEl = target?.closest<HTMLElement>('[data-tile-action]');
+      if (!actionEl) return;
+
+      const action = actionEl.getAttribute('data-tile-action');
+      if (action === 'add-bookmark') {
+        onAddClick();
+        return;
+      }
+
+      const itemId = actionEl.getAttribute('data-tile-id');
+      if (!itemId) return;
+      const item = visibleItemsById.get(itemId);
+      if (!item) return;
+
+      if (action === 'open-bookmark' && item.type === 'bookmark') {
+        handleOpenBookmark(item.url);
+      } else if (action === 'open-folder' && item.type === 'folder') {
+        handleOpenFolderSafe(item);
+      } else if (action === 'edit-bookmark' && item.type === 'bookmark') {
+        e.stopPropagation();
+        onEditBookmark(item);
+      } else if (action === 'delete-item') {
+        e.stopPropagation();
+        deleteSpeedDialItem(item.id);
+      }
+    },
+    [
+      visibleItemsById,
+      handleOpenBookmark,
+      handleOpenFolderSafe,
+      onEditBookmark,
+      deleteSpeedDialItem,
+      onAddClick,
+    ]
+  );
+
+  const handleGridAuxClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (e.button !== 1) return;
+      const target = e.target as HTMLElement | null;
+      const actionEl = target?.closest<HTMLElement>('[data-tile-action="open-bookmark"]');
+      if (!actionEl) return;
+      const itemId = actionEl.getAttribute('data-tile-id');
+      if (!itemId) return;
+      const item = visibleItemsById.get(itemId);
+      if (item && item.type === 'bookmark') {
+        e.preventDefault();
+        openExternalUrl(item.url, true);
+      }
+    },
+    [visibleItemsById]
+  );
+
+  const handleGridContextMenu = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement | null;
+      const tileWrapper = target?.closest<HTMLElement>('[data-tile-wrapper-id]');
+      if (!tileWrapper) return;
+      const itemId = tileWrapper.getAttribute('data-tile-wrapper-id');
+      if (!itemId) return;
+      const item = visibleItemsById.get(itemId);
+      if (!item) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onItemContextMenu(e, item);
+    },
+    [visibleItemsById, onItemContextMenu]
+  );
+
+  const handleGridPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement | null;
+      const tileWrapper = target?.closest<HTMLElement>('[data-tile-wrapper-id]');
+      if (!tileWrapper) return;
+      const itemId = tileWrapper.getAttribute('data-tile-wrapper-id');
+      if (!itemId) return;
+      const item = visibleItemsById.get(itemId);
+      if (!item) return;
+      handleTilePointerDown(e, item, tileWrapper);
+    },
+    [visibleItemsById, handleTilePointerDown]
+  );
+
+  const handleGridDragStart = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-tile-wrapper-id]')) {
+      e.preventDefault();
+    }
+  }, []);
 
   // Size mappings for rounded squircle tiles
   const squircleSizeMap = {
@@ -548,110 +693,126 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
     large: 'w-20 h-20 sm:w-24 sm:h-24',
   };
 
-  const renderTileVisual = (item: SpeedDialItem, isFolderTarget: boolean) => (
-    <>
-      <div className="relative inline-flex items-center justify-center">
-        {item.type === 'bookmark' ? (
-          <button
-            type="button"
-            data-tile-squircle="true"
-            onClick={() => handleOpenBookmark(item.url)}
-            onAuxClick={(e) => {
-              if (e.button === 1) {
-                e.preventDefault();
-                openExternalUrl(item.url, true);
-              }
-            }}
-            aria-label={item.title}
-            style={
-              isFolderTarget
-                ? { boxShadow: '0 0 0 4px var(--accent)' }
-                : undefined
-            }
-            className={`flex items-center justify-center cursor-pointer focus:outline-none macos-squircle transition-transform duration-150 ${
-              isFolderTarget ? 'p-1 bg-[var(--accent-soft)] scale-105' : ''
-            }`}
-          >
-            <SiteIcon
-              title={item.title}
-              url={item.url}
-              customIcon={item.customIcon}
-              brandColor={item.brandColor}
-              sizeClass={squircleSizeMap[tileSize]}
-              iconScaleClass="text-xl"
+  const renderTileVisual = (item: SpeedDialItem, isFolderTarget: boolean) => {
+    const ambientGlowColor =
+      item.type === 'bookmark'
+        ? resolveAmbientGlowColor({
+            url: item.url,
+            brandColor: item.brandColor,
+            extractedColor: sampledGlowColors[item.id] ?? null,
+          })
+        : 'var(--accent)';
+
+    return (
+      <>
+        <div
+          className="relative inline-flex items-center justify-center"
+          style={
+            {
+              '--tile-glow-color': ambientGlowColor,
+            } as React.CSSProperties
+          }
+        >
+          {/* Dynamic Hover Ambient Glow radial backlight */}
+          {!dragSession && (
+            <span
+              aria-hidden="true"
+              data-testid={`speeddial-glow-${item.id}`}
+              className="tile-ambient-glow"
             />
-          </button>
-        ) : (
-          <button
-            type="button"
-            data-tile-squircle="true"
-            onClick={() => handleOpenFolderSafe(item)}
-            aria-label={item.title}
-            style={
-              isFolderTarget
-                ? { boxShadow: '0 0 0 4px var(--accent)' }
-                : undefined
-            }
-            className={`flex items-center justify-center cursor-pointer focus:outline-none macos-squircle transition-transform duration-150 ${
-              isFolderTarget ? 'p-1 bg-[var(--accent-soft)] scale-105' : ''
-            }`}
-          >
-            {/* Mini 2x2 Folder Grid using theme tokens */}
-            <div
-              style={{
-                backgroundColor: 'var(--surface-card)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                border: '1px solid var(--border-subtle)',
-                filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))',
-              }}
-              className={`${squircleSizeMap[tileSize]} macos-squircle overflow-hidden p-2 grid grid-cols-2 grid-rows-2 gap-1.5 items-center justify-items-center`}
+          )}
+
+          {item.type === 'bookmark' ? (
+            <button
+              type="button"
+              data-tile-squircle="true"
+              data-tile-action="open-bookmark"
+              data-tile-id={item.id}
+              aria-label={item.title}
+              style={
+                isFolderTarget
+                  ? { boxShadow: '0 0 0 4px var(--accent)' }
+                  : undefined
+              }
+              className={`relative z-[1] flex items-center justify-center cursor-pointer focus:outline-none macos-squircle spring-tile-icon ${
+                isFolderTarget ? 'p-1 bg-[var(--accent-soft)] scale-105' : ''
+              }`}
             >
-              {item.children.slice(0, 4).map((child) => (
-                <SiteIcon
-                  key={child.id}
-                  title={child.title}
-                  url={child.url}
-                  customIcon={child.customIcon}
-                  brandColor={child.brandColor}
-                  sizeClass="w-full h-full"
-                  iconScaleClass="text-[9px]"
-                />
-              ))}
-              {item.children.length === 0 && (
-                <Folder className="w-6 h-6 opacity-50 col-span-2 row-span-2" />
-              )}
-            </div>
-          </button>
-        )}
+              <SiteIcon
+                title={item.title}
+                url={item.url}
+                customIcon={item.customIcon}
+                brandColor={item.brandColor}
+                sizeClass={squircleSizeMap[tileSize]}
+                iconScaleClass="text-xl"
+                onAmbientColorDetected={(color) =>
+                  registerSampledGlowColor(item.id, color)
+                }
+              />
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-tile-squircle="true"
+              data-tile-action="open-folder"
+              data-tile-id={item.id}
+              aria-label={item.title}
+              style={
+                isFolderTarget
+                  ? { boxShadow: '0 0 0 4px var(--accent)' }
+                  : undefined
+              }
+              className={`relative z-[1] flex items-center justify-center cursor-pointer focus:outline-none macos-squircle spring-tile-icon ${
+                isFolderTarget ? 'p-1 bg-[var(--accent-soft)] scale-105' : ''
+              }`}
+            >
+              {/* Mini 2x2 Folder Grid using frosted squircle container */}
+              <div
+                style={{ transform: 'translateZ(0)' }}
+                className={`${squircleSizeMap[tileSize]} uniform-icon-squircle p-2 grid grid-cols-2 grid-rows-2 gap-1.5 items-center justify-items-center`}
+              >
+                {item.children.slice(0, 4).map((child) => (
+                  <SiteIcon
+                    key={child.id}
+                    title={child.title}
+                    url={child.url}
+                    customIcon={child.customIcon}
+                    brandColor={child.brandColor}
+                    embeddedInTile
+                    sizeClass="w-full h-full"
+                    iconScaleClass="text-[9px]"
+                  />
+                ))}
+                {item.children.length === 0 && (
+                  <Folder className="w-6 h-6 opacity-50 col-span-2 row-span-2" />
+                )}
+              </div>
+            </button>
+          )}
 
         {/* Corner hover quick actions anchored tightly to icon corner (hidden while any drag is active) */}
         {!dragSession && (
           <div
             data-no-tile-drag="true"
-            className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto absolute -top-2 -right-2 flex items-center gap-1 transition-opacity duration-150 z-10"
+            className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto spring-action-reveal absolute -top-2 -right-2 flex items-center gap-1 z-10"
           >
             {item.type === 'bookmark' && (
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEditBookmark(item);
-                }}
+                data-tile-action="edit-bookmark"
+                data-tile-id={item.id}
                 aria-label={`${t.speedDial.edit} ${item.title}`}
-                className="w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md cursor-pointer"
+                className="w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] shadow-md cursor-pointer spring-interactive"
               >
                 <Pencil className="w-3 h-3" />
               </button>
             )}
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                deleteSpeedDialItem(item.id);
-              }}
+              data-tile-action="delete-item"
+              data-tile-id={item.id}
               aria-label={`${t.speedDial.delete} ${item.title}`}
-              className="w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-rose-600 hover:text-white shadow-md cursor-pointer"
+              className="w-6 h-6 rounded-full macos-modal-surface flex items-center justify-center hover:bg-rose-600 hover:text-white shadow-md cursor-pointer spring-interactive"
             >
               <Trash2 className="w-3 h-3" />
             </button>
@@ -662,35 +823,34 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
       <button
         type="button"
         tabIndex={-1}
-        onClick={() =>
-          item.type === 'bookmark'
-            ? handleOpenBookmark(item.url)
-            : handleOpenFolderSafe(item)
-        }
-        onAuxClick={(e) => {
-          if (e.button === 1 && item.type === 'bookmark') {
-            e.preventDefault();
-            openExternalUrl(item.url, true);
-          }
-        }}
-        className="mt-2.5 text-xs font-medium tracking-tight macos-label-shadow truncate max-w-[110px] px-1 cursor-pointer focus:outline-none"
+        data-tile-action={item.type === 'bookmark' ? 'open-bookmark' : 'open-folder'}
+        data-tile-id={item.id}
+        className="mt-3 text-[12.5px] font-medium tracking-[-0.01em] leading-snug macos-label-shadow truncate max-w-[116px] px-1 cursor-pointer focus:outline-none"
       >
         {item.title}
       </button>
-      {item.type === 'bookmark' && showTileDomain !== false && (
-        <span
-          data-testid={`speeddial-domain-${item.id}`}
-          className="mt-0.5 text-[10px] leading-tight macos-desktop-text-muted truncate max-w-[110px] px-1 select-none"
-        >
-          {formatCleanDomain(item.url)}
-        </span>
-      )}
-    </>
-  );
+        {item.type === 'bookmark' && showTileDomain !== false && (
+          <span
+            data-testid={`speeddial-domain-${item.id}`}
+            className="mt-0.5 text-[10.5px] font-normal leading-tight opacity-65 macos-desktop-text-muted truncate max-w-[116px] px-1 select-none"
+          >
+            {formatCleanDomain(item.url)}
+          </span>
+        )}
+      </>
+    );
+  };
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 pb-28">
+    <div className="w-full max-w-5xl mx-auto px-4 pb-6">
       <div
+        key={activeWorkspace.id}
+        data-testid="speeddial-grid"
+        onClick={handleGridClick}
+        onAuxClick={handleGridAuxClick}
+        onContextMenu={handleGridContextMenu}
+        onPointerDown={handleGridPointerDown}
+        onDragStart={handleGridDragStart}
         className="grid items-start justify-items-center"
         style={{
           gridTemplateColumns: `repeat(auto-fill, minmax(${
@@ -705,24 +865,31 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
           margin: '0 auto',
         }}
       >
-        {visibleItems.map((item) => {
+        {visibleItems.map((item, idx) => {
           const isBeingDragged = dragSession?.id === item.id;
           const isFolderTarget = folderMergeTargetId === item.id;
+          const staggerDelayMs = computeGridWaveStaggerMs(idx, columns, {
+            baseDelayMs: 35,
+            stepMs: 32,
+            maxDelayMs: 360,
+          });
 
           return (
             <div
               key={item.id}
               ref={(el) => setTileElementRef(item.id, el)}
-              onPointerDown={(e) => handleTilePointerDown(e, item)}
-              onDragStart={(e) => e.preventDefault()}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onItemContextMenu(e, item);
-              }}
+              onPointerMove={handleTileGlowPointerMove}
+              onPointerLeave={handleTileGlowPointerLeave}
+              data-tile-wrapper-id={item.id}
               data-testid={`speeddial-tile-${item.id}`}
+              data-stagger-delay={staggerDelayMs}
+              style={
+                !dragSession && animationsEnabled
+                  ? ({ '--stagger-delay': `${staggerDelayMs}ms` } as React.CSSProperties)
+                  : undefined
+              }
               className={`group relative flex flex-col items-center text-center select-none touch-none ${
-                dragSession ? '' : 'transition-transform duration-150 hover:-translate-y-1'
+                dragSession ? '' : 'spring-tile stagger-tile-enter'
               }`}
             >
               {isBeingDragged ? (
@@ -759,20 +926,45 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
         })}
 
         {/* Dedicated "+" Tile to Add New Bookmark */}
-        <div className="flex flex-col items-center text-center">
+        <div
+          className={`flex flex-col items-center text-center ${
+            dragSession ? '' : 'stagger-tile-enter'
+          }`}
+          style={
+            !dragSession && animationsEnabled
+              ? ({
+                  '--stagger-delay': `${computeGridWaveStaggerMs(
+                    visibleItems.length,
+                    columns,
+                    { baseDelayMs: 35, stepMs: 32, maxDelayMs: 360 }
+                  )}ms`,
+                } as React.CSSProperties)
+              : undefined
+          }
+        >
           <button
             type="button"
-            onClick={onAddClick}
+            data-tile-action="add-bookmark"
+            onPointerMove={handleTileGlowPointerMove}
+            onPointerLeave={handleTileGlowPointerLeave}
             aria-label={t.speedDial.addBookmarkTitle}
-            className="group flex flex-col items-center gap-2.5 cursor-pointer focus:outline-none hover:-translate-y-1 transition-transform duration-150"
+            style={{ '--tile-glow-color': 'var(--accent)' } as React.CSSProperties}
+            className="group relative flex flex-col items-center gap-2.5 cursor-pointer focus:outline-none spring-tile"
           >
-            <div
-              style={{ borderColor: 'var(--desktop-text-muted)' }}
-              className={`${squircleSizeMap[tileSize]} macos-squircle border-2 border-dashed macos-desktop-control flex items-center justify-center shadow-md transition-colors`}
-            >
-              <Plus className="w-6 h-6 opacity-80 group-hover:opacity-100" />
+            <div className="relative inline-flex items-center justify-center">
+              <span aria-hidden="true" className="tile-ambient-glow" />
+              <div
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backdropFilter: 'blur(18px) saturate(160%)',
+                  WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+                }}
+                className={`relative z-[1] ${squircleSizeMap[tileSize]} macos-squircle border border-dashed bg-[var(--spatial-control-bg)] group-hover:bg-[var(--spatial-control-hover-bg)] spring-tile-icon macos-desktop-text flex items-center justify-center transition-colors duration-200`}
+              >
+                <Plus className="w-5 h-5 opacity-65 group-hover:opacity-100 transition-opacity" />
+              </div>
             </div>
-            <span className="text-xs font-medium tracking-tight macos-label-shadow">
+            <span className="text-[12.5px] font-medium tracking-[-0.01em] macos-desktop-text-muted group-hover:macos-desktop-text transition-colors">
               {t.speedDial.addTile}
             </span>
           </button>
@@ -799,7 +991,11 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
           className="fixed top-0 left-0 z-50 pointer-events-none select-none will-change-transform"
         >
           <div
-            className={`flex flex-col items-center text-center transition-all duration-150 ${
+            style={{
+              transition:
+                'transform var(--spring-snappy-ms, 420ms) var(--spring-snappy), opacity 180ms ease',
+            }}
+            className={`flex flex-col items-center text-center ${
               hoveredWorkspaceDropId
                 ? 'scale-75 opacity-85'
                 : folderMergeTargetId
@@ -820,13 +1016,7 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
               </div>
             ) : (
               <div
-                style={{
-                  backgroundColor: 'var(--surface-card)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  border: '1px solid var(--border-strong)',
-                }}
-                className={`${squircleSizeMap[tileSize]} macos-squircle overflow-hidden p-2 grid grid-cols-2 grid-rows-2 gap-1.5 items-center justify-items-center`}
+                className={`${squircleSizeMap[tileSize]} uniform-icon-squircle p-2 grid grid-cols-2 grid-rows-2 gap-1.5 items-center justify-items-center`}
               >
                 {dragSession.item.children.slice(0, 4).map((child) => (
                   <SiteIcon
@@ -835,6 +1025,7 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
                     url={child.url}
                     customIcon={child.customIcon}
                     brandColor={child.brandColor}
+                    embeddedInTile
                     sizeClass="w-full h-full"
                     iconScaleClass="text-[9px]"
                   />
@@ -855,3 +1046,5 @@ export const SpeedDialGrid: React.FC<SpeedDialGridProps> = ({
     </div>
   );
 };
+
+export const SpeedDialGrid = React.memo(SpeedDialGridInner);

@@ -45,8 +45,10 @@ jobs:
             VER=$(node -p "require('./package.json').version")
             if git ls-remote --exit-code --tags origin "refs/tags/${VER}" >/dev/null 2>&1; then
               TAG="${VER}"
-            else
+            elif git ls-remote --exit-code --tags origin "refs/tags/v${VER}" >/dev/null 2>&1; then
               TAG="v${VER}"
+            else
+              TAG="${VER}"
             fi
           fi
           if ! [[ "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
@@ -75,10 +77,16 @@ jobs:
           cd dist
           zip -r "../nexus-tab-${TAG}.zip" .
 
+      - name: Extract latest release notes
+        run: |
+          set -euo pipefail
+          node -e "const fs=require('fs');const raw=fs.readFileSync('docs/RELEASE_NOTES.md','utf8');const cut=raw.indexOf('\n## Previous Release');fs.writeFileSync('release-body.md',(cut>0?raw.slice(0,cut):raw).trim()+'\n');"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          generate_release_notes: true
+          body_path: release-body.md
+          generate_release_notes: false
           overwrite_files: true
           files: nexus-tab-${{ steps.meta.outputs.tag }}.zip

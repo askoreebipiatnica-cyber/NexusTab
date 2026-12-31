@@ -3,6 +3,11 @@ import { X, FolderInput, Pencil, Trash2 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { BookmarkTile, FolderTile, SpeedDialItem } from '../../state/types';
 import { openExternalUrl } from '../../utils/navigation';
+import {
+  computePointerGlowOffset,
+  resolveAmbientGlowColor,
+} from '../../utils/ambientGlow';
+import { computeStaggerDelayMs } from '../../utils/staggerAnimation';
 import { SiteIcon } from './SiteIcon';
 
 interface FolderModalProps {
@@ -64,14 +69,14 @@ export const FolderModal: React.FC<FolderModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 backdrop-blur-md p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 backdrop-blur-md p-4 spring-modal-backdrop"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={currentFolder.title}
-        className="macos-modal-surface w-full max-w-xl rounded-3xl p-6 shadow-2xl transition-all"
+        className="macos-modal-surface spring-modal-pop w-full max-w-xl rounded-3xl p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Launchpad Folder Header with inline editable title */}
@@ -115,35 +120,65 @@ export const FolderModal: React.FC<FolderModalProps> = ({
 
         {/* Folder Items Grid */}
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-5 py-2">
-          {currentFolder.children.map((bm) => (
-            <div
-              key={bm.id}
-              className="group relative flex flex-col items-center text-center p-2.5 rounded-2xl macos-row-hover transition-colors"
-            >
-              <div className="relative inline-flex items-center justify-center">
-                <button
-                  type="button"
-                  onClick={() => openBookmark(bm.url)}
-                  onAuxClick={(e) => {
-                    if (e.button === 1) {
-                      e.preventDefault();
-                      openExternalUrl(bm.url, true);
-                    }
-                  }}
-                  aria-label={bm.title}
-                  className="cursor-pointer focus:outline-none macos-squircle"
-                >
-                  <SiteIcon
-                    title={bm.title}
-                    url={bm.url}
-                    customIcon={bm.customIcon}
-                    brandColor={bm.brandColor}
-                    sizeClass="w-14 h-14"
-                  />
-                </button>
+          {currentFolder.children.map((bm, idx) => {
+            const glowColor = resolveAmbientGlowColor({
+              url: bm.url,
+              brandColor: bm.brandColor,
+            });
+            const staggerDelayMs = computeStaggerDelayMs(idx, {
+              baseDelayMs: 45,
+              stepMs: 32,
+              maxDelayMs: 280,
+            });
+            return (
+              <div
+                key={bm.id}
+                onPointerMove={(e) => {
+                  const { xPct, yPct } = computePointerGlowOffset(
+                    e.clientX,
+                    e.clientY,
+                    e.currentTarget.getBoundingClientRect()
+                  );
+                  e.currentTarget.style.setProperty('--glow-x', `${xPct}%`);
+                  e.currentTarget.style.setProperty('--glow-y', `${yPct}%`);
+                }}
+                onPointerLeave={(e) => {
+                  e.currentTarget.style.setProperty('--glow-x', '50%');
+                  e.currentTarget.style.setProperty('--glow-y', '50%');
+                }}
+                style={
+                  {
+                    '--tile-glow-color': glowColor,
+                    '--stagger-delay': `${staggerDelayMs}ms`,
+                  } as React.CSSProperties
+                }
+                className="group relative flex flex-col items-center text-center p-2.5 rounded-2xl spring-tile stagger-tile-enter"
+              >
+                <div className="relative inline-flex items-center justify-center">
+                  <span aria-hidden="true" className="tile-ambient-glow" />
+                  <button
+                    type="button"
+                    onClick={() => openBookmark(bm.url)}
+                    onAuxClick={(e) => {
+                      if (e.button === 1) {
+                        e.preventDefault();
+                        openExternalUrl(bm.url, true);
+                      }
+                    }}
+                    aria-label={bm.title}
+                    className="relative z-[1] cursor-pointer focus:outline-none macos-squircle spring-tile-icon"
+                  >
+                    <SiteIcon
+                      title={bm.title}
+                      url={bm.url}
+                      customIcon={bm.customIcon}
+                      brandColor={bm.brandColor}
+                      sizeClass="w-14 h-14"
+                    />
+                  </button>
 
                 {/* Quick actions on hover anchored tightly to icon corner */}
-                <div className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto absolute -top-2 -right-2 flex items-center gap-1 transition-opacity duration-150 z-10">
+                <div className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto spring-action-reveal absolute -top-2 -right-2 flex items-center gap-1 z-10">
                   <button
                     type="button"
                     onClick={() => {
@@ -181,22 +216,23 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={() => openBookmark(bm.url)}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                    openExternalUrl(bm.url, true);
-                  }
-                }}
-                className="mt-2 text-xs font-medium truncate max-w-[110px] macos-text-primary cursor-pointer focus:outline-none"
-              >
-                {bm.title}
-              </button>
-            </div>
-          ))}
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => openBookmark(bm.url)}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) {
+                      e.preventDefault();
+                      openExternalUrl(bm.url, true);
+                    }
+                  }}
+                  className="mt-2 text-xs font-medium truncate max-w-[110px] macos-text-primary cursor-pointer focus:outline-none"
+                >
+                  {bm.title}
+                </button>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

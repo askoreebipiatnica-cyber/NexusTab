@@ -183,7 +183,7 @@ export const WeatherLocationSettings: React.FC = () => {
               ? t.settings.widgets.weatherAutoModeBadge
               : t.settings.widgets.weatherManualPinnedBadge}
           </div>
-          <div className="text-[10px] macos-text-muted [font-variant-numeric:tabular-nums]">
+          <div className="text-[10px] macos-text-muted tabular-nums tabular-figures">
             {formatCoordinatesShort(weather.latitude, weather.longitude)}
           </div>
         </div>
@@ -362,7 +362,7 @@ export const WeatherLocationSettings: React.FC = () => {
                           )}
                         </span>
                       </div>
-                      <span className="text-[11px] macos-text-muted shrink-0 [font-variant-numeric:tabular-nums]">
+                      <span className="text-[11px] macos-text-muted shrink-0 tabular-nums tabular-figures">
                         {formatCoordinatesShort(item.latitude, item.longitude)}
                       </span>
                     </button>

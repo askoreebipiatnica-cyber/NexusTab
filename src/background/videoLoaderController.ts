@@ -1,24 +1,31 @@
 import {
   checkMp4Head,
+  detectInstagramBlockReason,
   detectMediaPlatform,
   extByContentType,
   extractAudioUrls,
   extractFromHtml,
   extractHtmlTitle,
   extractInlineVideoUrls,
+  extractInstagramVideoUrls,
   extractLsdToken,
   extractTikTok,
   extractVideoVersions,
   extractYouTube,
   hasAudioHead,
   hasEbmlHead,
-  instagramEmbedUrl,
-  instagramShortcode,
+  instagramEmbedUrls,
+  isAllowedBinaryMediaContentType,
+  isBlockedNonMediaContentType,
   isDirectAudioUrl,
+  isDirectInstagramVideoCandidate,
   isDirectVideoUrl,
+  isLikelyTextOrMarkupBytes,
   isPlaylistUrl,
   isSafePublicMediaUrl,
   MediaPlatform,
+  NormalizedInstagramUrl,
+  normalizeInstagramUrl,
   normalizeVideoInputUrl,
   pushDownloadHistory,
   safeFilename,
@@ -50,6 +57,8 @@ export type VideoDownloadErrorCode =
   | 'BAD_URL'
   | 'PLAYLIST'
   | 'NO_DIRECT_FILE'
+  | 'INSTAGRAM_ACCESS_DENIED'
+  | 'INVALID_MEDIA_TYPE'
   | 'SITE_TIMEOUT'
   | 'HELPER_FAILED'
   | 'DOWNLOAD_FAILED'
@@ -253,16 +262,26 @@ async function readTextCapped(response: Response, maxBytes: number): Promise<str
   return new TextDecoder('utf-8', { fatal: false }).decode(merged);
 }
 
+export interface MediaProbeResult {
+  status: 'playable' | 'rejected' | 'unknown';
+  contentType: string;
+  httpStatus: number;
+  reason?: string;
+}
+
 /**
- * Probes the first 64 KB of a candidate media URL to confirm it is a playable file
- * (not an HTML login wall or an init-only DASH segment).
+ * Probes the first 64 KB of a candidate media URL to confirm HTTP 2xx, a valid binary
+ * media Content-Type, and playable media headers (strictly rejecting HTTP errors,
+ * text/html, text/plain, application/json, playlists, and init-only fragments).
  */
 async function probeMediaUrl(
   fetchImpl: typeof fetch,
   url: string,
   signal?: AbortSignal
-): Promise<'playable' | 'fragment' | 'unknown'> {
-  if (!isSafePublicMediaUrl(url)) return 'fragment';
+): Promise<MediaProbeResult> {
+  if (!isSafePublicMediaUrl(url)) {
+    return { status: 'rejected', contentType: '', httpStatus: 0, reason: 'unsafe-url' };
+  }
   try {
     const res = await fetchWithTimeout(
       fetchImpl,
@@ -276,22 +295,43 @@ async function probeMediaUrl(
       7500,
       signal
     );
+    const httpStatus = typeof res.status === 'number' ? res.status : res.ok ? 200 : 0;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    const cleanMime = ct.split(';')[0].trim();
+
     if (res.url && !isSafePublicMediaUrl(res.url)) {
       try {
         await res.body?.cancel();
       } catch {
         // Ignore
       }
-      return 'fragment';
+      return { status: 'rejected', contentType: cleanMime, httpStatus, reason: 'unsafe-redirect' };
     }
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (ct.includes('text/html') || ct.includes('application/json') || isPlaylistUrl(url, ct)) {
+    if (!res.ok) {
       try {
         await res.body?.cancel();
       } catch {
         // Ignore
       }
-      return 'fragment';
+      return {
+        status: 'rejected',
+        contentType: cleanMime,
+        httpStatus,
+        reason: httpStatus > 0 ? `HTTP ${httpStatus}` : 'http-error',
+      };
+    }
+    if (isBlockedNonMediaContentType(ct) || isPlaylistUrl(url, ct)) {
+      try {
+        await res.body?.cancel();
+      } catch {
+        // Ignore
+      }
+      return {
+        status: 'rejected',
+        contentType: cleanMime,
+        httpStatus,
+        reason: cleanMime || 'playlist',
+      };
     }
     const contentRange = res.headers.get('content-range') || '';
     const rangeMatch = /\/(\d+)/.exec(contentRange);
@@ -300,8 +340,9 @@ async function probeMediaUrl(
       : Number(res.headers.get('content-length') || 0);
 
     let head = new Uint8Array(0);
-    if (res.body && typeof res.body.getReader === 'function') {
-      const reader = res.body.getReader();
+    const hasStreamBody = Boolean(res.body && typeof res.body.getReader === 'function');
+    if (hasStreamBody) {
+      const reader = res.body!.getReader();
       const parts: Uint8Array[] = [];
       let received = 0;
       try {
@@ -326,18 +367,62 @@ async function probeMediaUrl(
         off += p.byteLength;
       }
     }
-    if (head.length < 8) return 'unknown';
-    if (checkMp4Head(head, totalSize) || hasEbmlHead(head) || hasAudioHead(head)) {
-      return 'playable';
+
+    if (head.length >= 8) {
+      if (checkMp4Head(head, totalSize) || hasEbmlHead(head) || hasAudioHead(head)) {
+        return { status: 'playable', contentType: cleanMime, httpStatus };
+      }
+      if (isLikelyTextOrMarkupBytes(head)) {
+        return {
+          status: 'rejected',
+          contentType: cleanMime,
+          httpStatus,
+          reason: cleanMime || 'text/plain',
+        };
+      }
+      if (cleanMime.startsWith('video/') || cleanMime.startsWith('audio/')) {
+        return { status: 'playable', contentType: cleanMime, httpStatus };
+      }
+      return {
+        status: 'rejected',
+        contentType: cleanMime,
+        httpStatus,
+        reason: cleanMime || 'invalid-binary',
+      };
     }
-    // Reject obvious init-only MP4 or playlist text
-    const asText = new TextDecoder('ascii', { fatal: false }).decode(head.subarray(0, 64));
-    if (/^\s*#EXTM3U|^\s*<MPD|^\s*<!DOCTYPE|^\s*<html/i.test(asText)) {
-      return 'fragment';
+
+    if (head.length > 0 && isLikelyTextOrMarkupBytes(head)) {
+      return {
+        status: 'rejected',
+        contentType: cleanMime,
+        httpStatus,
+        reason: cleanMime || 'text/plain',
+      };
     }
-    return ct.startsWith('video/') || ct.startsWith('audio/') ? 'playable' : 'unknown';
+
+    // When a response has no ReadableStream body (e.g. lightweight mock) but confirms HTTP 2xx
+    // and explicit video/* or audio/* Content-Type, treat it as playable.
+    if (!hasStreamBody && (cleanMime.startsWith('video/') || cleanMime.startsWith('audio/'))) {
+      return { status: 'playable', contentType: cleanMime, httpStatus };
+    }
+
+    if (hasStreamBody && head.length === 0) {
+      return {
+        status: 'rejected',
+        contentType: cleanMime,
+        httpStatus,
+        reason: 'empty-response',
+      };
+    }
+
+    return {
+      status: isAllowedBinaryMediaContentType(cleanMime) ? 'unknown' : 'rejected',
+      contentType: cleanMime,
+      httpStatus,
+      reason: cleanMime || 'unknown-media',
+    };
   } catch {
-    return 'unknown';
+    return { status: 'unknown', contentType: '', httpStatus: 0, reason: 'probe-failed' };
   }
 }
 
@@ -521,111 +606,328 @@ export class VideoLoaderController {
     return await this.startChromeDownload(localUrl, fname, folder, saveAs, 'generic', url);
   }
 
-  private async tryInstagramApi(
-    shortcode: string,
-    pageUrl: string,
-    signal: AbortSignal
-  ): Promise<string | null> {
-    const pk = shortcodeToPk(shortcode);
-    if (!pk) return null;
-    const fetchImpl = this.getFetch();
+  private formatInstagramTitle(rawTitle: string, shortcode: string): string {
+    const trimmed = String(rawTitle || '').trim();
+    if (
+      !trimmed ||
+      /^instagram$/i.test(trimmed) ||
+      /^log in\b/i.test(trimmed) ||
+      /^login\b/i.test(trimmed)
+    ) {
+      return `instagram-${shortcode}`;
+    }
+    return trimmed;
+  }
 
-    const checkList = async (candidates: string[]): Promise<string | null> => {
-      for (const candidate of candidates.slice(0, 3)) {
+  /**
+   * Unified Instagram video resolver shared by resolveAndDownload and resolveMediaOnly.
+   * Tries main page HTML -> Media Info API -> GraphQL (by shortcode and media_id) ->
+   * JSON endpoint -> Embed pages (/p/.../embed/captioned/ and /reel/.../embed/).
+   * Every candidate MUST pass probeMediaUrl with status === 'playable' (never accepting
+   * text/html, text/plain, application/json, HTTP errors, or unverified 'unknown' streams).
+   */
+  private async resolveInstagramMedia(
+    igInfo: NormalizedInstagramUrl,
+    mainHtml: string,
+    mainStatus: number,
+    mainFinalUrl: string,
+    signal: AbortSignal
+  ): Promise<
+    | { ok: true; mediaUrl: string; contentType: string; title?: string }
+    | {
+        ok: false;
+        errorCode: 'INSTAGRAM_ACCESS_DENIED' | 'INVALID_MEDIA_TYPE' | 'NO_DIRECT_FILE';
+        errorDetail?: string;
+      }
+  > {
+    const fetchImpl = this.getFetch();
+    const seenCandidates = new Set<string>();
+    let sawAccessDenied = false;
+    let sawInvalidMedia = false;
+    let lastDetail = '';
+    let discoveredTitle = '';
+
+    const noteBlock = (reason: string | null) => {
+      if (!reason) return;
+      sawAccessDenied = true;
+      if (!lastDetail) lastDetail = reason;
+    };
+
+    const probeList = async (
+      candidates: string[]
+    ): Promise<{ mediaUrl: string; contentType: string } | null> => {
+      let checked = 0;
+      for (const candidate of candidates) {
+        if (checked >= 5) break;
+        if (!candidate || seenCandidates.has(candidate)) continue;
+        if (!isDirectInstagramVideoCandidate(candidate)) continue;
+        seenCandidates.add(candidate);
+        checked += 1;
         if (signal.aborted) throw signal.reason;
-        if ((await probeMediaUrl(fetchImpl, candidate, signal)) === 'playable') {
-          return candidate;
+        const probe = await probeMediaUrl(fetchImpl, candidate, signal);
+        if (probe.status === 'playable') {
+          return { mediaUrl: candidate, contentType: probe.contentType || 'video/mp4' };
+        }
+        if (probe.status === 'rejected') {
+          sawInvalidMedia = true;
+          if (probe.httpStatus === 401 || probe.httpStatus === 403 || probe.httpStatus === 429) {
+            sawAccessDenied = true;
+          }
+          if (probe.reason && !lastDetail) {
+            lastDetail = probe.reason;
+          }
         }
       }
       return null;
     };
 
-    try {
-      const r1 = await fetchWithTimeout(
-        fetchImpl,
-        `https://www.instagram.com/api/v1/media/${pk}/info/`,
-        { credentials: 'include', headers: igHeaders({ Referer: pageUrl }) },
-        15_000,
-        signal
-      );
-      if (r1.url && !isSafePublicMediaUrl(r1.url)) {
+    // A. Extract candidates directly from main page HTML
+    const mainCandidates = extractInstagramVideoUrls(mainHtml, igInfo.canonicalUrl);
+    const mainHit = await probeList(mainCandidates);
+    if (mainHit) {
+      return { ok: true, ...mainHit };
+    }
+    noteBlock(detectInstagramBlockReason(mainHtml, mainFinalUrl, mainStatus));
+
+    // Helper to safely parse JSON responses (rejecting HTML/text login walls)
+    const extractFromJsonResponse = async (
+      res: Response
+    ): Promise<{ mediaUrl: string; contentType: string } | null> => {
+      if (res.url && !isSafePublicMediaUrl(res.url)) {
         try {
-          await r1.body?.cancel();
+          await res.body?.cancel();
         } catch {
           // Ignore
         }
         return null;
       }
-      if (r1.ok) {
-        const rawJson = await readTextCapped(r1, VL_MAX_HTML_BYTES);
-        const hit = await checkList(extractVideoVersions(JSON.parse(rawJson)));
-        if (hit) return hit;
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok) {
+        noteBlock(detectInstagramBlockReason('', res.url || '', res.status));
+        try {
+          await res.body?.cancel();
+        } catch {
+          // Ignore
+        }
+        return null;
       }
-    } catch {
-      if (signal.aborted) throw signal.reason;
+      const rawText = await readTextCapped(res, VL_MAX_HTML_BYTES);
+      if (ct.includes('text/html') || /^\s*(?:<!doctype|<html)/i.test(rawText)) {
+        noteBlock(detectInstagramBlockReason(rawText, res.url || '', res.status));
+        return null;
+      }
+      const candidates: string[] = [];
+      try {
+        const parsed = JSON.parse(rawText) as unknown;
+        candidates.push(...extractVideoVersions(parsed));
+      } catch {
+        // Fall through to text-based extraction
+      }
+      candidates.push(...extractInstagramVideoUrls(rawText, igInfo.canonicalUrl));
+      const hit = await probeList(candidates);
+      if (hit) return hit;
+      noteBlock(detectInstagramBlockReason(rawText, res.url || '', res.status));
+      return null;
+    };
+
+    // B. Instagram API endpoints (media/{pk}/info + GraphQL shortcode & media_id + ?__a=1)
+    const pk = shortcodeToPk(igInfo.shortcode);
+    if (pk) {
+      try {
+        const r1 = await fetchWithTimeout(
+          fetchImpl,
+          `https://www.instagram.com/api/v1/media/${pk}/info/`,
+          {
+            credentials: 'include',
+            headers: igHeaders({
+              Accept: 'application/json',
+              Referer: igInfo.canonicalUrl,
+            }),
+          },
+          15_000,
+          signal
+        );
+        const hit = await extractFromJsonResponse(r1);
+        if (hit) return { ok: true, ...hit };
+      } catch {
+        if (signal.aborted) throw signal.reason;
+      }
     }
 
+    // Obtain LSD token from already-fetched page HTML first, falling back to instagram.com home
+    let lsd = extractLsdToken(mainHtml) || '';
+    if (!lsd) {
+      try {
+        const homeRes = await fetchWithTimeout(
+          fetchImpl,
+          'https://www.instagram.com/',
+          { credentials: 'include', headers: igHeaders() },
+          12_000,
+          signal
+        );
+        if (homeRes.url && !isSafePublicMediaUrl(homeRes.url)) {
+          try {
+            await homeRes.body?.cancel();
+          } catch {
+            // Ignore
+          }
+        } else {
+          lsd = extractLsdToken(await readTextCapped(homeRes, 512 * 1024)) || '';
+        }
+      } catch {
+        if (signal.aborted) throw signal.reason;
+      }
+    }
+
+    // GraphQL queries: 1) by shortcode (handles all reel/p/tv links), 2) by media_id pk
+    const graphqlQueries: Array<{
+      endpoint: string;
+      friendlyName: string;
+      docId: string;
+      variables: Record<string, unknown>;
+    }> = [
+      {
+        endpoint: 'https://www.instagram.com/graphql/query',
+        friendlyName: 'PolarisPostActionLoadPostQueryQuery',
+        docId: '8845758582119845',
+        variables: {
+          shortcode: igInfo.shortcode,
+          fetch_tagged_user_count: null,
+          hoisted_comment_id: null,
+          hoisted_reply_id: null,
+        },
+      },
+    ];
+    if (pk) {
+      graphqlQueries.push({
+        endpoint: 'https://www.instagram.com/api/graphql',
+        friendlyName: 'PolarisLoggedOutDesktopWWWPostRootContentQuery',
+        docId: '27130156389949648',
+        variables: { media_id: pk },
+      });
+    }
+
+    for (const q of graphqlQueries) {
+      try {
+        const body = new URLSearchParams({
+          lsd,
+          fb_api_caller_class: 'RelayModern',
+          fb_api_req_friendly_name: q.friendlyName,
+          server_timestamps: 'true',
+          variables: JSON.stringify(q.variables),
+          doc_id: q.docId,
+        });
+        const gqlRes = await fetchWithTimeout(
+          fetchImpl,
+          q.endpoint,
+          {
+            method: 'POST',
+            credentials: 'include',
+            headers: igHeaders({
+              Accept: 'application/json',
+              'X-FB-Friendly-Name': q.friendlyName,
+              'X-FB-LSD': lsd,
+              'X-Requested-With': 'XMLHttpRequest',
+              'Content-Type': 'application/x-www-form-urlencoded',
+              Referer: igInfo.canonicalUrl,
+            }),
+            body: body.toString(),
+          },
+          15_000,
+          signal
+        );
+        const hit = await extractFromJsonResponse(gqlRes);
+        if (hit) return { ok: true, ...hit };
+      } catch {
+        if (signal.aborted) throw signal.reason;
+      }
+    }
+
+    // Logged-in JSON endpoint fallback
     try {
-      const homeRes = await fetchWithTimeout(
+      const a1Res = await fetchWithTimeout(
         fetchImpl,
-        'https://www.instagram.com/',
-        { credentials: 'include', headers: igHeaders() },
+        `https://www.instagram.com/p/${igInfo.shortcode}/?__a=1&__d=dis`,
+        {
+          credentials: 'include',
+          headers: igHeaders({
+            Accept: 'application/json',
+            Referer: igInfo.canonicalUrl,
+          }),
+        },
         12_000,
         signal
       );
-      if (homeRes.url && !isSafePublicMediaUrl(homeRes.url)) {
-        try {
-          await homeRes.body?.cancel();
-        } catch {
-          // Ignore
-        }
-        return null;
-      }
-      const lsd = extractLsdToken(await readTextCapped(homeRes, 512 * 1024));
-      const body = new URLSearchParams({
-        lsd: lsd || '',
-        fb_api_caller_class: 'RelayModern',
-        fb_api_req_friendly_name: 'PolarisLoggedOutDesktopWWWPostRootContentQuery',
-        server_timestamps: 'true',
-        variables: JSON.stringify({ media_id: pk }),
-        doc_id: '27130156389949648',
-      });
-      const r2 = await fetchWithTimeout(
-        fetchImpl,
-        'https://www.instagram.com/api/graphql',
-        {
-          method: 'POST',
-          credentials: 'include',
-          headers: igHeaders({
-            'X-FB-Friendly-Name': 'PolarisLoggedOutDesktopWWWPostRootContentQuery',
-            'X-FB-LSD': lsd || '',
-            'X-Requested-With': 'XMLHttpRequest',
-            'Content-Type': 'application/x-www-form-urlencoded',
-            Referer: pageUrl,
-          }),
-          body: body.toString(),
-        },
-        15_000,
-        signal
-      );
-      if (r2.url && !isSafePublicMediaUrl(r2.url)) {
-        try {
-          await r2.body?.cancel();
-        } catch {
-          // Ignore
-        }
-        return null;
-      }
-      if (r2.ok) {
-        const rawJson = await readTextCapped(r2, VL_MAX_HTML_BYTES);
-        const hit = await checkList(extractVideoVersions(JSON.parse(rawJson)));
-        if (hit) return hit;
-      }
+      const hit = await extractFromJsonResponse(a1Res);
+      if (hit) return { ok: true, ...hit };
     } catch {
       if (signal.aborted) throw signal.reason;
     }
 
-    return null;
+    // C. Embed pages (/p/{code}/embed/captioned/ and /reel/{code}/embed/)
+    for (const embUrl of instagramEmbedUrls(igInfo.canonicalUrl)) {
+      try {
+        const er = await fetchWithTimeout(
+          fetchImpl,
+          embUrl,
+          { credentials: 'include', referrerPolicy: 'no-referrer' },
+          14_000,
+          signal
+        );
+        if (er.url && !isSafePublicMediaUrl(er.url)) {
+          try {
+            await er.body?.cancel();
+          } catch {
+            // Ignore
+          }
+          continue;
+        }
+        if (!er.ok) {
+          noteBlock(detectInstagramBlockReason('', er.url || '', er.status));
+          try {
+            await er.body?.cancel();
+          } catch {
+            // Ignore
+          }
+          continue;
+        }
+        const embHtml = await readTextCapped(er, VL_MAX_HTML_BYTES);
+        if (!discoveredTitle) {
+          const embTitle = extractHtmlTitle(embHtml);
+          if (embTitle && !/^instagram$/i.test(embTitle.trim())) {
+            discoveredTitle = embTitle;
+          }
+        }
+        const embCandidates = extractInstagramVideoUrls(embHtml, embUrl);
+        const embHit = await probeList(embCandidates);
+        if (embHit) {
+          return {
+            ok: true,
+            ...embHit,
+            ...(discoveredTitle ? { title: discoveredTitle } : {}),
+          };
+        }
+        noteBlock(detectInstagramBlockReason(embHtml, er.url || '', er.status));
+      } catch {
+        if (signal.aborted) throw signal.reason;
+      }
+    }
+
+    if (sawAccessDenied) {
+      return {
+        ok: false,
+        errorCode: 'INSTAGRAM_ACCESS_DENIED',
+        errorDetail: lastDetail || undefined,
+      };
+    }
+    if (sawInvalidMedia) {
+      return {
+        ok: false,
+        errorCode: 'INVALID_MEDIA_TYPE',
+        errorDetail: lastDetail || undefined,
+      };
+    }
+    return { ok: false, errorCode: 'NO_DIRECT_FILE' };
   }
 
   private async startChromeDownload(
@@ -644,7 +946,12 @@ export class VideoLoaderController {
       throw new Error('unsafe-media-url');
     }
     const cleanFolder = sanitizeDownloadSubfolder(folder);
-    const cleanName = safeFilename(suggestedName, isDirectAudioUrl(mediaUrl) ? '.mp3' : '.mp4');
+    const forceVideoExt = platform === 'instagram';
+    const cleanName = safeFilename(
+      suggestedName,
+      isDirectAudioUrl(mediaUrl) ? '.mp3' : '.mp4',
+      forceVideoExt
+    );
     const relativePath = saveAs !== true && cleanFolder ? `${cleanFolder}/${cleanName}` : cleanName;
 
     const downloadOptions: {
@@ -833,49 +1140,74 @@ export class VideoLoaderController {
         }
       }
 
-      // 2. Direct video / audio URL check
-      const ct = await headContentType(fetchImpl, normalized, signal);
-      if (isPlaylistUrl(normalized, ct)) {
-        return this.emit({ phase: 'error', progress: 0, errorCode: 'PLAYLIST' });
-      }
-      const isDirect =
-        ct.startsWith('video/') ||
-        ct.startsWith('audio/') ||
-        isDirectVideoUrl(normalized) ||
-        isDirectAudioUrl(normalized);
-      if (isDirect) {
-        const probe = await probeMediaUrl(fetchImpl, normalized, signal);
-        if (probe === 'fragment') {
-          return this.emit({ phase: 'error', progress: 0, errorCode: 'NO_DIRECT_FILE' });
+      const igInfo = platform === 'instagram' ? normalizeInstagramUrl(normalized) : null;
+      const fetchTargetUrl = igInfo ? igInfo.canonicalUrl : normalized;
+
+      // 2. Direct video / audio URL check (skip HEAD for Instagram HTML post/reel routes)
+      if (!igInfo) {
+        const ct = await headContentType(fetchImpl, normalized, signal);
+        if (isPlaylistUrl(normalized, ct)) {
+          return this.emit({ phase: 'error', progress: 0, errorCode: 'PLAYLIST' });
         }
-        const ext = isDirectAudioUrl(normalized) || ct.startsWith('audio/')
-          ? extByContentType(ct || 'audio/mpeg')
-          : extByContentType(ct);
-        const nameFromUrl = normalized.split(/[?#]/)[0].split('/').pop() || `${platform}-media${ext}`;
-        const started = await this.startChromeDownload(
-          normalized,
-          safeFilename(nameFromUrl, ext),
-          folder,
-          saveAs,
-          platform,
-          normalized
-        );
-        return this.emit({
-          phase: 'downloading',
-          progress: 12,
-          downloadId: started.downloadId,
-          filename: started.filename,
-          title: started.filename,
-        });
+        const isDirect =
+          ct.startsWith('video/') ||
+          ct.startsWith('audio/') ||
+          isDirectVideoUrl(normalized) ||
+          isDirectAudioUrl(normalized);
+        if (isDirect) {
+          const probe = await probeMediaUrl(fetchImpl, normalized, signal);
+          if (
+            probe.status === 'rejected' ||
+            (platform === 'instagram' && probe.status !== 'playable')
+          ) {
+            const code: VideoDownloadErrorCode =
+              platform === 'instagram' &&
+              (probe.httpStatus === 401 || probe.httpStatus === 403)
+                ? 'INSTAGRAM_ACCESS_DENIED'
+                : probe.status === 'rejected'
+                  ? 'INVALID_MEDIA_TYPE'
+                  : 'NO_DIRECT_FILE';
+            return this.emit({
+              phase: 'error',
+              progress: 0,
+              errorCode: code,
+              errorDetail: probe.reason || undefined,
+            });
+          }
+          const effectiveCt = probe.contentType || ct;
+          const ext =
+            isDirectAudioUrl(normalized) || effectiveCt.startsWith('audio/')
+              ? extByContentType(effectiveCt || 'audio/mpeg')
+              : extByContentType(effectiveCt);
+          const nameFromUrl =
+            normalized.split(/[?#]/)[0].split('/').pop() || `${platform}-media${ext}`;
+          const started = await this.startChromeDownload(
+            normalized,
+            safeFilename(nameFromUrl, ext, platform === 'instagram'),
+            folder,
+            saveAs,
+            platform,
+            normalized
+          );
+          return this.emit({
+            phase: 'downloading',
+            progress: 12,
+            downloadId: started.downloadId,
+            filename: started.filename,
+            title: started.filename,
+          });
+        }
       }
 
       // 3. Fetch HTML page (capped at 2 MB)
       this.emit({ progress: 8 });
       let html = '';
+      let pageStatus = 200;
+      let pageFinalUrl = fetchTargetUrl;
       try {
         const res = await fetchWithTimeout(
           fetchImpl,
-          normalized,
+          fetchTargetUrl,
           {
             method: 'GET',
             credentials: platform === 'generic' || platform === 'direct' ? 'omit' : 'include',
@@ -892,6 +1224,8 @@ export class VideoLoaderController {
           }
           return this.emit({ phase: 'error', progress: 0, errorCode: 'BAD_URL' });
         }
+        pageStatus = typeof res.status === 'number' ? res.status : res.ok ? 200 : 0;
+        pageFinalUrl = res.url || fetchTargetUrl;
         html = await readTextCapped(res, VL_MAX_HTML_BYTES);
       } catch {
         if (signal.aborted) throw signal.reason;
@@ -908,8 +1242,14 @@ export class VideoLoaderController {
         this.emit({ title: pageTitle.slice(0, 80), progress: 11 });
       }
 
-      const startFound = async (mediaUrl: string, fallbackExt: string) => {
-        const fname = safeFilename(pageTitle || `${platform}-${Date.now()}`, fallbackExt);
+      const startFound = async (
+        mediaUrl: string,
+        fallbackExt: string,
+        forceExt: boolean = false,
+        customTitle?: string
+      ) => {
+        const effectiveTitle = customTitle || pageTitle || `${platform}-${Date.now()}`;
+        const fname = safeFilename(effectiveTitle, fallbackExt, forceExt);
         const started = await this.startChromeDownload(
           mediaUrl,
           fname,
@@ -923,15 +1263,40 @@ export class VideoLoaderController {
           progress: 12,
           downloadId: started.downloadId,
           filename: started.filename,
-          title: pageTitle || started.filename,
+          title: customTitle || pageTitle || started.filename,
         });
       };
+
+      // 3b. Dedicated Instagram pipeline with strict playable-MP4 verification
+      if (igInfo) {
+        const igRes = await this.resolveInstagramMedia(
+          igInfo,
+          html,
+          pageStatus,
+          pageFinalUrl,
+          signal
+        );
+        if (igRes.ok) {
+          const bestTitle = this.formatInstagramTitle(
+            igRes.title || pageTitle,
+            igInfo.shortcode
+          );
+          const ext = extByContentType(igRes.contentType || 'video/mp4');
+          return await startFound(igRes.mediaUrl, ext, true, bestTitle);
+        }
+        return this.emit({
+          phase: 'error',
+          progress: 0,
+          errorCode: helperError ? 'HELPER_FAILED' : igRes.errorCode,
+          errorDetail: igRes.errorDetail || helperError || undefined,
+        });
+      }
 
       // 4. OpenGraph / twitter:player:stream (also catches Suno og:audio!)
       const ogCandidates = extractFromHtml(html, normalized);
       for (const candidate of ogCandidates.slice(0, 3)) {
         if (signal.aborted) throw signal.reason;
-        if ((await probeMediaUrl(fetchImpl, candidate, signal)) !== 'fragment') {
+        if ((await probeMediaUrl(fetchImpl, candidate, signal)).status !== 'rejected') {
           const ext = isDirectAudioUrl(candidate) || platform === 'suno' ? '.mp3' : '.mp4';
           return await startFound(candidate, ext);
         }
@@ -941,61 +1306,27 @@ export class VideoLoaderController {
       const audioCandidates = extractAudioUrls(html, normalized);
       for (const candidate of audioCandidates.slice(0, 3)) {
         if (signal.aborted) throw signal.reason;
-        if ((await probeMediaUrl(fetchImpl, candidate, signal)) === 'playable') {
+        if ((await probeMediaUrl(fetchImpl, candidate, signal)).status === 'playable') {
           const ext = /\.wav(\?|#|$)/i.test(candidate) ? '.wav' : '.mp3';
           return await startFound(candidate, ext);
         }
       }
 
-      // 6. Inline video_url (Instagram / FB / TikTok / generic)
+      // 6. Inline video_url (FB / TikTok / generic)
       const inlineVideos = extractInlineVideoUrls(html, normalized);
       for (const candidate of inlineVideos.slice(0, 3)) {
         if (signal.aborted) throw signal.reason;
-        if ((await probeMediaUrl(fetchImpl, candidate, signal)) === 'playable') {
+        if ((await probeMediaUrl(fetchImpl, candidate, signal)).status === 'playable') {
           return await startFound(candidate, '.mp4');
         }
       }
 
-      // 7. Platform-specific fallbacks
-      const igCode = instagramShortcode(normalized);
-      if (igCode) {
-        const hit = await this.tryInstagramApi(igCode, normalized, signal);
-        if (hit) return await startFound(hit, '.mp4');
-
-        const emb = instagramEmbedUrl(normalized);
-        if (emb) {
-          try {
-            const er = await fetchWithTimeout(
-              fetchImpl,
-              emb,
-              { credentials: 'include', referrerPolicy: 'no-referrer' },
-              14_000,
-              signal
-            );
-            if (er.url && !isSafePublicMediaUrl(er.url)) {
-              try {
-                await er.body?.cancel();
-              } catch {
-                // Ignore
-              }
-            } else {
-              const embHtml = await readTextCapped(er, VL_MAX_HTML_BYTES);
-              const embOg = extractFromHtml(embHtml, emb);
-              if (embOg[0] && (await probeMediaUrl(fetchImpl, embOg[0], signal)) !== 'fragment') {
-                return await startFound(embOg[0], '.mp4');
-              }
-            }
-          } catch {
-            if (signal.aborted) throw signal.reason;
-          }
-        }
-      }
-
+      // 7. Platform-specific fallbacks (TikTok & YouTube untouched)
       if (platform === 'tiktok') {
         const tt = extractTikTok(html);
         for (const candidate of tt.slice(0, 3)) {
           if (signal.aborted) throw signal.reason;
-          if ((await probeMediaUrl(fetchImpl, candidate, signal)) !== 'fragment') {
+          if ((await probeMediaUrl(fetchImpl, candidate, signal)).status !== 'rejected') {
             return await startFound(candidate, '.mp4');
           }
         }
@@ -1317,43 +1648,65 @@ export class VideoLoaderController {
       }
     }
 
-    // 2. Direct video / audio URL
-    const ct = await headContentType(fetchImpl, normalized, signal);
-    if (isPlaylistUrl(normalized, ct)) {
-      return { ok: false, errorCode: 'PLAYLIST' };
-    }
-    const isDirect =
-      ct.startsWith('video/') ||
-      ct.startsWith('audio/') ||
-      isDirectVideoUrl(normalized) ||
-      isDirectAudioUrl(normalized);
-    if (isDirect) {
-      const probe = await probeMediaUrl(fetchImpl, normalized, signal);
-      if (probe === 'fragment') {
-        return { ok: false, errorCode: 'NO_DIRECT_FILE' };
+    const igInfo = platform === 'instagram' ? normalizeInstagramUrl(normalized) : null;
+    const fetchTargetUrl = igInfo ? igInfo.canonicalUrl : normalized;
+
+    // 2. Direct video / audio URL (skip HEAD for Instagram HTML post/reel routes)
+    if (!igInfo) {
+      const ct = await headContentType(fetchImpl, normalized, signal);
+      if (isPlaylistUrl(normalized, ct)) {
+        return { ok: false, errorCode: 'PLAYLIST' };
       }
-      const ext =
-        isDirectAudioUrl(normalized) || ct.startsWith('audio/')
-          ? extByContentType(ct || 'audio/mpeg')
-          : extByContentType(ct);
-      const nameFromUrl =
-        normalized.split(/[?#]/)[0].split('/').pop() || `${platform}-media${ext}`;
-      const fname = safeFilename(nameFromUrl, ext);
-      return {
-        ok: true,
-        mediaUrl: normalized,
-        filename: fname,
-        title: fname,
-        platform,
-      };
+      const isDirect =
+        ct.startsWith('video/') ||
+        ct.startsWith('audio/') ||
+        isDirectVideoUrl(normalized) ||
+        isDirectAudioUrl(normalized);
+      if (isDirect) {
+        const probe = await probeMediaUrl(fetchImpl, normalized, signal);
+        if (
+          probe.status === 'rejected' ||
+          (platform === 'instagram' && probe.status !== 'playable')
+        ) {
+          const code: VideoDownloadErrorCode =
+            platform === 'instagram' &&
+            (probe.httpStatus === 401 || probe.httpStatus === 403)
+              ? 'INSTAGRAM_ACCESS_DENIED'
+              : probe.status === 'rejected'
+                ? 'INVALID_MEDIA_TYPE'
+                : 'NO_DIRECT_FILE';
+          return {
+            ok: false,
+            errorCode: code,
+            errorDetail: probe.reason || undefined,
+          };
+        }
+        const effectiveCt = probe.contentType || ct;
+        const ext =
+          isDirectAudioUrl(normalized) || effectiveCt.startsWith('audio/')
+            ? extByContentType(effectiveCt || 'audio/mpeg')
+            : extByContentType(effectiveCt);
+        const nameFromUrl =
+          normalized.split(/[?#]/)[0].split('/').pop() || `${platform}-media${ext}`;
+        const fname = safeFilename(nameFromUrl, ext, platform === 'instagram');
+        return {
+          ok: true,
+          mediaUrl: normalized,
+          filename: fname,
+          title: fname,
+          platform,
+        };
+      }
     }
 
     // 3. Fetch HTML page (capped at 2 MB)
     let html = '';
+    let pageStatus = 200;
+    let pageFinalUrl = fetchTargetUrl;
     try {
       const res = await fetchWithTimeout(
         fetchImpl,
-        normalized,
+        fetchTargetUrl,
         {
           method: 'GET',
           credentials: platform === 'generic' || platform === 'direct' ? 'omit' : 'include',
@@ -1370,6 +1723,8 @@ export class VideoLoaderController {
         }
         return { ok: false, errorCode: 'BAD_URL' };
       }
+      pageStatus = typeof res.status === 'number' ? res.status : res.ok ? 200 : 0;
+      pageFinalUrl = res.url || fetchTargetUrl;
       html = await readTextCapped(res, VL_MAX_HTML_BYTES);
     } catch {
       return {
@@ -1380,20 +1735,50 @@ export class VideoLoaderController {
     }
 
     const pageTitle = extractHtmlTitle(html);
-    const makeResult = (mediaUrl: string, fallbackExt: string): ResolvedMediaResult => {
-      const fname = safeFilename(pageTitle || `${platform}-${Date.now()}`, fallbackExt);
+    const makeResult = (
+      mediaUrl: string,
+      fallbackExt: string,
+      forceExt: boolean = false,
+      customTitle?: string
+    ): ResolvedMediaResult => {
+      const effectiveTitle = customTitle || pageTitle || `${platform}-${Date.now()}`;
+      const fname = safeFilename(effectiveTitle, fallbackExt, forceExt);
       return {
         ok: true,
         mediaUrl,
         filename: fname,
-        title: pageTitle || fname,
+        title: customTitle || pageTitle || fname,
         platform,
       };
     };
 
+    // 3b. Dedicated Instagram pipeline with strict playable-MP4 verification
+    if (igInfo) {
+      const igRes = await this.resolveInstagramMedia(
+        igInfo,
+        html,
+        pageStatus,
+        pageFinalUrl,
+        signal
+      );
+      if (igRes.ok) {
+        const bestTitle = this.formatInstagramTitle(
+          igRes.title || pageTitle,
+          igInfo.shortcode
+        );
+        const ext = extByContentType(igRes.contentType || 'video/mp4');
+        return makeResult(igRes.mediaUrl, ext, true, bestTitle);
+      }
+      return {
+        ok: false,
+        errorCode: helperError ? 'HELPER_FAILED' : igRes.errorCode,
+        errorDetail: igRes.errorDetail || helperError || undefined,
+      };
+    }
+
     // 4. OpenGraph / twitter:player:stream
     for (const candidate of extractFromHtml(html, normalized).slice(0, 3)) {
-      if ((await probeMediaUrl(fetchImpl, candidate, signal)) !== 'fragment') {
+      if ((await probeMediaUrl(fetchImpl, candidate, signal)).status !== 'rejected') {
         const ext = isDirectAudioUrl(candidate) || platform === 'suno' ? '.mp3' : '.mp4';
         return makeResult(candidate, ext);
       }
@@ -1401,7 +1786,7 @@ export class VideoLoaderController {
 
     // 5. Inline audio_url
     for (const candidate of extractAudioUrls(html, normalized).slice(0, 3)) {
-      if ((await probeMediaUrl(fetchImpl, candidate, signal)) === 'playable') {
+      if ((await probeMediaUrl(fetchImpl, candidate, signal)).status === 'playable') {
         const ext = /\.wav(\?|#|$)/i.test(candidate) ? '.wav' : '.mp3';
         return makeResult(candidate, ext);
       }
@@ -1409,43 +1794,15 @@ export class VideoLoaderController {
 
     // 6. Inline video_url
     for (const candidate of extractInlineVideoUrls(html, normalized).slice(0, 3)) {
-      if ((await probeMediaUrl(fetchImpl, candidate, signal)) === 'playable') {
+      if ((await probeMediaUrl(fetchImpl, candidate, signal)).status === 'playable') {
         return makeResult(candidate, '.mp4');
       }
     }
 
-    // 7. Platform-specific fallbacks
-    const igCode = instagramShortcode(normalized);
-    if (igCode) {
-      const hit = await this.tryInstagramApi(igCode, normalized, signal);
-      if (hit) return makeResult(hit, '.mp4');
-
-      const emb = instagramEmbedUrl(normalized);
-      if (emb) {
-        try {
-          const er = await fetchWithTimeout(
-            fetchImpl,
-            emb,
-            { credentials: 'include', referrerPolicy: 'no-referrer' },
-            14_000,
-            signal
-          );
-          if (!er.url || isSafePublicMediaUrl(er.url)) {
-            const embHtml = await readTextCapped(er, VL_MAX_HTML_BYTES);
-            const embOg = extractFromHtml(embHtml, emb);
-            if (embOg[0] && (await probeMediaUrl(fetchImpl, embOg[0], signal)) !== 'fragment') {
-              return makeResult(embOg[0], '.mp4');
-            }
-          }
-        } catch {
-          // Ignore embed failure
-        }
-      }
-    }
-
+    // 7. Platform-specific fallbacks (TikTok & YouTube untouched)
     if (platform === 'tiktok') {
       for (const candidate of extractTikTok(html).slice(0, 3)) {
-        if ((await probeMediaUrl(fetchImpl, candidate, signal)) !== 'fragment') {
+        if ((await probeMediaUrl(fetchImpl, candidate, signal)).status !== 'rejected') {
           return makeResult(candidate, '.mp4');
         }
       }

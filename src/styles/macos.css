@@ -1,7 +1,11 @@
 /* macOS Sonoma / Sequoia Vibrancy & Theme Variables */
 :root {
   --font-macos: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --bg-wallpaper: radial-gradient(circle at 18% 20%, #3b82f6 0%, transparent 45%), radial-gradient(circle at 82% 24%, #6366f1 0%, transparent 50%), radial-gradient(circle at 50% 80%, #0f172a 0%, #020617 100%), linear-gradient(135deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%);
+  --bg-wallpaper: radial-gradient(62% 54% at 15% 18%, rgba(59, 130, 246, 0.44) 0%, transparent 64%), radial-gradient(58% 52% at 84% 16%, rgba(99, 102, 241, 0.40) 0%, transparent 64%), radial-gradient(54% 46% at 54% 44%, rgba(56, 189, 248, 0.16) 0%, transparent 68%), radial-gradient(60% 52% at 78% 86%, rgba(79, 70, 229, 0.22) 0%, transparent 64%), linear-gradient(145deg, #0b1224 0%, #161b3e 48%, #070b15 100%);
+  --aurora-a: rgba(56, 189, 248, 0.28);
+  --aurora-b: rgba(99, 102, 241, 0.32);
+  --aurora-c: rgba(129, 140, 248, 0.20);
+  --aurora-opacity: 0.75;
   --surface-modal: rgba(26, 29, 40, 0.92);
   --surface-sidebar: rgba(18, 21, 30, 0.86);
   --surface-card: rgba(34, 38, 52, 0.78);
@@ -11,20 +15,20 @@
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
-  --border-subtle: rgba(255, 255, 255, 0.10);
-  --border-strong: rgba(255, 255, 255, 0.18);
-  --glass-opacity: 0.74;
-  --glass-rgb: 24, 26, 34;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --glass-opacity: 0.68;
+  --glass-rgb: 18, 21, 30;
   --glass-bg: rgba(var(--glass-rgb), var(--glass-opacity));
-  --glass-bg-elevated: rgba(28, 31, 42, 0.94);
-  --glass-border: rgba(255, 255, 255, 0.16);
-  --glass-border-subtle: rgba(255, 255, 255, 0.10);
+  --glass-bg-elevated: rgba(22, 25, 36, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border-subtle: rgba(255, 255, 255, 0.08);
   --glass-text: #f8fafc;
   --glass-text-muted: #94a3b8;
-  --tile-bg: rgba(30, 34, 46, 0.78);
-  --tile-border: rgba(255, 255, 255, 0.18);
-  --tile-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.45), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
-  --panel-shadow: 0 28px 60px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+  --tile-bg: rgba(24, 28, 39, 0.72);
+  --tile-border: rgba(255, 255, 255, 0.12);
+  --tile-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.36), 0 2px 6px -1px rgba(0, 0, 0, 0.22);
+  --panel-shadow: 0 18px 42px -14px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
   --accent: #0a84ff;
   --accent-color: var(--accent);
   --accent-hover: #409cff;
@@ -32,14 +36,25 @@
   --accent-contrast: #ffffff;
   --accent-text: #ffffff;
   --desktop-text: #ffffff;
-  --desktop-text-muted: rgba(248, 250, 252, 0.85);
-  --desktop-text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.6);
+  --desktop-text-muted: rgba(241, 245, 249, 0.72);
+  --desktop-text-shadow: 0 1px 6px rgba(0, 0, 0, 0.36);
   --desktop-control-bg: rgba(255, 255, 255, 0.15);
   --desktop-control-hover-bg: rgba(255, 255, 255, 0.25);
   --calc-btn-bg: rgba(45, 51, 69, 0.88);
   --calc-btn-fn-bg: rgba(62, 70, 92, 0.90);
   --calc-btn-op-bg: #0a84ff;
   --scrollbar-thumb: rgba(148, 163, 184, 0.35);
+  --spatial-glass-bg: rgba(var(--glass-rgb), 0.34);
+  --spatial-glass-bg-elevated: rgba(var(--glass-rgb), 0.72);
+  --spatial-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0.01) 100%);
+  --spatial-glass-border: rgba(255, 255, 255, 0.18);
+  --spatial-glass-border-subtle: rgba(255, 255, 255, 0.12);
+  --spatial-glass-blur: blur(32px) saturate(195%);
+  --spatial-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 16px 40px -12px rgba(0, 0, 0, 0.42), 0 4px 14px -4px rgba(0, 0, 0, 0.22);
+  --spatial-glass-shadow-elevated: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px -16px rgba(0, 0, 0, 0.52), 0 6px 18px -6px rgba(0, 0, 0, 0.28);
+  --spatial-tile-bg: rgba(255, 255, 255, 0.09);
+  --spatial-control-bg: rgba(255, 255, 255, 0.08);
+  --spatial-control-hover-bg: rgba(255, 255, 255, 0.15);
   --brand-logo-bg-start: color-mix(in srgb, var(--accent) 16%, var(--surface-card));
   --brand-logo-bg-end: color-mix(in srgb, var(--accent) 30%, var(--surface-modal));
   --brand-logo-squircle-border: var(--border-subtle);
@@ -51,6 +66,28 @@
   --brand-logo-tile-2: oklch(from var(--accent) clamp(0.45, calc(l - 0.06), 0.62) c calc(h + 18));
   --brand-logo-tile-3: oklch(from var(--accent) clamp(0.39, calc(l - 0.14), 0.54) calc(c * 0.92) calc(h - 6));
   --brand-logo-tile-4: oklch(from var(--accent) clamp(0.55, calc(l + 0.04), 0.70) calc(c * 0.88) calc(h + 28));
+  /* Hooke's Law Spring Physics Easing Curves (solved via src/utils/springPhysics.ts) */
+  --spring-snappy: linear(0, 0.0824, 0.2615, 0.4644, 0.6496, 0.798, 0.9052, 0.975, 1.0151, 1.0337, 1.0384, 1.0351, 1.0282, 1.0204, 1.0133, 1.0077, 1.0036, 1.0009, 0.9994, 0.9987, 1);
+  --spring-bouncy: linear(0, 0.1203, 0.3797, 0.6594, 0.8891, 1.0408, 1.116, 1.1323, 1.1124, 1.0767, 1.0401, 1.0111, 0.9925, 0.9839, 0.9826, 0.9857, 0.9906, 0.9953, 0.999, 1.0012, 1);
+  --spring-smooth: linear(0, 0.0733, 0.2356, 0.4239, 0.6012, 0.749, 0.8615, 0.9401, 0.9901, 1.0182, 1.0308, 1.0335, 1.0305, 1.0248, 1.0185, 1.0126, 1.0078, 1.0042, 1.0017, 1.0002, 1);
+  --spring-flip: linear(0, 0.0803, 0.2601, 0.4696, 0.665, 0.824, 0.9391, 1.0127, 1.0523, 1.0668, 1.0652, 1.0548, 1.0409, 1.0271, 1.0154, 1.0065, 1.0006, 0.9972, 0.9957, 0.9955, 1);
+  --spring-snappy-ms: 420ms;
+  --spring-bouncy-ms: 560ms;
+  --spring-smooth-ms: 500ms;
+  --spring-flip-ms: 480ms;
+}
+
+html:not(.dark) {
+  --spatial-glass-bg: rgba(255, 255, 255, 0.48);
+  --spatial-glass-bg-elevated: rgba(255, 255, 255, 0.82);
+  --spatial-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.28) 55%, rgba(255, 255, 255, 0.14) 100%);
+  --spatial-glass-border: rgba(255, 255, 255, 0.68);
+  --spatial-glass-border-subtle: rgba(15, 23, 42, 0.10);
+  --spatial-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 23, 42, 0.04), 0 14px 34px -12px rgba(15, 23, 42, 0.18), 0 3px 10px -3px rgba(15, 23, 42, 0.08);
+  --spatial-glass-shadow-elevated: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(15, 23, 42, 0.05), 0 24px 56px -16px rgba(15, 23, 42, 0.24), 0 6px 16px -4px rgba(15, 23, 42, 0.10);
+  --spatial-tile-bg: rgba(255, 255, 255, 0.56);
+  --spatial-control-bg: rgba(255, 255, 255, 0.44);
+  --spatial-control-hover-bg: rgba(255, 255, 255, 0.68);
 }
 
 html.dark {
@@ -73,42 +110,588 @@ select option {
   color: var(--text-primary);
 }
 
-/* macOS Vibrancy Glass & Semantic Surface Tokens */
+/* macOS Sequoia / visionOS Spatial Glass & Semantic Surface Tokens */
 .macos-glass {
-  background-color: var(--glass-bg);
+  background-color: var(--spatial-glass-bg);
+  background-image: var(--spatial-glass-sheen);
   color: var(--text-primary);
-  backdrop-filter: blur(22px) saturate(185%);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--panel-shadow);
+  backdrop-filter: var(--spatial-glass-blur);
+  -webkit-backdrop-filter: var(--spatial-glass-blur);
+  border: 1px solid var(--spatial-glass-border);
+  box-shadow: var(--spatial-glass-shadow);
 }
 
 .macos-glass-elevated,
 .macos-modal-surface {
-  background-color: var(--surface-modal);
+  background-color: var(--spatial-glass-bg-elevated);
+  background-image: var(--spatial-glass-sheen);
   color: var(--text-primary);
+  backdrop-filter: blur(40px) saturate(210%);
+  -webkit-backdrop-filter: blur(40px) saturate(210%);
+  border: 1px solid var(--spatial-glass-border);
+  box-shadow: var(--spatial-glass-shadow-elevated);
+}
+
+.spatial-glass-pill {
+  background-color: var(--spatial-glass-bg);
+  background-image: var(--spatial-glass-sheen);
+  color: var(--text-primary);
+  backdrop-filter: var(--spatial-glass-blur);
+  -webkit-backdrop-filter: var(--spatial-glass-blur);
+  border: 1px solid var(--spatial-glass-border);
+  box-shadow: var(--spatial-glass-shadow);
+}
+
+.spatial-glass-pill:hover {
+  background-color: var(--spatial-control-hover-bg);
+}
+
+/* Tactile Glassmorphism Capsule with Subtle Procedural Noise Texture (VIDEO / RADIO / DPI) */
+:root {
+  --glass-noise-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'140'%20height%3D'140'%20viewBox%3D'0%200%20140%20140'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'0.85'%20numOctaves%3D'3'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20type%3D'saturate'%20values%3D'0'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'140'%20height%3D'140'%20filter%3D'url(%23n)'%2F%3E%3C%2Fsvg%3E");
+  --glass-noise-opacity: 0.13;
+  --glass-noise-blend: overlay;
+  --glass-capsule-bg: color-mix(in srgb, rgba(var(--glass-rgb), 0.40) 86%, rgba(255, 255, 255, 0.12));
+  --glass-capsule-bg-hover: color-mix(in srgb, rgba(var(--glass-rgb), 0.50) 80%, rgba(255, 255, 255, 0.18));
+  --glass-capsule-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0.0) 68%, rgba(255, 255, 255, 0.08) 100%);
+  --glass-capsule-border: rgba(255, 255, 255, 0.22);
+  --glass-capsule-border-hover: rgba(255, 255, 255, 0.34);
+  --glass-capsule-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(0, 0, 0, 0.20), 0 12px 30px -10px rgba(0, 0, 0, 0.48), 0 3px 10px -3px rgba(0, 0, 0, 0.24);
+  --glass-capsule-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.40), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 16px 36px -10px rgba(0, 0, 0, 0.54), 0 4px 12px -3px rgba(0, 0, 0, 0.28);
+}
+
+html:not(.dark) {
+  --glass-noise-opacity: 0.13;
+  --glass-noise-blend: multiply;
+  --glass-capsule-bg: color-mix(in srgb, rgba(var(--glass-rgb), 0.34) 76%, rgba(255, 255, 255, 0.22));
+  --glass-capsule-bg-hover: color-mix(in srgb, rgba(var(--glass-rgb), 0.48) 78%, rgba(255, 255, 255, 0.32));
+  --glass-capsule-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.16) 44%, rgba(255, 255, 255, 0.02) 72%, rgba(255, 255, 255, 0.20) 100%);
+  --glass-capsule-border: rgba(255, 255, 255, 0.68);
+  --glass-capsule-border-hover: rgba(255, 255, 255, 0.88);
+  --glass-capsule-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 23, 42, 0.07), 0 10px 26px -10px rgba(15, 23, 42, 0.20), 0 3px 9px -3px rgba(15, 23, 42, 0.10);
+  --glass-capsule-shadow-hover: 0 0 0 1px rgba(15, 23, 42, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(15, 23, 42, 0.08), 0 14px 32px -10px rgba(15, 23, 42, 0.24), 0 4px 12px -3px rgba(15, 23, 42, 0.12);
+}
+
+.glass-noise-capsule {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--glass-capsule-bg);
+  background-image: var(--glass-capsule-sheen);
+  color: var(--text-primary);
+  border: 1px solid var(--glass-capsule-border);
+  box-shadow: var(--glass-capsule-shadow);
   backdrop-filter: blur(28px) saturate(190%);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--panel-shadow);
+  transition:
+    transform var(--spring-snappy-ms) var(--spring-snappy),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 240ms ease;
+  will-change: transform;
+}
+
+.glass-noise-capsule::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: var(--glass-noise-image);
+  background-repeat: repeat;
+  background-size: 140px 140px;
+  opacity: var(--glass-noise-opacity);
+  mix-blend-mode: var(--glass-noise-blend);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.glass-noise-capsule::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(120% 80% at 22% -10%, rgba(255, 255, 255, 0.26) 0%, transparent 56%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+html:not(.dark) .glass-noise-capsule::after {
+  background: radial-gradient(120% 80% at 22% -10%, rgba(255, 255, 255, 0.36) 0%, transparent 56%);
+}
+
+.glass-noise-capsule > * {
+  position: relative;
+  z-index: 1;
+}
+
+.glass-noise-capsule:hover {
+  background-color: var(--glass-capsule-bg-hover);
+  border-color: var(--glass-capsule-border-hover);
+  box-shadow: var(--glass-capsule-shadow-hover);
+  transform: translate3d(0, -2px, 0) scale(1.035);
+}
+
+.glass-noise-capsule:active {
+  transform: translate3d(0, 0, 0) scale(0.95);
+  transition: transform 95ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.glass-noise-capsule[data-capsule-active='true'] {
+  background-color: var(--capsule-active-bg, color-mix(in srgb, var(--accent) 22%, var(--glass-capsule-bg)));
+  border-color: color-mix(in srgb, var(--capsule-active-accent, var(--accent)) 68%, var(--glass-capsule-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 0 0 1px color-mix(in srgb, var(--capsule-active-accent, var(--accent)) 22%, transparent), 0 12px 30px -10px color-mix(in srgb, var(--capsule-active-accent, var(--accent)) 35%, rgba(0, 0, 0, 0.38));
+}
+
+.glass-noise-capsule[data-capsule-active='true']:hover {
+  border-color: var(--capsule-active-accent, var(--accent));
+}
+
+/* Subtle GPU-Composited Aurora Veil over Theme Mesh Gradient */
+@keyframes auroraDriftA {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5%, 4%, 0) scale(1.08);
+  }
+}
+
+@keyframes auroraDriftB {
+  0%,
+  100% {
+    transform: translate3d(4%, 3%, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-5%, -3%, 0) scale(0.96);
+  }
+}
+
+.aurora-mesh-veil {
+  position: absolute;
+  inset: -18%;
+  pointer-events: none;
+  opacity: var(--aurora-opacity, 0.72);
+  overflow: hidden;
+}
+
+.aurora-mesh-veil::before,
+.aurora-mesh-veil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.aurora-mesh-veil::before {
+  background:
+    radial-gradient(48% 36% at 24% 26%, var(--aurora-a) 0%, transparent 72%),
+    radial-gradient(42% 38% at 76% 68%, var(--aurora-c) 0%, transparent 72%);
+  animation: auroraDriftA 22s ease-in-out infinite;
+}
+
+.aurora-mesh-veil::after {
+  background: radial-gradient(46% 36% at 72% 24%, var(--aurora-b) 0%, transparent 72%);
+  animation: auroraDriftB 28s ease-in-out infinite;
+}
+
+.aurora-mesh-veil--static::before,
+.aurora-mesh-veil--static::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-mesh-veil::before,
+  .aurora-mesh-veil::after {
+    animation: none;
+  }
+}
+
+/* Uniform macOS Sequoia Squircle Icon Containers */
+:root {
+  --icon-squircle-bg: rgba(255, 255, 255, 0.11);
+  --icon-squircle-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.05) 46%, rgba(255, 255, 255, 0.01) 100%);
+  --icon-squircle-ring: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  --icon-squircle-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.44), 0 3px 8px -2px rgba(0, 0, 0, 0.24);
+}
+
+html:not(.dark) {
+  --icon-squircle-bg: rgba(255, 255, 255, 0.72);
+  --icon-squircle-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.44) 48%, rgba(255, 255, 255, 0.20) 100%);
+  --icon-squircle-ring: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 0 1px rgba(15, 23, 42, 0.07);
+  --icon-squircle-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.16), 0 2px 8px -2px rgba(15, 23, 42, 0.08);
+}
+
+.uniform-icon-squircle {
+  position: relative;
+  isolation: isolate;
+  border-radius: 22%;
+  overflow: hidden;
+  background-color: var(--icon-squircle-bg);
+  background-image: var(--icon-squircle-sheen);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  box-shadow: var(--icon-squircle-shadow);
+}
+
+.uniform-icon-squircle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--icon-squircle-ring);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.uniform-icon-squircle > img,
+.uniform-icon-squircle > span {
+  position: relative;
+  z-index: 1;
+}
+
+/* Dynamic Hover Ambient Glow (Pointer-Tracking Radial Backlight for Frameless Icons) */
+:root {
+  --ambient-glow-opacity: 0.88;
+  --ambient-glow-core: 66%;
+  --ambient-glow-mid: 30%;
+  --ambient-glow-base: 38%;
+  --ambient-glow-blur: 20px;
+}
+
+html[data-theme='amoled-obsidian'] {
+  --ambient-glow-opacity: 0.76;
+  --ambient-glow-core: 58%;
+  --ambient-glow-mid: 24%;
+  --ambient-glow-base: 30%;
+  --ambient-glow-blur: 22px;
+}
+
+html[data-theme='graphite-mono'] {
+  --ambient-glow-opacity: 0.78;
+  --ambient-glow-core: 56%;
+  --ambient-glow-mid: 24%;
+  --ambient-glow-base: 30%;
+  --ambient-glow-blur: 20px;
+}
+
+html:not(.dark) {
+  --ambient-glow-opacity: 0.72;
+  --ambient-glow-core: 56%;
+  --ambient-glow-mid: 26%;
+  --ambient-glow-base: 32%;
+  --ambient-glow-blur: 18px;
+}
+
+.tile-ambient-glow {
+  position: absolute;
+  inset: -20px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transform: scale(0.76) translate3d(0, 4px, 0);
+  background:
+    radial-gradient(
+      circle at var(--glow-x, 50%) var(--glow-y, 50%),
+      color-mix(in srgb, var(--tile-glow-color, var(--accent)) var(--ambient-glow-core, 64%), transparent) 0%,
+      color-mix(in srgb, var(--tile-glow-color, var(--accent)) var(--ambient-glow-mid, 28%), transparent) 40%,
+      transparent 70%
+    ),
+    radial-gradient(
+      circle at 50% 54%,
+      color-mix(in srgb, var(--tile-glow-color, var(--accent)) var(--ambient-glow-base, 36%), transparent) 0%,
+      transparent 74%
+    );
+  filter: blur(var(--ambient-glow-blur, 20px));
+  transition:
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform var(--spring-smooth-ms) var(--spring-smooth);
+  will-change: opacity, transform;
+}
+
+.group:hover .tile-ambient-glow,
+.group:focus-within .tile-ambient-glow,
+.tile-ambient-glow[data-glow-active='true'] {
+  opacity: var(--ambient-glow-opacity, 0.86);
+  transform: scale(1.08) translate3d(0, 0, 0);
+}
+
+/* Tactile Spring Physics Motion Primitives */
+.spring-tile {
+  transition: transform var(--spring-snappy-ms) var(--spring-snappy);
+  will-change: transform;
+}
+
+.spring-tile:hover {
+  transform: translate3d(0, -5px, 0);
+}
+
+.spring-tile-icon {
+  transition: transform var(--spring-bouncy-ms) var(--spring-bouncy);
+  will-change: transform;
+}
+
+.group:hover .spring-tile-icon {
+  transform: scale(1.065);
+}
+
+.spring-tile-icon:active {
+  transform: scale(0.92);
+  transition: transform 95ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.spring-action-reveal {
+  transform: scale(0.76) translate3d(0, 4px, 0);
+  transition:
+    opacity 180ms ease,
+    transform var(--spring-snappy-ms) var(--spring-snappy);
+  will-change: opacity, transform;
+}
+
+.group:hover .spring-action-reveal,
+.group:focus-within .spring-action-reveal {
+  transform: scale(1) translate3d(0, 0, 0);
+}
+
+.spring-interactive {
+  transition:
+    transform var(--spring-snappy-ms) var(--spring-snappy),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 220ms ease,
+    opacity 180ms ease;
+  will-change: transform;
+}
+
+.spring-interactive:hover {
+  transform: scale(1.04);
+}
+
+.spring-interactive:active {
+  transform: scale(0.94);
+  transition: transform 90ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes springModalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes springModalPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes springDrawerSlideIn {
+  from {
+    opacity: 0.4;
+    transform: translate3d(48px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes springPopoverPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.91);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.spring-modal-backdrop {
+  animation: springModalBackdropIn 200ms ease-out both;
+}
+
+.spring-modal-pop {
+  animation: springModalPop var(--spring-smooth-ms) var(--spring-smooth) both;
+  will-change: transform, opacity;
+}
+
+.spring-drawer-slide {
+  animation: springDrawerSlideIn var(--spring-smooth-ms) var(--spring-smooth) both;
+  will-change: transform, opacity;
+}
+
+.spring-popover-pop {
+  transform-origin: top center;
+  animation: springPopoverPop var(--spring-snappy-ms) var(--spring-snappy) both;
+  will-change: transform, opacity;
+}
+
+/* Spring-Driven Sliding Pill Tab Indicator (WorkspaceBar, Settings Sidebar, Segmented Controls, Radio) */
+.sliding-pill-track {
+  position: relative;
+  isolation: isolate;
+}
+
+.sliding-pill-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--accent);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.05) 54%,
+    rgba(0, 0, 0, 0.06) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+    0 6px 18px -6px color-mix(in srgb, var(--accent) 56%, rgba(0, 0, 0, 0.42)),
+    0 1px 3px rgba(0, 0, 0, 0.18);
+  transition:
+    transform var(--spring-snappy-ms) var(--spring-snappy),
+    width var(--spring-snappy-ms) var(--spring-snappy),
+    height var(--spring-snappy-ms) var(--spring-snappy),
+    opacity 180ms ease;
+  will-change: transform, opacity;
+}
+
+html:not(.dark) .sliding-pill-indicator {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.12),
+    0 5px 14px -5px color-mix(in srgb, var(--accent) 44%, rgba(15, 23, 42, 0.22)),
+    0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+.sliding-pill-indicator[data-pill-ready='false'] {
+  transition: none !important;
+}
+
+.sliding-pill-tab {
+  position: relative;
+  z-index: 1;
+  transition:
+    color 180ms ease,
+    background-color 160ms ease,
+    transform var(--spring-snappy-ms) var(--spring-snappy);
+}
+
+.sliding-pill-tab-active {
+  color: var(--accent-contrast);
+  background-color: transparent !important;
+}
+
+/* Choreographed Staggered Entrance Animations (GPU-Only, backwards fill so post-entrance transforms stay free) */
+@keyframes staggerTileEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.91);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes staggerSectionEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes staggerDockItemEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes staggerPanelEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.stagger-tile-enter {
+  animation: staggerTileEnter var(--spring-smooth-ms) var(--spring-smooth) var(--stagger-delay, 0ms) backwards;
+}
+
+.stagger-section-enter {
+  animation: staggerSectionEnter 460ms var(--spring-smooth) var(--stagger-delay, 0ms) backwards;
+}
+
+.stagger-dock-item {
+  animation: staggerDockItemEnter var(--spring-bouncy-ms) var(--spring-bouncy) var(--stagger-delay, 0ms) backwards;
+}
+
+.stagger-panel-enter {
+  animation: staggerPanelEnter 320ms var(--spring-snappy) backwards;
+}
+
+/* macOS Dock Magnification Shelf Reflection Glow */
+.dock-magnify-reflection {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 72%;
+  height: 7px;
+  border-radius: 9999px;
+  transform: translateX(-50%);
+  filter: blur(7px);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 150ms ease;
+}
+
+/* Tabular Lining Figures for Clocks, Dates, and Weather Telemetry */
+.tabular-figures {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
 .macos-sidebar-surface {
   background-color: var(--surface-sidebar);
   color: var(--text-primary);
-  border-color: var(--border-subtle);
+  border-color: var(--spatial-glass-border-subtle);
 }
 
 .macos-card-surface {
   background-color: var(--surface-card);
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--spatial-glass-border-subtle);
 }
 
 .macos-input-surface {
   background-color: var(--surface-input);
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--spatial-glass-border-subtle);
 }
 
 .macos-input-surface::placeholder {
@@ -124,12 +707,13 @@ select option {
 }
 
 .macos-tile-surface {
-  background-color: var(--tile-bg);
+  background-color: var(--spatial-tile-bg);
+  background-image: var(--spatial-glass-sheen);
   color: var(--text-primary);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid var(--tile-border);
-  box-shadow: var(--tile-shadow);
+  backdrop-filter: var(--spatial-glass-blur);
+  -webkit-backdrop-filter: var(--spatial-glass-blur);
+  border: 1px solid var(--spatial-glass-border);
+  box-shadow: var(--spatial-glass-shadow);
 }
 
 .macos-text-primary {
@@ -503,7 +1087,9 @@ select option {
   .aws-anim-fog-1,
   .aws-anim-fog-2,
   .animate-pin-shake,
-  * {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
@@ -511,7 +1097,9 @@ select option {
 }
 
 .no-animations,
-.no-animations * {
+.no-animations *,
+.no-animations *::before,
+.no-animations *::after {
   animation: none !important;
   transition: none !important;
 }

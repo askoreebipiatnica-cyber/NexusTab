@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
+import { useSlidingPill } from '../../hooks/useSlidingPill';
 import { createDefaultRadioConfig } from '../../state/defaultState';
 import { RadioFavoriteStation } from '../../state/types';
 import { formatText, getIntlLocaleForLanguage } from '../../i18n';
@@ -273,6 +274,16 @@ export const NexusRadio: React.FC = () => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [innerPanel, setInnerPanel] = useState<InnerPanelMode>('none');
   const [stationTab, setStationTab] = useState<StationListTab>('stations');
+  const radioTabPill = useSlidingPill<HTMLDivElement>({
+    activeKey: innerPanel === 'stations' ? stationTab : null,
+    deps: [
+      innerPanel,
+      radioConfig.showFavorites,
+      radioConfig.favorites.length,
+      t.radio.stationsTab,
+      t.radio.favoritesTab,
+    ],
+  });
   const [rightOffsetPx, setRightOffsetPx] = useState<number>(16);
 
   const [playback, setPlayback] = useState<RadioPlaybackSnapshot>(() =>
@@ -1332,14 +1343,27 @@ export const NexusRadio: React.FC = () => {
 
                 {/* Tabs + Sort */}
                 <div className="flex items-center justify-between gap-1 shrink-0">
-                  <div className="flex items-center gap-1">
+                  <div
+                    ref={radioTabPill.containerRef}
+                    className="sliding-pill-track macos-input-surface inline-flex items-center p-0.5 rounded-xl gap-0.5"
+                  >
+                    <span
+                      aria-hidden="true"
+                      data-testid="radio-tabs-sliding-pill"
+                      data-pill-ready={radioTabPill.hasAnimated ? 'true' : 'false'}
+                      style={radioTabPill.pillStyle}
+                      className="sliding-pill-indicator rounded-lg"
+                    />
                     <button
+                      ref={radioTabPill.registerItem('stations')}
                       type="button"
                       data-testid="radio-tab-stations"
                       onClick={() => setStationTab('stations')}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer ${
+                      className={`sliding-pill-tab px-2.5 py-1 rounded-lg text-[10px] font-semibold cursor-pointer ${
                         stationTab === 'stations'
-                          ? 'macos-accent-bg'
+                          ? radioTabPill.isIndicatorActive
+                            ? 'sliding-pill-tab-active'
+                            : 'macos-accent-bg'
                           : 'macos-row-hover macos-text-secondary'
                       }`}
                     >
@@ -1347,12 +1371,15 @@ export const NexusRadio: React.FC = () => {
                     </button>
                     {radioConfig.showFavorites && (
                       <button
+                        ref={radioTabPill.registerItem('favorites')}
                         type="button"
                         data-testid="radio-tab-favorites"
                         onClick={() => setStationTab('favorites')}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer ${
+                        className={`sliding-pill-tab px-2.5 py-1 rounded-lg text-[10px] font-semibold cursor-pointer ${
                           stationTab === 'favorites'
-                            ? 'macos-accent-bg'
+                            ? radioTabPill.isIndicatorActive
+                              ? 'sliding-pill-tab-active'
+                              : 'macos-accent-bg'
                             : 'macos-row-hover macos-text-secondary'
                         }`}
                       >
@@ -1721,25 +1748,14 @@ export const NexusRadio: React.FC = () => {
         data-testid="radio-toggle-button"
         data-radio-open={isOpen ? 'true' : 'false'}
         data-radio-playing={isPlaying ? 'true' : 'false'}
+        data-capsule-active={isOpen || isPlaying ? 'true' : 'false'}
         aria-expanded={isOpen}
         aria-label={t.radio.buttonAria}
         onClick={() => {
           setIsOpen((prev) => !prev);
           setInnerPanel('none');
         }}
-        style={{
-          backgroundColor:
-            isOpen || isPlaying
-              ? 'color-mix(in srgb, var(--accent) 18%, var(--surface-card))'
-              : 'var(--surface-card)',
-          borderColor:
-            isOpen || isPlaying ? 'var(--accent)' : 'var(--border-subtle)',
-          color: 'var(--text-primary)',
-          boxShadow: 'var(--panel-shadow)',
-          backdropFilter: 'blur(22px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-        }}
-        className="h-11 px-3.5 rounded-[18px] border inline-flex items-center gap-2 text-xs font-semibold tracking-tight transition-all duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer whitespace-nowrap"
+        className="glass-noise-capsule h-11 px-4 rounded-full inline-flex items-center gap-2 text-xs font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer whitespace-nowrap"
       >
         {isPlaying && (
           <span

@@ -27,6 +27,9 @@ const SECRET_PATTERNS = [
   { name: 'AWS access key', re: /\bAKIA[0-9A-Z]{16}\b/g },
   { name: 'Private key block', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/g },
   { name: 'Slack token', re: /\bxox[baprs]-[0-9A-Za-z-]{20,}\b/g },
+  { name: 'Stripe live/restricted key', re: /\b(?:sk|rk)_live_[0-9A-Za-z]{20,}\b/g },
+  { name: 'JWT token', re: /\beyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\b/g },
+  { name: 'Hardcoded Bearer token', re: /\bBearer\s+[A-Za-z0-9._~+/=-]{24,}\b/g },
 ];
 
 const DANGEROUS_SINK_PATTERNS = [
@@ -63,9 +66,10 @@ const scanTargets = [
   ...walkFiles(path.join(ROOT, 'scripts')),
   ...walkFiles(path.join(ROOT, 'public')),
   ...walkFiles(path.join(ROOT, '.github')),
+  ...walkFiles(path.join(ROOT, 'docs')),
   ...walkFiles(path.join(ROOT, 'dist')),
   ...walkFiles(path.join(ROOT, 'extension')),
-  ...['manifest.json', 'package.json', 'vite.config.ts', 'index.html', 'popup.html', 'offscreen.html', '.env.example']
+  ...['manifest.json', 'package.json', 'vite.config.ts', 'index.html', 'popup.html', 'offscreen.html', '.env.example', 'README.md', 'README.en.md']
     .map((f) => path.join(ROOT, f))
     .filter((f) => fs.existsSync(f)),
 ];

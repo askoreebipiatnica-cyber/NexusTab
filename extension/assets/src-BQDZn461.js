@@ -12125,6 +12125,8 @@ var ru_default = {
 		"errBadUrl": "Укажите корректную http/https ссылку",
 		"errPlaylist": "Потоковые плейлисты (HLS/DASH) не поддерживаются напрямую",
 		"errNoDirect": "Прямой файл не найден. Для этого сайта запустите yt-dlp",
+		"errInstagramBlocked": "Instagram закрыл доступ к видео (приватный аккаунт, требуется вход или ограничение API)",
+		"errInvalidMedia": "Сервер вернул текст/HTML вместо видеофайла MP4",
 		"errTimeout": "Сайт не ответил вовремя",
 		"errHelper": "Помощник yt-dlp не смог скачать файл",
 		"errFailed": "Загрузка прервана",
@@ -12843,6 +12845,8 @@ var en_default = {
 		"errBadUrl": "Enter a valid http/https link",
 		"errPlaylist": "Streaming playlists (HLS/DASH) are not directly supported",
 		"errNoDirect": "No direct file found. Use local yt-dlp helper for this site",
+		"errInstagramBlocked": "Instagram blocked video access (private account, login required, or API limit)",
+		"errInvalidMedia": "Server returned text/HTML instead of an MP4 video stream",
 		"errTimeout": "The site did not respond in time",
 		"errHelper": "Local yt-dlp helper could not download the file",
 		"errFailed": "Download interrupted",
@@ -13561,6 +13565,8 @@ var zh_default = {
 		"errBadUrl": "请输入有效的 http/https 链接",
 		"errPlaylist": "暂不直接支持 HLS/DASH 播放列表",
 		"errNoDirect": "未找到直链文件",
+		"errInstagramBlocked": "Instagram 限制了视频访问（私密账号、需要登录或 API 限制）",
+		"errInvalidMedia": "服务器返回了文本/HTML，而非 MP4 视频流",
 		"errTimeout": "站点响应超时",
 		"errHelper": "本地 yt-dlp 下载失败",
 		"errFailed": "下载已中断",
@@ -14279,6 +14285,8 @@ var de_default = {
 		"errBadUrl": "Bitte gültigen http/https-Link eingeben",
 		"errPlaylist": "HLS/DASH-Playlists werden nicht direkt unterstützt",
 		"errNoDirect": "Keine direkte Datei gefunden",
+		"errInstagramBlocked": "Instagram hat den Videozugriff blockiert (privates Konto, Anmeldung oder API-Limit)",
+		"errInvalidMedia": "Der Server hat Text/HTML statt einer MP4-Videodatei zurückgegeben",
 		"errTimeout": "Zeitüberschreitung der Website",
 		"errHelper": "yt-dlp-Helfer fehlgeschlagen",
 		"errFailed": "Download abgebrochen",
@@ -14997,6 +15005,8 @@ var es_default = {
 		"errBadUrl": "Introduce un enlace http/https válido",
 		"errPlaylist": "Las listas HLS/DASH no son compatibles",
 		"errNoDirect": "No se encontró archivo directo",
+		"errInstagramBlocked": "Instagram bloqueó el acceso al video (cuenta privada, inicio de sesión o límite de API)",
+		"errInvalidMedia": "El servidor devolvió texto/HTML en lugar de un archivo de video MP4",
 		"errTimeout": "Tiempo de espera agotado",
 		"errHelper": "El ayudante yt-dlp falló",
 		"errFailed": "Descarga interrumpida",
@@ -15715,6 +15725,8 @@ var fr_default = {
 		"errBadUrl": "Saisissez un lien http/https valide",
 		"errPlaylist": "Les playlists HLS/DASH ne sont pas prises en charge",
 		"errNoDirect": "Aucun fichier direct trouvé",
+		"errInstagramBlocked": "Instagram a bloqué l'accès à la vidéo (compte privé, connexion requise ou limite API)",
+		"errInvalidMedia": "Le serveur a renvoyé du texte/HTML au lieu d'un fichier vidéo MP4",
 		"errTimeout": "Délai dépassé",
 		"errHelper": "Échec de l'assistant yt-dlp",
 		"errFailed": "Téléchargement interrompu",
@@ -16238,6 +16250,8 @@ var ja_default = {
 		"errBadUrl": "有効な http/https URL を入力してください",
 		"errPlaylist": "HLS/DASH プレイリストは非対応です",
 		"errNoDirect": "直接ファイルが見つかりません",
+		"errInstagramBlocked": "Instagram が動画アクセスを制限しています（非公開アカウント・ログイン必須・API制限）",
+		"errInvalidMedia": "サーバーが MP4 動画ではなくテキスト/HTML を返しました",
 		"errTimeout": "応答がタイムアウトしました",
 		"errHelper": "yt-dlp で取得できませんでした",
 		"errFailed": "ダウンロードが中断されました",
@@ -17339,432 +17353,432 @@ var THEMES = {
 		id: "macos-light",
 		contrast: "light",
 		defaultWallpaperId: "sequoia-day",
-		wallpaperGradient: "radial-gradient(circle at 18% 18%, #bae6fd 0%, transparent 48%), radial-gradient(circle at 82% 22%, #c7d2fe 0%, transparent 52%), radial-gradient(circle at 50% 85%, #fde68a 0%, transparent 58%), linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 48%, #ede9fe 100%)",
-		previewGradient: "linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #e0e7ff 100%)",
-		previewGlassBg: "rgba(255, 255, 255, 0.78)",
-		previewGlassBorder: "rgba(255, 255, 255, 0.85)",
-		previewTileBg: "rgba(15, 23, 42, 0.18)",
+		wallpaperGradient: "radial-gradient(64% 58% at 14% 14%, rgba(125, 211, 252, 0.56) 0%, transparent 66%), radial-gradient(58% 54% at 86% 18%, rgba(165, 180, 252, 0.50) 0%, transparent 64%), radial-gradient(52% 48% at 74% 82%, rgba(167, 243, 208, 0.34) 0%, transparent 64%), radial-gradient(56% 50% at 24% 84%, rgba(253, 230, 138, 0.36) 0%, transparent 64%), linear-gradient(135deg, #f2f8ff 0%, #e4f1fe 46%, #efeafe 100%)",
+		previewGradient: "radial-gradient(70% 70% at 18% 20%, #bae6fd 0%, transparent 68%), radial-gradient(65% 65% at 85% 24%, #c7d2fe 0%, transparent 66%), radial-gradient(60% 60% at 62% 85%, #d1fae5 0%, transparent 66%), linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #ede9fe 100%)",
+		previewGlassBg: "rgba(255, 255, 255, 0.62)",
+		previewGlassBorder: "rgba(255, 255, 255, 0.78)",
+		previewTileBg: "rgba(15, 23, 42, 0.14)",
 		tokens: {
-			bgWallpaper: "radial-gradient(circle at 18% 18%, #bae6fd 0%, transparent 48%), radial-gradient(circle at 82% 22%, #c7d2fe 0%, transparent 52%), radial-gradient(circle at 50% 85%, #fde68a 0%, transparent 58%), linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 48%, #ede9fe 100%)",
-			surfaceModal: "rgba(248, 251, 255, 0.92)",
-			surfaceSidebar: "rgba(235, 243, 252, 0.84)",
-			surfaceCard: "rgba(255, 255, 255, 0.82)",
-			surfaceInput: "rgba(226, 236, 248, 0.78)",
-			surfaceHover: "rgba(15, 23, 42, 0.06)",
-			surfaceActive: "rgba(15, 23, 42, 0.11)",
+			bgWallpaper: "radial-gradient(64% 58% at 14% 14%, rgba(125, 211, 252, 0.56) 0%, transparent 66%), radial-gradient(58% 54% at 86% 18%, rgba(165, 180, 252, 0.50) 0%, transparent 64%), radial-gradient(52% 48% at 74% 82%, rgba(167, 243, 208, 0.34) 0%, transparent 64%), radial-gradient(56% 50% at 24% 84%, rgba(253, 230, 138, 0.36) 0%, transparent 64%), linear-gradient(135deg, #f2f8ff 0%, #e4f1fe 46%, #efeafe 100%)",
+			surfaceModal: "rgba(248, 251, 255, 0.90)",
+			surfaceSidebar: "rgba(241, 246, 252, 0.84)",
+			surfaceCard: "rgba(255, 255, 255, 0.72)",
+			surfaceInput: "rgba(15, 23, 42, 0.05)",
+			surfaceHover: "rgba(15, 23, 42, 0.05)",
+			surfaceActive: "rgba(15, 23, 42, 0.09)",
 			textPrimary: "#0f172a",
 			textSecondary: "#334155",
 			textMuted: "#64748b",
-			borderSubtle: "rgba(15, 23, 42, 0.09)",
-			borderStrong: "rgba(15, 23, 42, 0.16)",
+			borderSubtle: "rgba(15, 23, 42, 0.08)",
+			borderStrong: "rgba(15, 23, 42, 0.14)",
 			glassRgb: "255, 255, 255",
-			glassBgElevated: "rgba(248, 251, 255, 0.94)",
-			glassBorder: "rgba(15, 23, 42, 0.14)",
-			glassBorderSubtle: "rgba(15, 23, 42, 0.09)",
+			glassBgElevated: "rgba(250, 252, 255, 0.92)",
+			glassBorder: "rgba(255, 255, 255, 0.72)",
+			glassBorderSubtle: "rgba(15, 23, 42, 0.08)",
 			glassText: "#0f172a",
 			glassTextMuted: "#475569",
-			tileBg: "rgba(255, 255, 255, 0.88)",
-			tileBorder: "rgba(255, 255, 255, 0.80)",
-			tileShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.06)",
-			panelShadow: "0 24px 48px -12px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.65) inset",
+			tileBg: "rgba(255, 255, 255, 0.62)",
+			tileBorder: "rgba(255, 255, 255, 0.75)",
+			tileShadow: "0 10px 24px -8px rgba(15, 23, 42, 0.12), 0 2px 8px -2px rgba(15, 23, 42, 0.06)",
+			panelShadow: "0 18px 42px -12px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.90)",
 			accent: "#007aff",
 			accentHover: "#0062cc",
-			accentSoft: "rgba(0, 122, 255, 0.15)",
+			accentSoft: "rgba(0, 122, 255, 0.14)",
 			accentContrast: "#ffffff",
 			accentText: "#ffffff",
 			desktopText: "#0f172a",
-			desktopTextMuted: "#334155",
-			desktopTextShadow: "0 1px 10px rgba(255, 255, 255, 0.85), 0 1px 2px rgba(255, 255, 255, 0.95)",
-			desktopControlBg: "rgba(15, 23, 42, 0.10)",
-			desktopControlHoverBg: "rgba(15, 23, 42, 0.18)",
-			calcBtnBg: "rgba(241, 245, 249, 0.94)",
-			calcBtnFnBg: "rgba(226, 232, 240, 0.95)",
+			desktopTextMuted: "rgba(15, 23, 42, 0.62)",
+			desktopTextShadow: "0 1px 3px rgba(255, 255, 255, 0.70)",
+			desktopControlBg: "rgba(255, 255, 255, 0.44)",
+			desktopControlHoverBg: "rgba(255, 255, 255, 0.68)",
+			calcBtnBg: "rgba(241, 245, 249, 0.88)",
+			calcBtnFnBg: "rgba(226, 232, 240, 0.90)",
 			calcBtnOpBg: "#007aff",
-			scrollbarThumb: "rgba(100, 116, 139, 0.35)"
+			scrollbarThumb: "rgba(100, 116, 139, 0.28)"
 		}
 	},
 	"macos-dark": {
 		id: "macos-dark",
 		contrast: "dark",
 		defaultWallpaperId: "sequoia-twilight",
-		wallpaperGradient: "radial-gradient(circle at 18% 20%, #3b82f6 0%, transparent 45%), radial-gradient(circle at 82% 24%, #6366f1 0%, transparent 50%), radial-gradient(circle at 50% 80%, #0f172a 0%, #020617 100%), linear-gradient(135deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%)",
-		previewGradient: "linear-gradient(135deg, #3b82f6 0%, #4338ca 50%, #0f172a 100%)",
-		previewGlassBg: "rgba(24, 26, 34, 0.72)",
-		previewGlassBorder: "rgba(255, 255, 255, 0.24)",
-		previewTileBg: "rgba(255, 255, 255, 0.25)",
+		wallpaperGradient: "radial-gradient(62% 54% at 15% 18%, rgba(59, 130, 246, 0.44) 0%, transparent 64%), radial-gradient(58% 52% at 84% 16%, rgba(99, 102, 241, 0.40) 0%, transparent 64%), radial-gradient(54% 46% at 54% 44%, rgba(56, 189, 248, 0.16) 0%, transparent 68%), radial-gradient(60% 52% at 78% 86%, rgba(79, 70, 229, 0.22) 0%, transparent 64%), linear-gradient(145deg, #0b1224 0%, #161b3e 48%, #070b15 100%)",
+		previewGradient: "radial-gradient(70% 70% at 18% 22%, rgba(59, 130, 246, 0.78) 0%, transparent 66%), radial-gradient(68% 64% at 84% 24%, rgba(99, 102, 241, 0.72) 0%, transparent 66%), radial-gradient(58% 52% at 54% 82%, rgba(56, 189, 248, 0.28) 0%, transparent 68%), linear-gradient(145deg, #0b1224 0%, #1e1b4b 54%, #070b15 100%)",
+		previewGlassBg: "rgba(18, 22, 34, 0.56)",
+		previewGlassBorder: "rgba(255, 255, 255, 0.22)",
+		previewTileBg: "rgba(255, 255, 255, 0.16)",
 		tokens: {
-			bgWallpaper: "radial-gradient(circle at 18% 20%, #3b82f6 0%, transparent 45%), radial-gradient(circle at 82% 24%, #6366f1 0%, transparent 50%), radial-gradient(circle at 50% 80%, #0f172a 0%, #020617 100%), linear-gradient(135deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%)",
-			surfaceModal: "rgba(26, 29, 40, 0.92)",
-			surfaceSidebar: "rgba(18, 21, 30, 0.86)",
-			surfaceCard: "rgba(34, 38, 52, 0.78)",
-			surfaceInput: "rgba(15, 18, 26, 0.74)",
-			surfaceHover: "rgba(255, 255, 255, 0.08)",
-			surfaceActive: "rgba(255, 255, 255, 0.14)",
+			bgWallpaper: "radial-gradient(62% 54% at 15% 18%, rgba(59, 130, 246, 0.44) 0%, transparent 64%), radial-gradient(58% 52% at 84% 16%, rgba(99, 102, 241, 0.40) 0%, transparent 64%), radial-gradient(54% 46% at 54% 44%, rgba(56, 189, 248, 0.16) 0%, transparent 68%), radial-gradient(60% 52% at 78% 86%, rgba(79, 70, 229, 0.22) 0%, transparent 64%), linear-gradient(145deg, #0b1224 0%, #161b3e 48%, #070b15 100%)",
+			surfaceModal: "rgba(22, 26, 38, 0.88)",
+			surfaceSidebar: "rgba(16, 19, 28, 0.84)",
+			surfaceCard: "rgba(255, 255, 255, 0.06)",
+			surfaceInput: "rgba(12, 15, 24, 0.58)",
+			surfaceHover: "rgba(255, 255, 255, 0.07)",
+			surfaceActive: "rgba(255, 255, 255, 0.12)",
 			textPrimary: "#f8fafc",
-			textSecondary: "#cbd5e1",
-			textMuted: "#94a3b8",
-			borderSubtle: "rgba(255, 255, 255, 0.10)",
-			borderStrong: "rgba(255, 255, 255, 0.18)",
-			glassRgb: "24, 26, 34",
-			glassBgElevated: "rgba(28, 31, 42, 0.94)",
-			glassBorder: "rgba(255, 255, 255, 0.16)",
+			textSecondary: "rgba(241, 245, 249, 0.80)",
+			textMuted: "rgba(203, 213, 225, 0.58)",
+			borderSubtle: "rgba(255, 255, 255, 0.09)",
+			borderStrong: "rgba(255, 255, 255, 0.15)",
+			glassRgb: "18, 22, 34",
+			glassBgElevated: "rgba(22, 26, 38, 0.90)",
+			glassBorder: "rgba(255, 255, 255, 0.18)",
 			glassBorderSubtle: "rgba(255, 255, 255, 0.10)",
 			glassText: "#f8fafc",
-			glassTextMuted: "#94a3b8",
-			tileBg: "rgba(30, 34, 46, 0.78)",
-			tileBorder: "rgba(255, 255, 255, 0.18)",
-			tileShadow: "0 12px 28px -6px rgba(0, 0, 0, 0.45), 0 4px 12px -2px rgba(0, 0, 0, 0.3)",
-			panelShadow: "0 28px 60px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.14) inset",
+			glassTextMuted: "rgba(203, 213, 225, 0.68)",
+			tileBg: "rgba(255, 255, 255, 0.08)",
+			tileBorder: "rgba(255, 255, 255, 0.14)",
+			tileShadow: "0 12px 28px -8px rgba(0, 0, 0, 0.38), 0 3px 10px -2px rgba(0, 0, 0, 0.22)",
+			panelShadow: "0 18px 44px -12px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22)",
 			accent: "#0a84ff",
 			accentHover: "#409cff",
 			accentSoft: "rgba(10, 132, 255, 0.22)",
 			accentContrast: "#ffffff",
 			accentText: "#ffffff",
-			desktopText: "#ffffff",
-			desktopTextMuted: "rgba(248, 250, 252, 0.85)",
-			desktopTextShadow: "0 2px 10px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.6)",
-			desktopControlBg: "rgba(255, 255, 255, 0.15)",
-			desktopControlHoverBg: "rgba(255, 255, 255, 0.25)",
-			calcBtnBg: "rgba(45, 51, 69, 0.88)",
-			calcBtnFnBg: "rgba(62, 70, 92, 0.90)",
+			desktopText: "#f8fafc",
+			desktopTextMuted: "rgba(241, 245, 249, 0.66)",
+			desktopTextShadow: "0 1px 5px rgba(0, 0, 0, 0.34)",
+			desktopControlBg: "rgba(255, 255, 255, 0.08)",
+			desktopControlHoverBg: "rgba(255, 255, 255, 0.15)",
+			calcBtnBg: "rgba(255, 255, 255, 0.09)",
+			calcBtnFnBg: "rgba(255, 255, 255, 0.15)",
 			calcBtnOpBg: "#0a84ff",
-			scrollbarThumb: "rgba(148, 163, 184, 0.35)"
+			scrollbarThumb: "rgba(148, 163, 184, 0.30)"
 		}
 	},
 	"amoled-obsidian": {
 		id: "amoled-obsidian",
 		contrast: "dark",
 		defaultWallpaperId: "amoled-obsidian",
-		wallpaperGradient: "radial-gradient(circle at 50% 15%, rgba(56, 189, 248, 0.10) 0%, transparent 52%), radial-gradient(circle at 80% 80%, rgba(148, 163, 184, 0.06) 0%, transparent 50%), linear-gradient(180deg, #000000 0%, #030407 60%, #000000 100%)",
-		previewGradient: "linear-gradient(135deg, #000000 0%, #090d14 60%, #1e293b 100%)",
-		previewGlassBg: "rgba(10, 12, 16, 0.86)",
+		wallpaperGradient: "radial-gradient(64% 46% at 24% 12%, rgba(56, 189, 248, 0.14) 0%, transparent 66%), radial-gradient(56% 48% at 78% 18%, rgba(99, 102, 241, 0.11) 0%, transparent 64%), radial-gradient(58% 42% at 62% 88%, rgba(148, 163, 184, 0.08) 0%, transparent 64%), linear-gradient(180deg, #000000 0%, #03050a 56%, #000000 100%)",
+		previewGradient: "radial-gradient(72% 58% at 24% 18%, rgba(56, 189, 248, 0.28) 0%, transparent 66%), radial-gradient(62% 56% at 80% 78%, rgba(99, 102, 241, 0.22) 0%, transparent 66%), linear-gradient(135deg, #000000 0%, #070b14 60%, #000000 100%)",
+		previewGlassBg: "rgba(10, 12, 16, 0.64)",
 		previewGlassBorder: "rgba(255, 255, 255, 0.18)",
-		previewTileBg: "rgba(255, 255, 255, 0.22)",
+		previewTileBg: "rgba(255, 255, 255, 0.14)",
 		tokens: {
-			bgWallpaper: "radial-gradient(circle at 50% 15%, rgba(56, 189, 248, 0.10) 0%, transparent 52%), radial-gradient(circle at 80% 80%, rgba(148, 163, 184, 0.06) 0%, transparent 50%), linear-gradient(180deg, #000000 0%, #030407 60%, #000000 100%)",
-			surfaceModal: "rgba(6, 8, 12, 0.96)",
-			surfaceSidebar: "rgba(2, 3, 5, 0.96)",
-			surfaceCard: "rgba(13, 16, 23, 0.92)",
-			surfaceInput: "rgba(4, 6, 9, 0.94)",
-			surfaceHover: "rgba(56, 189, 248, 0.10)",
-			surfaceActive: "rgba(56, 189, 248, 0.16)",
+			bgWallpaper: "radial-gradient(64% 46% at 24% 12%, rgba(56, 189, 248, 0.14) 0%, transparent 66%), radial-gradient(56% 48% at 78% 18%, rgba(99, 102, 241, 0.11) 0%, transparent 64%), radial-gradient(58% 42% at 62% 88%, rgba(148, 163, 184, 0.08) 0%, transparent 64%), linear-gradient(180deg, #000000 0%, #03050a 56%, #000000 100%)",
+			surfaceModal: "rgba(8, 10, 14, 0.94)",
+			surfaceSidebar: "rgba(4, 5, 8, 0.94)",
+			surfaceCard: "rgba(255, 255, 255, 0.04)",
+			surfaceInput: "rgba(255, 255, 255, 0.05)",
+			surfaceHover: "rgba(255, 255, 255, 0.07)",
+			surfaceActive: "rgba(255, 255, 255, 0.12)",
 			textPrimary: "#f8fafc",
-			textSecondary: "#cbd5e1",
-			textMuted: "#64748b",
+			textSecondary: "rgba(226, 232, 240, 0.78)",
+			textMuted: "rgba(148, 163, 184, 0.62)",
 			borderSubtle: "rgba(255, 255, 255, 0.08)",
-			borderStrong: "rgba(56, 189, 248, 0.24)",
-			glassRgb: "6, 7, 10",
-			glassBgElevated: "rgba(8, 10, 14, 0.97)",
-			glassBorder: "rgba(255, 255, 255, 0.13)",
+			borderStrong: "rgba(255, 255, 255, 0.14)",
+			glassRgb: "8, 10, 14",
+			glassBgElevated: "rgba(10, 12, 17, 0.95)",
+			glassBorder: "rgba(255, 255, 255, 0.14)",
 			glassBorderSubtle: "rgba(255, 255, 255, 0.08)",
 			glassText: "#f8fafc",
-			glassTextMuted: "#94a3b8",
-			tileBg: "rgba(11, 14, 20, 0.92)",
-			tileBorder: "rgba(255, 255, 255, 0.14)",
-			tileShadow: "0 14px 32px -6px rgba(0, 0, 0, 0.85), 0 4px 12px -2px rgba(0, 0, 0, 0.65)",
-			panelShadow: "0 30px 64px -12px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.12) inset",
+			glassTextMuted: "rgba(148, 163, 184, 0.72)",
+			tileBg: "rgba(255, 255, 255, 0.06)",
+			tileBorder: "rgba(255, 255, 255, 0.12)",
+			tileShadow: "0 14px 32px -8px rgba(0, 0, 0, 0.72), 0 3px 10px -2px rgba(0, 0, 0, 0.45)",
+			panelShadow: "0 22px 52px -14px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.16)",
 			accent: "#38bdf8",
 			accentHover: "#7dd3fc",
 			accentSoft: "rgba(56, 189, 248, 0.20)",
 			accentContrast: "#030712",
 			accentText: "#030712",
-			desktopText: "#ffffff",
-			desktopTextMuted: "rgba(226, 232, 240, 0.84)",
-			desktopTextShadow: "0 2px 10px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.9)",
-			desktopControlBg: "rgba(255, 255, 255, 0.12)",
-			desktopControlHoverBg: "rgba(255, 255, 255, 0.22)",
-			calcBtnBg: "rgba(18, 22, 31, 0.95)",
-			calcBtnFnBg: "rgba(28, 35, 49, 0.95)",
+			desktopText: "#f8fafc",
+			desktopTextMuted: "rgba(226, 232, 240, 0.60)",
+			desktopTextShadow: "0 1px 5px rgba(0, 0, 0, 0.52)",
+			desktopControlBg: "rgba(255, 255, 255, 0.07)",
+			desktopControlHoverBg: "rgba(255, 255, 255, 0.13)",
+			calcBtnBg: "rgba(255, 255, 255, 0.07)",
+			calcBtnFnBg: "rgba(255, 255, 255, 0.13)",
 			calcBtnOpBg: "#38bdf8",
-			scrollbarThumb: "rgba(56, 189, 248, 0.32)"
+			scrollbarThumb: "rgba(148, 163, 184, 0.28)"
 		}
 	},
 	"nordic-frost": {
 		id: "nordic-frost",
 		contrast: "dark",
 		defaultWallpaperId: "nordic-frost",
-		wallpaperGradient: "radial-gradient(circle at 22% 20%, rgba(136, 192, 208, 0.28) 0%, transparent 50%), radial-gradient(circle at 80% 75%, rgba(129, 161, 193, 0.24) 0%, transparent 52%), linear-gradient(140deg, #2e3440 0%, #3b4252 52%, #242933 100%)",
-		previewGradient: "linear-gradient(135deg, #2e3440 0%, #434c5e 52%, #88c0d0 100%)",
-		previewGlassBg: "rgba(46, 52, 64, 0.76)",
-		previewGlassBorder: "rgba(216, 222, 233, 0.28)",
-		previewTileBg: "rgba(236, 239, 244, 0.25)",
+		wallpaperGradient: "radial-gradient(64% 56% at 18% 18%, rgba(136, 192, 208, 0.32) 0%, transparent 64%), radial-gradient(56% 52% at 86% 24%, rgba(129, 161, 193, 0.28) 0%, transparent 62%), radial-gradient(60% 48% at 52% 88%, rgba(143, 188, 187, 0.22) 0%, transparent 66%), radial-gradient(48% 54% at 18% 82%, rgba(94, 129, 172, 0.22) 0%, transparent 62%), linear-gradient(145deg, #272d38 0%, #373f4f 50%, #20252f 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(136, 192, 208, 0.56) 0%, transparent 66%), radial-gradient(64% 62% at 84% 76%, rgba(143, 188, 187, 0.38) 0%, transparent 66%), linear-gradient(140deg, #272d38 0%, #3b4252 54%, #20252f 100%)",
+		previewGlassBg: "rgba(46, 52, 64, 0.56)",
+		previewGlassBorder: "rgba(236, 239, 244, 0.22)",
+		previewTileBg: "rgba(236, 239, 244, 0.16)",
 		tokens: {
-			bgWallpaper: "radial-gradient(circle at 22% 20%, rgba(136, 192, 208, 0.28) 0%, transparent 50%), radial-gradient(circle at 80% 75%, rgba(129, 161, 193, 0.24) 0%, transparent 52%), linear-gradient(140deg, #2e3440 0%, #3b4252 52%, #242933 100%)",
-			surfaceModal: "rgba(46, 52, 64, 0.94)",
-			surfaceSidebar: "rgba(38, 43, 54, 0.92)",
-			surfaceCard: "rgba(59, 66, 82, 0.85)",
-			surfaceInput: "rgba(35, 40, 50, 0.86)",
-			surfaceHover: "rgba(136, 192, 208, 0.14)",
-			surfaceActive: "rgba(136, 192, 208, 0.22)",
+			bgWallpaper: "radial-gradient(64% 56% at 18% 18%, rgba(136, 192, 208, 0.32) 0%, transparent 64%), radial-gradient(56% 52% at 86% 24%, rgba(129, 161, 193, 0.28) 0%, transparent 62%), radial-gradient(60% 48% at 52% 88%, rgba(143, 188, 187, 0.22) 0%, transparent 66%), radial-gradient(48% 54% at 18% 82%, rgba(94, 129, 172, 0.22) 0%, transparent 62%), linear-gradient(145deg, #272d38 0%, #373f4f 50%, #20252f 100%)",
+			surfaceModal: "rgba(42, 48, 60, 0.90)",
+			surfaceSidebar: "rgba(35, 40, 50, 0.88)",
+			surfaceCard: "rgba(236, 239, 244, 0.06)",
+			surfaceInput: "rgba(25, 30, 38, 0.54)",
+			surfaceHover: "rgba(236, 239, 244, 0.08)",
+			surfaceActive: "rgba(236, 239, 244, 0.13)",
 			textPrimary: "#eceff4",
-			textSecondary: "#d8dee9",
-			textMuted: "#9aa5b8",
-			borderSubtle: "rgba(216, 222, 233, 0.13)",
-			borderStrong: "rgba(136, 192, 208, 0.32)",
-			glassRgb: "46, 52, 64",
-			glassBgElevated: "rgba(53, 60, 74, 0.95)",
-			glassBorder: "rgba(216, 222, 233, 0.20)",
-			glassBorderSubtle: "rgba(216, 222, 233, 0.12)",
+			textSecondary: "rgba(216, 222, 233, 0.82)",
+			textMuted: "rgba(216, 222, 233, 0.58)",
+			borderSubtle: "rgba(236, 239, 244, 0.10)",
+			borderStrong: "rgba(236, 239, 244, 0.16)",
+			glassRgb: "42, 48, 60",
+			glassBgElevated: "rgba(46, 52, 64, 0.92)",
+			glassBorder: "rgba(236, 239, 244, 0.18)",
+			glassBorderSubtle: "rgba(236, 239, 244, 0.10)",
 			glassText: "#eceff4",
-			glassTextMuted: "#d8dee9",
-			tileBg: "rgba(59, 66, 82, 0.84)",
-			tileBorder: "rgba(136, 192, 208, 0.28)",
-			tileShadow: "0 12px 28px -6px rgba(15, 18, 24, 0.5), 0 4px 12px -2px rgba(15, 18, 24, 0.32)",
-			panelShadow: "0 28px 56px -12px rgba(15, 18, 24, 0.65), 0 0 0 1px rgba(236, 239, 244, 0.16) inset",
+			glassTextMuted: "rgba(216, 222, 233, 0.66)",
+			tileBg: "rgba(236, 239, 244, 0.09)",
+			tileBorder: "rgba(236, 239, 244, 0.15)",
+			tileShadow: "0 12px 28px -8px rgba(15, 18, 24, 0.42), 0 3px 10px -2px rgba(15, 18, 24, 0.24)",
+			panelShadow: "0 18px 44px -12px rgba(15, 18, 24, 0.52), inset 0 1px 0 rgba(236, 239, 244, 0.22)",
 			accent: "#88c0d0",
 			accentHover: "#8fbcbb",
 			accentSoft: "rgba(136, 192, 208, 0.22)",
 			accentContrast: "#1d212a",
 			accentText: "#1d212a",
 			desktopText: "#eceff4",
-			desktopTextMuted: "rgba(216, 222, 233, 0.88)",
-			desktopTextShadow: "0 2px 10px rgba(15, 18, 24, 0.55), 0 1px 2px rgba(15, 18, 24, 0.7)",
-			desktopControlBg: "rgba(236, 239, 244, 0.14)",
-			desktopControlHoverBg: "rgba(236, 239, 244, 0.24)",
-			calcBtnBg: "rgba(67, 76, 94, 0.90)",
-			calcBtnFnBg: "rgba(76, 86, 106, 0.92)",
+			desktopTextMuted: "rgba(216, 222, 233, 0.66)",
+			desktopTextShadow: "0 1px 5px rgba(15, 18, 24, 0.36)",
+			desktopControlBg: "rgba(236, 239, 244, 0.09)",
+			desktopControlHoverBg: "rgba(236, 239, 244, 0.16)",
+			calcBtnBg: "rgba(236, 239, 244, 0.09)",
+			calcBtnFnBg: "rgba(236, 239, 244, 0.15)",
 			calcBtnOpBg: "#88c0d0",
-			scrollbarThumb: "rgba(136, 192, 208, 0.36)"
+			scrollbarThumb: "rgba(216, 222, 233, 0.28)"
 		}
 	},
 	"sonoma-dusk": {
 		id: "sonoma-dusk",
 		contrast: "dark",
 		defaultWallpaperId: "sonoma-dusk",
-		wallpaperGradient: "radial-gradient(circle at 20% 24%, rgba(251, 146, 60, 0.35) 0%, transparent 48%), radial-gradient(circle at 80% 30%, rgba(244, 63, 94, 0.28) 0%, transparent 50%), linear-gradient(145deg, #2a1829 0%, #3b1d38 48%, #1c1326 100%)",
-		previewGradient: "linear-gradient(135deg, #3b1d38 0%, #9d174d 50%, #fb923c 100%)",
-		previewGlassBg: "rgba(48, 30, 50, 0.76)",
-		previewGlassBorder: "rgba(253, 186, 116, 0.30)",
-		previewTileBg: "rgba(255, 247, 237, 0.26)",
+		wallpaperGradient: "radial-gradient(64% 56% at 16% 18%, rgba(251, 146, 60, 0.34) 0%, transparent 64%), radial-gradient(58% 52% at 86% 24%, rgba(244, 63, 94, 0.28) 0%, transparent 64%), radial-gradient(62% 48% at 54% 88%, rgba(168, 85, 247, 0.22) 0%, transparent 66%), radial-gradient(48% 52% at 20% 80%, rgba(234, 88, 12, 0.16) 0%, transparent 62%), linear-gradient(145deg, #261526 0%, #391c37 48%, #181022 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(251, 146, 60, 0.62) 0%, transparent 66%), radial-gradient(66% 62% at 84% 26%, rgba(244, 63, 94, 0.50) 0%, transparent 66%), radial-gradient(60% 54% at 54% 88%, rgba(168, 85, 247, 0.34) 0%, transparent 66%), linear-gradient(145deg, #261526 0%, #3b1d38 52%, #181022 100%)",
+		previewGlassBg: "rgba(42, 24, 41, 0.56)",
+		previewGlassBorder: "rgba(255, 247, 237, 0.22)",
+		previewTileBg: "rgba(255, 247, 237, 0.16)",
 		tokens: {
-			bgWallpaper: "radial-gradient(circle at 20% 24%, rgba(251, 146, 60, 0.35) 0%, transparent 48%), radial-gradient(circle at 80% 30%, rgba(244, 63, 94, 0.28) 0%, transparent 50%), linear-gradient(145deg, #2a1829 0%, #3b1d38 48%, #1c1326 100%)",
-			surfaceModal: "rgba(46, 24, 45, 0.93)",
-			surfaceSidebar: "rgba(34, 17, 35, 0.91)",
-			surfaceCard: "rgba(61, 33, 59, 0.84)",
-			surfaceInput: "rgba(29, 14, 30, 0.85)",
-			surfaceHover: "rgba(251, 146, 60, 0.14)",
-			surfaceActive: "rgba(251, 146, 60, 0.22)",
-			textPrimary: "#fff1f2",
-			textSecondary: "#fbcfe8",
-			textMuted: "#d8a4c0",
-			borderSubtle: "rgba(253, 186, 116, 0.14)",
-			borderStrong: "rgba(251, 146, 60, 0.32)",
-			glassRgb: "42, 24, 41",
-			glassBgElevated: "rgba(50, 27, 49, 0.95)",
-			glassBorder: "rgba(253, 186, 116, 0.22)",
-			glassBorderSubtle: "rgba(253, 186, 116, 0.13)",
-			glassText: "#fdf2f8",
-			glassTextMuted: "#e2c2d3",
-			tileBg: "rgba(54, 30, 54, 0.82)",
-			tileBorder: "rgba(251, 146, 60, 0.26)",
-			tileShadow: "0 12px 28px -6px rgba(15, 6, 16, 0.55), 0 4px 12px -2px rgba(15, 6, 16, 0.38)",
-			panelShadow: "0 28px 60px -12px rgba(12, 5, 14, 0.72), 0 0 0 1px rgba(253, 186, 116, 0.18) inset",
+			bgWallpaper: "radial-gradient(64% 56% at 16% 18%, rgba(251, 146, 60, 0.34) 0%, transparent 64%), radial-gradient(58% 52% at 86% 24%, rgba(244, 63, 94, 0.28) 0%, transparent 64%), radial-gradient(62% 48% at 54% 88%, rgba(168, 85, 247, 0.22) 0%, transparent 66%), radial-gradient(48% 52% at 20% 80%, rgba(234, 88, 12, 0.16) 0%, transparent 62%), linear-gradient(145deg, #261526 0%, #391c37 48%, #181022 100%)",
+			surfaceModal: "rgba(40, 22, 40, 0.90)",
+			surfaceSidebar: "rgba(30, 16, 32, 0.88)",
+			surfaceCard: "rgba(255, 247, 237, 0.06)",
+			surfaceInput: "rgba(24, 12, 25, 0.54)",
+			surfaceHover: "rgba(255, 247, 237, 0.08)",
+			surfaceActive: "rgba(255, 247, 237, 0.13)",
+			textPrimary: "#fff7ed",
+			textSecondary: "rgba(255, 237, 213, 0.80)",
+			textMuted: "rgba(254, 215, 170, 0.58)",
+			borderSubtle: "rgba(255, 247, 237, 0.09)",
+			borderStrong: "rgba(255, 247, 237, 0.16)",
+			glassRgb: "40, 22, 40",
+			glassBgElevated: "rgba(44, 24, 44, 0.92)",
+			glassBorder: "rgba(255, 247, 237, 0.18)",
+			glassBorderSubtle: "rgba(255, 247, 237, 0.10)",
+			glassText: "#fff7ed",
+			glassTextMuted: "rgba(254, 215, 170, 0.68)",
+			tileBg: "rgba(255, 247, 237, 0.08)",
+			tileBorder: "rgba(255, 247, 237, 0.14)",
+			tileShadow: "0 12px 28px -8px rgba(15, 6, 16, 0.44), 0 3px 10px -2px rgba(15, 6, 16, 0.26)",
+			panelShadow: "0 18px 44px -12px rgba(12, 5, 14, 0.56), inset 0 1px 0 rgba(255, 247, 237, 0.22)",
 			accent: "#f97316",
 			accentHover: "#fb923c",
 			accentSoft: "rgba(249, 115, 22, 0.22)",
 			accentContrast: "#ffffff",
 			accentText: "#ffffff",
 			desktopText: "#fff7ed",
-			desktopTextMuted: "rgba(254, 215, 170, 0.88)",
-			desktopTextShadow: "0 2px 10px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.65)",
-			desktopControlBg: "rgba(255, 247, 237, 0.15)",
-			desktopControlHoverBg: "rgba(255, 247, 237, 0.25)",
-			calcBtnBg: "rgba(72, 39, 68, 0.88)",
-			calcBtnFnBg: "rgba(92, 48, 82, 0.90)",
+			desktopTextMuted: "rgba(255, 237, 213, 0.66)",
+			desktopTextShadow: "0 1px 5px rgba(0, 0, 0, 0.36)",
+			desktopControlBg: "rgba(255, 247, 237, 0.08)",
+			desktopControlHoverBg: "rgba(255, 247, 237, 0.15)",
+			calcBtnBg: "rgba(255, 247, 237, 0.09)",
+			calcBtnFnBg: "rgba(255, 247, 237, 0.15)",
 			calcBtnOpBg: "#f97316",
-			scrollbarThumb: "rgba(251, 146, 60, 0.38)"
+			scrollbarThumb: "rgba(254, 215, 170, 0.28)"
 		}
 	},
 	evergreen: {
 		id: "evergreen",
 		contrast: "dark",
 		defaultWallpaperId: "evergreen-forest",
-		wallpaperGradient: "radial-gradient(circle at 22% 22%, rgba(16, 185, 129, 0.22) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(52, 211, 153, 0.14) 0%, transparent 50%), linear-gradient(145deg, #111c18 0%, #1a2b24 52%, #0c1411 100%)",
-		previewGradient: "linear-gradient(135deg, #111c18 0%, #1f352c 55%, #10b981 100%)",
-		previewGlassBg: "rgba(22, 33, 28, 0.78)",
-		previewGlassBorder: "rgba(167, 243, 208, 0.26)",
-		previewTileBg: "rgba(236, 253, 245, 0.24)",
+		wallpaperGradient: "radial-gradient(64% 54% at 16% 18%, rgba(16, 185, 129, 0.26) 0%, transparent 64%), radial-gradient(56% 52% at 84% 22%, rgba(20, 184, 166, 0.20) 0%, transparent 64%), radial-gradient(60% 48% at 62% 86%, rgba(52, 211, 153, 0.16) 0%, transparent 66%), radial-gradient(48% 50% at 22% 82%, rgba(6, 78, 59, 0.34) 0%, transparent 62%), linear-gradient(145deg, #0d1814 0%, #172821 52%, #09110e 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(16, 185, 129, 0.52) 0%, transparent 66%), radial-gradient(66% 62% at 86% 24%, rgba(20, 184, 166, 0.38) 0%, transparent 66%), linear-gradient(145deg, #0d1814 0%, #1a2e25 54%, #09110e 100%)",
+		previewGlassBg: "rgba(18, 30, 25, 0.56)",
+		previewGlassBorder: "rgba(236, 253, 245, 0.22)",
+		previewTileBg: "rgba(236, 253, 245, 0.15)",
 		tokens: {
-			bgWallpaper: "radial-gradient(circle at 22% 22%, rgba(16, 185, 129, 0.22) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(52, 211, 153, 0.14) 0%, transparent 50%), linear-gradient(145deg, #111c18 0%, #1a2b24 52%, #0c1411 100%)",
-			surfaceModal: "rgba(18, 30, 25, 0.94)",
-			surfaceSidebar: "rgba(13, 22, 18, 0.92)",
-			surfaceCard: "rgba(26, 43, 36, 0.85)",
-			surfaceInput: "rgba(11, 19, 16, 0.86)",
-			surfaceHover: "rgba(16, 185, 129, 0.13)",
-			surfaceActive: "rgba(16, 185, 129, 0.22)",
-			textPrimary: "#ecfdf5",
-			textSecondary: "#a7f3d0",
-			textMuted: "#6ee7b7",
-			borderSubtle: "rgba(167, 243, 208, 0.12)",
-			borderStrong: "rgba(16, 185, 129, 0.30)",
-			glassRgb: "20, 33, 28",
-			glassBgElevated: "rgba(24, 39, 33, 0.95)",
-			glassBorder: "rgba(167, 243, 208, 0.19)",
-			glassBorderSubtle: "rgba(167, 243, 208, 0.11)",
-			glassText: "#ecfdf5",
-			glassTextMuted: "#a7cbbd",
-			tileBg: "rgba(26, 43, 36, 0.83)",
-			tileBorder: "rgba(110, 231, 183, 0.24)",
-			tileShadow: "0 12px 28px -6px rgba(4, 12, 9, 0.55), 0 4px 12px -2px rgba(4, 12, 9, 0.35)",
-			panelShadow: "0 28px 60px -12px rgba(4, 12, 9, 0.72), 0 0 0 1px rgba(167, 243, 208, 0.15) inset",
+			bgWallpaper: "radial-gradient(64% 54% at 16% 18%, rgba(16, 185, 129, 0.26) 0%, transparent 64%), radial-gradient(56% 52% at 84% 22%, rgba(20, 184, 166, 0.20) 0%, transparent 64%), radial-gradient(60% 48% at 62% 86%, rgba(52, 211, 153, 0.16) 0%, transparent 66%), radial-gradient(48% 50% at 22% 82%, rgba(6, 78, 59, 0.34) 0%, transparent 62%), linear-gradient(145deg, #0d1814 0%, #172821 52%, #09110e 100%)",
+			surfaceModal: "rgba(16, 26, 22, 0.90)",
+			surfaceSidebar: "rgba(12, 20, 17, 0.88)",
+			surfaceCard: "rgba(236, 253, 245, 0.05)",
+			surfaceInput: "rgba(10, 16, 13, 0.54)",
+			surfaceHover: "rgba(236, 253, 245, 0.07)",
+			surfaceActive: "rgba(236, 253, 245, 0.12)",
+			textPrimary: "#f0fdf7",
+			textSecondary: "rgba(209, 250, 229, 0.78)",
+			textMuted: "rgba(187, 214, 202, 0.58)",
+			borderSubtle: "rgba(236, 253, 245, 0.09)",
+			borderStrong: "rgba(236, 253, 245, 0.15)",
+			glassRgb: "16, 26, 22",
+			glassBgElevated: "rgba(20, 32, 27, 0.92)",
+			glassBorder: "rgba(236, 253, 245, 0.16)",
+			glassBorderSubtle: "rgba(236, 253, 245, 0.09)",
+			glassText: "#f0fdf7",
+			glassTextMuted: "rgba(187, 214, 202, 0.68)",
+			tileBg: "rgba(236, 253, 245, 0.08)",
+			tileBorder: "rgba(236, 253, 245, 0.13)",
+			tileShadow: "0 12px 28px -8px rgba(4, 12, 9, 0.45), 0 3px 10px -2px rgba(4, 12, 9, 0.25)",
+			panelShadow: "0 18px 44px -12px rgba(4, 12, 9, 0.56), inset 0 1px 0 rgba(236, 253, 245, 0.20)",
 			accent: "#10b981",
 			accentHover: "#34d399",
 			accentSoft: "rgba(16, 185, 129, 0.22)",
 			accentContrast: "#042f1e",
 			accentText: "#042f1e",
-			desktopText: "#ecfdf5",
-			desktopTextMuted: "rgba(209, 250, 229, 0.85)",
-			desktopTextShadow: "0 2px 10px rgba(0, 0, 0, 0.52), 0 1px 2px rgba(0, 0, 0, 0.68)",
-			desktopControlBg: "rgba(236, 253, 245, 0.14)",
-			desktopControlHoverBg: "rgba(236, 253, 245, 0.24)",
-			calcBtnBg: "rgba(32, 53, 44, 0.90)",
-			calcBtnFnBg: "rgba(42, 69, 57, 0.92)",
+			desktopText: "#f0fdf7",
+			desktopTextMuted: "rgba(209, 250, 229, 0.64)",
+			desktopTextShadow: "0 1px 5px rgba(0, 0, 0, 0.36)",
+			desktopControlBg: "rgba(236, 253, 245, 0.08)",
+			desktopControlHoverBg: "rgba(236, 253, 245, 0.15)",
+			calcBtnBg: "rgba(236, 253, 245, 0.09)",
+			calcBtnFnBg: "rgba(236, 253, 245, 0.15)",
 			calcBtnOpBg: "#10b981",
-			scrollbarThumb: "rgba(16, 185, 129, 0.35)"
+			scrollbarThumb: "rgba(187, 214, 202, 0.28)"
 		}
 	},
 	"midnight-indigo": {
 		id: "midnight-indigo",
 		contrast: "dark",
 		defaultWallpaperId: "midnight-indigo",
-		wallpaperGradient: "radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.26) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(56, 189, 248, 0.18) 0%, transparent 50%), linear-gradient(140deg, #0d1026 0%, #171b3a 52%, #080a18 100%)",
-		previewGradient: "linear-gradient(135deg, #0d1026 0%, #1e1b4b 55%, #6366f1 100%)",
-		previewGlassBg: "rgba(20, 23, 46, 0.78)",
-		previewGlassBorder: "rgba(165, 180, 252, 0.26)",
-		previewTileBg: "rgba(238, 242, 255, 0.25)",
+		wallpaperGradient: "radial-gradient(64% 56% at 16% 18%, rgba(99, 102, 241, 0.30) 0%, transparent 64%), radial-gradient(56% 50% at 84% 20%, rgba(139, 92, 246, 0.24) 0%, transparent 64%), radial-gradient(58% 48% at 64% 86%, rgba(56, 189, 248, 0.20) 0%, transparent 66%), radial-gradient(48% 52% at 22% 80%, rgba(67, 56, 202, 0.22) 0%, transparent 64%), linear-gradient(145deg, #0b0e22 0%, #161a3c 50%, #070916 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(99, 102, 241, 0.58) 0%, transparent 66%), radial-gradient(66% 62% at 84% 24%, rgba(139, 92, 246, 0.44) 0%, transparent 66%), radial-gradient(60% 54% at 60% 88%, rgba(56, 189, 248, 0.32) 0%, transparent 66%), linear-gradient(145deg, #0b0e22 0%, #1e1b4b 54%, #070916 100%)",
+		previewGlassBg: "rgba(18, 21, 44, 0.56)",
+		previewGlassBorder: "rgba(238, 242, 255, 0.22)",
+		previewTileBg: "rgba(238, 242, 255, 0.15)",
 		tokens: {
-			bgWallpaper: "radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.26) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(56, 189, 248, 0.18) 0%, transparent 50%), linear-gradient(140deg, #0d1026 0%, #171b3a 52%, #080a18 100%)",
-			surfaceModal: "rgba(19, 22, 48, 0.94)",
-			surfaceSidebar: "rgba(13, 15, 35, 0.92)",
-			surfaceCard: "rgba(28, 32, 66, 0.85)",
-			surfaceInput: "rgba(12, 14, 32, 0.88)",
-			surfaceHover: "rgba(99, 102, 241, 0.14)",
-			surfaceActive: "rgba(99, 102, 241, 0.24)",
-			textPrimary: "#eef2ff",
-			textSecondary: "#c7d2fe",
-			textMuted: "#818cf8",
-			borderSubtle: "rgba(165, 180, 252, 0.13)",
-			borderStrong: "rgba(129, 140, 248, 0.30)",
-			glassRgb: "20, 23, 48",
-			glassBgElevated: "rgba(24, 28, 56, 0.95)",
-			glassBorder: "rgba(165, 180, 252, 0.20)",
-			glassBorderSubtle: "rgba(165, 180, 252, 0.11)",
-			glassText: "#eef2ff",
-			glassTextMuted: "#a5b4fc",
-			tileBg: "rgba(27, 31, 62, 0.83)",
-			tileBorder: "rgba(129, 140, 248, 0.25)",
-			tileShadow: "0 12px 28px -6px rgba(5, 6, 18, 0.58), 0 4px 12px -2px rgba(5, 6, 18, 0.38)",
-			panelShadow: "0 28px 60px -12px rgba(5, 6, 18, 0.75), 0 0 0 1px rgba(165, 180, 252, 0.16) inset",
+			bgWallpaper: "radial-gradient(64% 56% at 16% 18%, rgba(99, 102, 241, 0.30) 0%, transparent 64%), radial-gradient(56% 50% at 84% 20%, rgba(139, 92, 246, 0.24) 0%, transparent 64%), radial-gradient(58% 48% at 64% 86%, rgba(56, 189, 248, 0.20) 0%, transparent 66%), radial-gradient(48% 52% at 22% 80%, rgba(67, 56, 202, 0.22) 0%, transparent 64%), linear-gradient(145deg, #0b0e22 0%, #161a3c 50%, #070916 100%)",
+			surfaceModal: "rgba(16, 19, 42, 0.90)",
+			surfaceSidebar: "rgba(11, 13, 30, 0.88)",
+			surfaceCard: "rgba(238, 242, 255, 0.06)",
+			surfaceInput: "rgba(10, 12, 28, 0.54)",
+			surfaceHover: "rgba(238, 242, 255, 0.08)",
+			surfaceActive: "rgba(238, 242, 255, 0.13)",
+			textPrimary: "#f1f4ff",
+			textSecondary: "rgba(224, 231, 255, 0.80)",
+			textMuted: "rgba(199, 210, 254, 0.56)",
+			borderSubtle: "rgba(238, 242, 255, 0.09)",
+			borderStrong: "rgba(238, 242, 255, 0.15)",
+			glassRgb: "16, 19, 42",
+			glassBgElevated: "rgba(20, 24, 50, 0.92)",
+			glassBorder: "rgba(238, 242, 255, 0.17)",
+			glassBorderSubtle: "rgba(238, 242, 255, 0.09)",
+			glassText: "#f1f4ff",
+			glassTextMuted: "rgba(199, 210, 254, 0.66)",
+			tileBg: "rgba(238, 242, 255, 0.08)",
+			tileBorder: "rgba(238, 242, 255, 0.14)",
+			tileShadow: "0 12px 28px -8px rgba(5, 6, 18, 0.46), 0 3px 10px -2px rgba(5, 6, 18, 0.26)",
+			panelShadow: "0 18px 44px -12px rgba(5, 6, 18, 0.58), inset 0 1px 0 rgba(238, 242, 255, 0.20)",
 			accent: "#6366f1",
 			accentHover: "#818cf8",
 			accentSoft: "rgba(99, 102, 241, 0.24)",
 			accentContrast: "#ffffff",
 			accentText: "#ffffff",
-			desktopText: "#eef2ff",
-			desktopTextMuted: "rgba(224, 231, 255, 0.86)",
-			desktopTextShadow: "0 2px 10px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.7)",
-			desktopControlBg: "rgba(238, 242, 255, 0.14)",
-			desktopControlHoverBg: "rgba(238, 242, 255, 0.24)",
-			calcBtnBg: "rgba(34, 39, 78, 0.90)",
-			calcBtnFnBg: "rgba(46, 52, 100, 0.92)",
+			desktopText: "#f1f4ff",
+			desktopTextMuted: "rgba(224, 231, 255, 0.64)",
+			desktopTextShadow: "0 1px 5px rgba(0, 0, 0, 0.36)",
+			desktopControlBg: "rgba(238, 242, 255, 0.08)",
+			desktopControlHoverBg: "rgba(238, 242, 255, 0.15)",
+			calcBtnBg: "rgba(238, 242, 255, 0.09)",
+			calcBtnFnBg: "rgba(238, 242, 255, 0.15)",
 			calcBtnOpBg: "#6366f1",
-			scrollbarThumb: "rgba(129, 140, 248, 0.36)"
+			scrollbarThumb: "rgba(199, 210, 254, 0.28)"
 		}
 	},
 	"warm-paper": {
 		id: "warm-paper",
 		contrast: "light",
 		defaultWallpaperId: "warm-paper",
-		wallpaperGradient: "radial-gradient(circle at 20% 20%, rgba(234, 179, 8, 0.16) 0%, transparent 50%), radial-gradient(circle at 82% 75%, rgba(200, 90, 50, 0.14) 0%, transparent 52%), linear-gradient(135deg, #f7f2e7 0%, #efe6d5 52%, #e6d7c3 100%)",
-		previewGradient: "linear-gradient(135deg, #f7f2e7 0%, #e6d7c3 60%, #c85a32 100%)",
-		previewGlassBg: "rgba(253, 250, 243, 0.84)",
-		previewGlassBorder: "rgba(120, 93, 72, 0.28)",
-		previewTileBg: "rgba(44, 34, 30, 0.20)",
+		wallpaperGradient: "radial-gradient(64% 56% at 16% 16%, rgba(251, 191, 36, 0.24) 0%, transparent 66%), radial-gradient(58% 52% at 86% 20%, rgba(245, 158, 11, 0.16) 0%, transparent 64%), radial-gradient(60% 52% at 76% 84%, rgba(200, 90, 50, 0.18) 0%, transparent 64%), radial-gradient(54% 48% at 22% 86%, rgba(214, 190, 158, 0.42) 0%, transparent 64%), linear-gradient(135deg, #f8f3e8 0%, #efe6d4 50%, #e7d8c2 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 20%, rgba(251, 191, 36, 0.36) 0%, transparent 66%), radial-gradient(66% 62% at 84% 78%, rgba(200, 90, 50, 0.32) 0%, transparent 66%), linear-gradient(135deg, #f8f3e8 0%, #e8d9c4 56%, #dcc6ad 100%)",
+		previewGlassBg: "rgba(253, 250, 243, 0.68)",
+		previewGlassBorder: "rgba(255, 252, 245, 0.80)",
+		previewTileBg: "rgba(44, 34, 30, 0.12)",
 		tokens: {
-			bgWallpaper: "radial-gradient(circle at 20% 20%, rgba(234, 179, 8, 0.16) 0%, transparent 50%), radial-gradient(circle at 82% 75%, rgba(200, 90, 50, 0.14) 0%, transparent 52%), linear-gradient(135deg, #f7f2e7 0%, #efe6d5 52%, #e6d7c3 100%)",
-			surfaceModal: "rgba(250, 244, 232, 0.95)",
-			surfaceSidebar: "rgba(241, 231, 214, 0.92)",
-			surfaceCard: "rgba(254, 250, 242, 0.88)",
-			surfaceInput: "rgba(235, 223, 203, 0.84)",
-			surfaceHover: "rgba(92, 64, 46, 0.08)",
-			surfaceActive: "rgba(92, 64, 46, 0.14)",
+			bgWallpaper: "radial-gradient(64% 56% at 16% 16%, rgba(251, 191, 36, 0.24) 0%, transparent 66%), radial-gradient(58% 52% at 86% 20%, rgba(245, 158, 11, 0.16) 0%, transparent 64%), radial-gradient(60% 52% at 76% 84%, rgba(200, 90, 50, 0.18) 0%, transparent 64%), radial-gradient(54% 48% at 22% 86%, rgba(214, 190, 158, 0.42) 0%, transparent 64%), linear-gradient(135deg, #f8f3e8 0%, #efe6d4 50%, #e7d8c2 100%)",
+			surfaceModal: "rgba(250, 244, 232, 0.92)",
+			surfaceSidebar: "rgba(241, 232, 217, 0.86)",
+			surfaceCard: "rgba(255, 252, 245, 0.68)",
+			surfaceInput: "rgba(44, 34, 30, 0.05)",
+			surfaceHover: "rgba(44, 34, 30, 0.05)",
+			surfaceActive: "rgba(44, 34, 30, 0.10)",
 			textPrimary: "#2c221e",
 			textSecondary: "#5c4b42",
-			textMuted: "#8a7568",
-			borderSubtle: "rgba(120, 93, 72, 0.14)",
-			borderStrong: "rgba(120, 93, 72, 0.26)",
-			glassRgb: "250, 244, 232",
-			glassBgElevated: "rgba(252, 247, 237, 0.96)",
-			glassBorder: "rgba(120, 93, 72, 0.22)",
-			glassBorderSubtle: "rgba(120, 93, 72, 0.13)",
+			textMuted: "#7f6c60",
+			borderSubtle: "rgba(44, 34, 30, 0.09)",
+			borderStrong: "rgba(44, 34, 30, 0.15)",
+			glassRgb: "253, 249, 241",
+			glassBgElevated: "rgba(252, 247, 237, 0.93)",
+			glassBorder: "rgba(255, 252, 245, 0.72)",
+			glassBorderSubtle: "rgba(44, 34, 30, 0.09)",
 			glassText: "#2c221e",
 			glassTextMuted: "#6e5d53",
-			tileBg: "rgba(253, 250, 243, 0.90)",
-			tileBorder: "rgba(180, 150, 125, 0.32)",
-			tileShadow: "0 10px 24px -5px rgba(68, 48, 34, 0.12), 0 4px 10px -2px rgba(68, 48, 34, 0.07)",
-			panelShadow: "0 24px 48px -12px rgba(68, 48, 34, 0.20), 0 0 0 1px rgba(255, 252, 245, 0.72) inset",
+			tileBg: "rgba(255, 252, 245, 0.64)",
+			tileBorder: "rgba(255, 252, 245, 0.76)",
+			tileShadow: "0 10px 24px -8px rgba(68, 48, 34, 0.12), 0 2px 8px -2px rgba(68, 48, 34, 0.06)",
+			panelShadow: "0 18px 42px -12px rgba(68, 48, 34, 0.16), inset 0 1px 0 rgba(255, 252, 245, 0.90)",
 			accent: "#c85a32",
 			accentHover: "#b04a25",
-			accentSoft: "rgba(200, 90, 50, 0.16)",
+			accentSoft: "rgba(200, 90, 50, 0.15)",
 			accentContrast: "#ffffff",
 			accentText: "#ffffff",
 			desktopText: "#2c221e",
-			desktopTextMuted: "#5c4b42",
-			desktopTextShadow: "0 1px 10px rgba(255, 251, 242, 0.88), 0 1px 2px rgba(255, 251, 242, 0.96)",
-			desktopControlBg: "rgba(44, 34, 30, 0.10)",
-			desktopControlHoverBg: "rgba(44, 34, 30, 0.18)",
-			calcBtnBg: "rgba(242, 233, 217, 0.95)",
-			calcBtnFnBg: "rgba(229, 216, 195, 0.96)",
+			desktopTextMuted: "rgba(44, 34, 30, 0.64)",
+			desktopTextShadow: "0 1px 3px rgba(255, 251, 242, 0.72)",
+			desktopControlBg: "rgba(255, 252, 245, 0.44)",
+			desktopControlHoverBg: "rgba(255, 252, 245, 0.68)",
+			calcBtnBg: "rgba(242, 233, 217, 0.88)",
+			calcBtnFnBg: "rgba(229, 216, 195, 0.90)",
 			calcBtnOpBg: "#c85a32",
-			scrollbarThumb: "rgba(140, 109, 86, 0.38)"
+			scrollbarThumb: "rgba(120, 93, 72, 0.28)"
 		}
 	},
 	"graphite-mono": {
 		id: "graphite-mono",
 		contrast: "dark",
 		defaultWallpaperId: "cupertino-slate",
-		wallpaperGradient: "radial-gradient(circle at 25% 22%, rgba(113, 113, 122, 0.24) 0%, transparent 50%), radial-gradient(circle at 80% 78%, rgba(63, 63, 70, 0.24) 0%, transparent 50%), linear-gradient(145deg, #18181b 0%, #27272a 50%, #09090b 100%)",
-		previewGradient: "linear-gradient(135deg, #18181b 0%, #3f3f46 55%, #d4d4d8 100%)",
-		previewGlassBg: "rgba(24, 24, 27, 0.82)",
-		previewGlassBorder: "rgba(255, 255, 255, 0.24)",
-		previewTileBg: "rgba(250, 250, 250, 0.25)",
+		wallpaperGradient: "radial-gradient(64% 56% at 18% 18%, rgba(161, 161, 170, 0.22) 0%, transparent 64%), radial-gradient(56% 52% at 84% 22%, rgba(113, 113, 122, 0.20) 0%, transparent 64%), radial-gradient(60% 48% at 56% 86%, rgba(82, 82, 91, 0.24) 0%, transparent 66%), radial-gradient(48% 52% at 24% 82%, rgba(212, 212, 216, 0.08) 0%, transparent 64%), linear-gradient(145deg, #141417 0%, #232327 50%, #09090b 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(212, 212, 216, 0.34) 0%, transparent 66%), radial-gradient(66% 62% at 84% 78%, rgba(82, 82, 91, 0.42) 0%, transparent 66%), linear-gradient(145deg, #141417 0%, #27272a 54%, #09090b 100%)",
+		previewGlassBg: "rgba(24, 24, 27, 0.58)",
+		previewGlassBorder: "rgba(255, 255, 255, 0.20)",
+		previewTileBg: "rgba(250, 250, 250, 0.14)",
 		tokens: {
-			bgWallpaper: "radial-gradient(circle at 25% 22%, rgba(113, 113, 122, 0.24) 0%, transparent 50%), radial-gradient(circle at 80% 78%, rgba(63, 63, 70, 0.24) 0%, transparent 50%), linear-gradient(145deg, #18181b 0%, #27272a 50%, #09090b 100%)",
-			surfaceModal: "rgba(24, 24, 27, 0.95)",
-			surfaceSidebar: "rgba(17, 17, 19, 0.93)",
-			surfaceCard: "rgba(36, 36, 40, 0.86)",
-			surfaceInput: "rgba(15, 15, 17, 0.88)",
-			surfaceHover: "rgba(228, 228, 231, 0.10)",
-			surfaceActive: "rgba(228, 228, 231, 0.18)",
+			bgWallpaper: "radial-gradient(64% 56% at 18% 18%, rgba(161, 161, 170, 0.22) 0%, transparent 64%), radial-gradient(56% 52% at 84% 22%, rgba(113, 113, 122, 0.20) 0%, transparent 64%), radial-gradient(60% 48% at 56% 86%, rgba(82, 82, 91, 0.24) 0%, transparent 66%), radial-gradient(48% 52% at 24% 82%, rgba(212, 212, 216, 0.08) 0%, transparent 64%), linear-gradient(145deg, #141417 0%, #232327 50%, #09090b 100%)",
+			surfaceModal: "rgba(24, 24, 28, 0.90)",
+			surfaceSidebar: "rgba(17, 17, 20, 0.88)",
+			surfaceCard: "rgba(250, 250, 250, 0.05)",
+			surfaceInput: "rgba(15, 15, 17, 0.56)",
+			surfaceHover: "rgba(250, 250, 250, 0.08)",
+			surfaceActive: "rgba(250, 250, 250, 0.13)",
 			textPrimary: "#fafafa",
-			textSecondary: "#d4d4d8",
-			textMuted: "#a1a1aa",
-			borderSubtle: "rgba(255, 255, 255, 0.10)",
-			borderStrong: "rgba(228, 228, 231, 0.24)",
-			glassRgb: "24, 24, 27",
-			glassBgElevated: "rgba(30, 30, 34, 0.95)",
-			glassBorder: "rgba(255, 255, 255, 0.17)",
-			glassBorderSubtle: "rgba(255, 255, 255, 0.10)",
+			textSecondary: "rgba(228, 228, 231, 0.80)",
+			textMuted: "rgba(161, 161, 170, 0.66)",
+			borderSubtle: "rgba(255, 255, 255, 0.09)",
+			borderStrong: "rgba(255, 255, 255, 0.15)",
+			glassRgb: "24, 24, 28",
+			glassBgElevated: "rgba(28, 28, 32, 0.92)",
+			glassBorder: "rgba(255, 255, 255, 0.16)",
+			glassBorderSubtle: "rgba(255, 255, 255, 0.09)",
 			glassText: "#fafafa",
-			glassTextMuted: "#a1a1aa",
-			tileBg: "rgba(34, 34, 38, 0.84)",
-			tileBorder: "rgba(255, 255, 255, 0.18)",
-			tileShadow: "0 12px 28px -6px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35)",
-			panelShadow: "0 28px 60px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.14) inset",
+			glassTextMuted: "rgba(161, 161, 170, 0.72)",
+			tileBg: "rgba(250, 250, 250, 0.08)",
+			tileBorder: "rgba(255, 255, 255, 0.14)",
+			tileShadow: "0 12px 28px -8px rgba(0, 0, 0, 0.44), 0 3px 10px -2px rgba(0, 0, 0, 0.25)",
+			panelShadow: "0 18px 44px -12px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.20)",
 			accent: "#e4e4e7",
 			accentHover: "#ffffff",
 			accentSoft: "rgba(228, 228, 231, 0.18)",
 			accentContrast: "#18181b",
 			accentText: "#18181b",
 			desktopText: "#fafafa",
-			desktopTextMuted: "rgba(228, 228, 231, 0.85)",
-			desktopTextShadow: "0 2px 10px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.7)",
-			desktopControlBg: "rgba(250, 250, 250, 0.14)",
-			desktopControlHoverBg: "rgba(250, 250, 250, 0.24)",
-			calcBtnBg: "rgba(44, 44, 49, 0.92)",
-			calcBtnFnBg: "rgba(63, 63, 70, 0.94)",
+			desktopTextMuted: "rgba(228, 228, 231, 0.64)",
+			desktopTextShadow: "0 1px 5px rgba(0, 0, 0, 0.36)",
+			desktopControlBg: "rgba(250, 250, 250, 0.08)",
+			desktopControlHoverBg: "rgba(250, 250, 250, 0.15)",
+			calcBtnBg: "rgba(250, 250, 250, 0.09)",
+			calcBtnFnBg: "rgba(250, 250, 250, 0.15)",
 			calcBtnOpBg: "#e4e4e7",
-			scrollbarThumb: "rgba(161, 161, 170, 0.36)"
+			scrollbarThumb: "rgba(161, 161, 170, 0.28)"
 		}
 	}
 };
@@ -17995,56 +18009,56 @@ var WALLPAPER_PRESETS = [
 	{
 		id: "sequoia-twilight",
 		name: "Океан",
-		cssGradient: "radial-gradient(circle at 18% 20%, #3b82f6 0%, transparent 45%), radial-gradient(circle at 82% 24%, #6366f1 0%, transparent 50%), radial-gradient(circle at 50% 80%, #0f172a 0%, #020617 100%), linear-gradient(135deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%)",
-		previewGradient: "linear-gradient(135deg, #3b82f6 0%, #4338ca 50%, #0f172a 100%)"
+		cssGradient: "radial-gradient(62% 54% at 15% 18%, rgba(59, 130, 246, 0.44) 0%, transparent 64%), radial-gradient(58% 52% at 84% 16%, rgba(99, 102, 241, 0.40) 0%, transparent 64%), radial-gradient(54% 46% at 54% 44%, rgba(56, 189, 248, 0.16) 0%, transparent 68%), radial-gradient(60% 52% at 78% 86%, rgba(79, 70, 229, 0.22) 0%, transparent 64%), linear-gradient(145deg, #0b1224 0%, #161b3e 48%, #070b15 100%)",
+		previewGradient: "radial-gradient(70% 70% at 18% 22%, rgba(59, 130, 246, 0.78) 0%, transparent 66%), radial-gradient(68% 64% at 84% 24%, rgba(99, 102, 241, 0.72) 0%, transparent 66%), radial-gradient(58% 52% at 54% 82%, rgba(56, 189, 248, 0.28) 0%, transparent 68%), linear-gradient(145deg, #0b1224 0%, #1e1b4b 54%, #070b15 100%)"
 	},
 	{
 		id: "sequoia-day",
 		name: "Светлое небо",
-		cssGradient: "radial-gradient(circle at 18% 18%, #bae6fd 0%, transparent 48%), radial-gradient(circle at 82% 22%, #c7d2fe 0%, transparent 52%), radial-gradient(circle at 50% 85%, #fde68a 0%, transparent 58%), linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 48%, #ede9fe 100%)",
-		previewGradient: "linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #e0e7ff 100%)"
+		cssGradient: "radial-gradient(64% 58% at 14% 14%, rgba(125, 211, 252, 0.56) 0%, transparent 66%), radial-gradient(58% 54% at 86% 18%, rgba(165, 180, 252, 0.50) 0%, transparent 64%), radial-gradient(52% 48% at 74% 82%, rgba(167, 243, 208, 0.34) 0%, transparent 64%), radial-gradient(56% 50% at 24% 84%, rgba(253, 230, 138, 0.36) 0%, transparent 64%), linear-gradient(135deg, #f2f8ff 0%, #e4f1fe 46%, #efeafe 100%)",
+		previewGradient: "radial-gradient(70% 70% at 18% 20%, #bae6fd 0%, transparent 68%), radial-gradient(65% 65% at 85% 24%, #c7d2fe 0%, transparent 66%), radial-gradient(60% 60% at 62% 85%, #d1fae5 0%, transparent 66%), linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #ede9fe 100%)"
 	},
 	{
 		id: "amoled-obsidian",
 		name: "AMOLED Obsidian",
-		cssGradient: "radial-gradient(circle at 50% 15%, rgba(56, 189, 248, 0.10) 0%, transparent 52%), radial-gradient(circle at 80% 80%, rgba(148, 163, 184, 0.06) 0%, transparent 50%), linear-gradient(180deg, #000000 0%, #030407 60%, #000000 100%)",
-		previewGradient: "linear-gradient(135deg, #000000 0%, #090d14 60%, #1e293b 100%)"
+		cssGradient: "radial-gradient(64% 46% at 24% 12%, rgba(56, 189, 248, 0.14) 0%, transparent 66%), radial-gradient(56% 48% at 78% 18%, rgba(99, 102, 241, 0.11) 0%, transparent 64%), radial-gradient(58% 42% at 62% 88%, rgba(148, 163, 184, 0.08) 0%, transparent 64%), linear-gradient(180deg, #000000 0%, #03050a 56%, #000000 100%)",
+		previewGradient: "radial-gradient(72% 58% at 24% 18%, rgba(56, 189, 248, 0.28) 0%, transparent 66%), radial-gradient(62% 56% at 80% 78%, rgba(99, 102, 241, 0.22) 0%, transparent 66%), linear-gradient(135deg, #000000 0%, #070b14 60%, #000000 100%)"
 	},
 	{
 		id: "nordic-frost",
 		name: "Nordic Frost",
-		cssGradient: "radial-gradient(circle at 22% 20%, rgba(136, 192, 208, 0.28) 0%, transparent 50%), radial-gradient(circle at 80% 75%, rgba(129, 161, 193, 0.24) 0%, transparent 52%), linear-gradient(140deg, #2e3440 0%, #3b4252 52%, #242933 100%)",
-		previewGradient: "linear-gradient(135deg, #2e3440 0%, #434c5e 52%, #88c0d0 100%)"
+		cssGradient: "radial-gradient(64% 56% at 18% 18%, rgba(136, 192, 208, 0.32) 0%, transparent 64%), radial-gradient(56% 52% at 86% 24%, rgba(129, 161, 193, 0.28) 0%, transparent 62%), radial-gradient(60% 48% at 52% 88%, rgba(143, 188, 187, 0.22) 0%, transparent 66%), radial-gradient(48% 54% at 18% 82%, rgba(94, 129, 172, 0.22) 0%, transparent 62%), linear-gradient(145deg, #272d38 0%, #373f4f 50%, #20252f 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(136, 192, 208, 0.56) 0%, transparent 66%), radial-gradient(64% 62% at 84% 76%, rgba(143, 188, 187, 0.38) 0%, transparent 66%), linear-gradient(140deg, #272d38 0%, #3b4252 54%, #20252f 100%)"
 	},
 	{
 		id: "sonoma-dusk",
 		name: "Закат",
-		cssGradient: "radial-gradient(circle at 20% 24%, rgba(251, 146, 60, 0.35) 0%, transparent 48%), radial-gradient(circle at 80% 30%, rgba(244, 63, 94, 0.28) 0%, transparent 50%), linear-gradient(145deg, #2a1829 0%, #3b1d38 48%, #1c1326 100%)",
-		previewGradient: "linear-gradient(135deg, #3b1d38 0%, #9d174d 50%, #fb923c 100%)"
+		cssGradient: "radial-gradient(64% 56% at 16% 18%, rgba(251, 146, 60, 0.34) 0%, transparent 64%), radial-gradient(58% 52% at 86% 24%, rgba(244, 63, 94, 0.28) 0%, transparent 64%), radial-gradient(62% 48% at 54% 88%, rgba(168, 85, 247, 0.22) 0%, transparent 66%), radial-gradient(48% 52% at 20% 80%, rgba(234, 88, 12, 0.16) 0%, transparent 62%), linear-gradient(145deg, #261526 0%, #391c37 48%, #181022 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(251, 146, 60, 0.62) 0%, transparent 66%), radial-gradient(66% 62% at 84% 26%, rgba(244, 63, 94, 0.50) 0%, transparent 66%), radial-gradient(60% 54% at 54% 88%, rgba(168, 85, 247, 0.34) 0%, transparent 66%), linear-gradient(145deg, #261526 0%, #3b1d38 52%, #181022 100%)"
 	},
 	{
 		id: "evergreen-forest",
 		name: "Evergreen Forest",
-		cssGradient: "radial-gradient(circle at 22% 22%, rgba(16, 185, 129, 0.22) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(52, 211, 153, 0.14) 0%, transparent 50%), linear-gradient(145deg, #111c18 0%, #1a2b24 52%, #0c1411 100%)",
-		previewGradient: "linear-gradient(135deg, #111c18 0%, #1f352c 55%, #10b981 100%)"
+		cssGradient: "radial-gradient(64% 54% at 16% 18%, rgba(16, 185, 129, 0.26) 0%, transparent 64%), radial-gradient(56% 52% at 84% 22%, rgba(20, 184, 166, 0.20) 0%, transparent 64%), radial-gradient(60% 48% at 62% 86%, rgba(52, 211, 153, 0.16) 0%, transparent 66%), radial-gradient(48% 50% at 22% 82%, rgba(6, 78, 59, 0.34) 0%, transparent 62%), linear-gradient(145deg, #0d1814 0%, #172821 52%, #09110e 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(16, 185, 129, 0.52) 0%, transparent 66%), radial-gradient(66% 62% at 86% 24%, rgba(20, 184, 166, 0.38) 0%, transparent 66%), linear-gradient(145deg, #0d1814 0%, #1a2e25 54%, #09110e 100%)"
 	},
 	{
 		id: "midnight-indigo",
 		name: "Midnight Indigo",
-		cssGradient: "radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.26) 0%, transparent 48%), radial-gradient(circle at 80% 75%, rgba(56, 189, 248, 0.18) 0%, transparent 50%), linear-gradient(140deg, #0d1026 0%, #171b3a 52%, #080a18 100%)",
-		previewGradient: "linear-gradient(135deg, #0d1026 0%, #1e1b4b 55%, #6366f1 100%)"
+		cssGradient: "radial-gradient(64% 56% at 16% 18%, rgba(99, 102, 241, 0.30) 0%, transparent 64%), radial-gradient(56% 50% at 84% 20%, rgba(139, 92, 246, 0.24) 0%, transparent 64%), radial-gradient(58% 48% at 64% 86%, rgba(56, 189, 248, 0.20) 0%, transparent 66%), radial-gradient(48% 52% at 22% 80%, rgba(67, 56, 202, 0.22) 0%, transparent 64%), linear-gradient(145deg, #0b0e22 0%, #161a3c 50%, #070916 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(99, 102, 241, 0.58) 0%, transparent 66%), radial-gradient(66% 62% at 84% 24%, rgba(139, 92, 246, 0.44) 0%, transparent 66%), radial-gradient(60% 54% at 60% 88%, rgba(56, 189, 248, 0.32) 0%, transparent 66%), linear-gradient(145deg, #0b0e22 0%, #1e1b4b 54%, #070916 100%)"
 	},
 	{
 		id: "warm-paper",
 		name: "Warm Paper",
-		cssGradient: "radial-gradient(circle at 20% 20%, rgba(234, 179, 8, 0.16) 0%, transparent 50%), radial-gradient(circle at 82% 75%, rgba(200, 90, 50, 0.14) 0%, transparent 52%), linear-gradient(135deg, #f7f2e7 0%, #efe6d5 52%, #e6d7c3 100%)",
-		previewGradient: "linear-gradient(135deg, #f7f2e7 0%, #e6d7c3 60%, #c85a32 100%)"
+		cssGradient: "radial-gradient(64% 56% at 16% 16%, rgba(251, 191, 36, 0.24) 0%, transparent 66%), radial-gradient(58% 52% at 86% 20%, rgba(245, 158, 11, 0.16) 0%, transparent 64%), radial-gradient(60% 52% at 76% 84%, rgba(200, 90, 50, 0.18) 0%, transparent 64%), radial-gradient(54% 48% at 22% 86%, rgba(214, 190, 158, 0.42) 0%, transparent 64%), linear-gradient(135deg, #f8f3e8 0%, #efe6d4 50%, #e7d8c2 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 20%, rgba(251, 191, 36, 0.36) 0%, transparent 66%), radial-gradient(66% 62% at 84% 78%, rgba(200, 90, 50, 0.32) 0%, transparent 66%), linear-gradient(135deg, #f8f3e8 0%, #e8d9c4 56%, #dcc6ad 100%)"
 	},
 	{
 		id: "cupertino-slate",
 		name: "Graphite Mono",
-		cssGradient: "radial-gradient(circle at 25% 22%, rgba(113, 113, 122, 0.24) 0%, transparent 50%), radial-gradient(circle at 80% 78%, rgba(63, 63, 70, 0.24) 0%, transparent 50%), linear-gradient(145deg, #18181b 0%, #27272a 50%, #09090b 100%)",
-		previewGradient: "linear-gradient(135deg, #18181b 0%, #3f3f46 55%, #d4d4d8 100%)"
+		cssGradient: "radial-gradient(64% 56% at 18% 18%, rgba(161, 161, 170, 0.22) 0%, transparent 64%), radial-gradient(56% 52% at 84% 22%, rgba(113, 113, 122, 0.20) 0%, transparent 64%), radial-gradient(60% 48% at 56% 86%, rgba(82, 82, 91, 0.24) 0%, transparent 66%), radial-gradient(48% 52% at 24% 82%, rgba(212, 212, 216, 0.08) 0%, transparent 64%), linear-gradient(145deg, #141417 0%, #232327 50%, #09090b 100%)",
+		previewGradient: "radial-gradient(70% 66% at 18% 22%, rgba(212, 212, 216, 0.34) 0%, transparent 66%), radial-gradient(66% 62% at 84% 78%, rgba(82, 82, 91, 0.42) 0%, transparent 66%), linear-gradient(145deg, #141417 0%, #27272a 54%, #09090b 100%)"
 	}
 ];
 var FORBIDDEN_SCHEME_REGEX = /^(javascript|data|vbscript|file|blob|about|chrome|chrome-extension|edge|moz-extension|view-source):/i;
@@ -18598,11 +18612,11 @@ function applyWorkspacesOrder(workspaces, orderedIds) {
 function clamp01(v) {
 	return Math.max(0, Math.min(1, v));
 }
-function clampByte(v) {
+function clampByte$1(v) {
 	return Math.max(0, Math.min(255, Math.round(v)));
 }
-function rgbToHex(r, g, b) {
-	const toHex = (n) => clampByte(n).toString(16).padStart(2, "0");
+function rgbToHex$1(r, g, b) {
+	const toHex = (n) => clampByte$1(n).toString(16).padStart(2, "0");
 	return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 function parseColorRgb(color) {
@@ -18610,9 +18624,9 @@ function parseColorRgb(color) {
 	if (hex) return hex;
 	const rgbaMatch = color.match(/rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)/i);
 	if (rgbaMatch) return [
-		clampByte(Number(rgbaMatch[1])),
-		clampByte(Number(rgbaMatch[2])),
-		clampByte(Number(rgbaMatch[3]))
+		clampByte$1(Number(rgbaMatch[1])),
+		clampByte$1(Number(rgbaMatch[2])),
+		clampByte$1(Number(rgbaMatch[3]))
 	];
 	return [
 		15,
@@ -18624,7 +18638,7 @@ function mixHexSrgb(colorA, weightA, colorB) {
 	const [r1, g1, b1] = parseColorRgb(colorA);
 	const [r2, g2, b2] = parseColorRgb(colorB);
 	const w = clamp01(weightA);
-	return rgbToHex(r1 * w + r2 * (1 - w), g1 * w + g2 * (1 - w), b1 * w + b2 * (1 - w));
+	return rgbToHex$1(r1 * w + r2 * (1 - w), g1 * w + g2 * (1 - w), b1 * w + b2 * (1 - w));
 }
 function srgbToLinear(c) {
 	const v = c / 255;
@@ -18632,7 +18646,7 @@ function srgbToLinear(c) {
 }
 function linearToSrgbByte(c) {
 	const clamped = clamp01(c);
-	return clampByte((clamped <= .0031308 ? 12.92 * clamped : 1.055 * Math.pow(clamped, 1 / 2.4) - .055) * 255);
+	return clampByte$1((clamped <= .0031308 ? 12.92 * clamped : 1.055 * Math.pow(clamped, 1 / 2.4) - .055) * 255);
 }
 function rgbToOklch(rByte, gByte, bByte) {
 	const r = srgbToLinear(rByte);
@@ -18666,7 +18680,7 @@ function oklchToHex(L, C, H) {
 	const rLin = 4.0767416621 * l - 3.3077115913 * m + .2309699292 * s;
 	const gLin = -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s;
 	const bLin = -.0041960863 * l - .7034186147 * m + 1.707614701 * s;
-	return rgbToHex(linearToSrgbByte(rLin), linearToSrgbByte(gLin), linearToSrgbByte(bLin));
+	return rgbToHex$1(linearToSrgbByte(rLin), linearToSrgbByte(gLin), linearToSrgbByte(bLin));
 }
 function clampRange(v, min, max) {
 	return Math.max(min, Math.min(max, v));
@@ -18894,6 +18908,73 @@ var WALLPAPER_BASE_HEX = {
 		contrast: "dark"
 	}
 };
+var THEME_AURORA_MAP = {
+	"macos-light": {
+		a: "rgba(125, 211, 252, 0.42)",
+		b: "rgba(196, 181, 253, 0.34)",
+		c: "rgba(167, 243, 208, 0.28)",
+		opacity: .72
+	},
+	"macos-dark": {
+		a: "rgba(56, 189, 248, 0.28)",
+		b: "rgba(99, 102, 241, 0.32)",
+		c: "rgba(129, 140, 248, 0.20)",
+		opacity: .75
+	},
+	"amoled-obsidian": {
+		a: "rgba(56, 189, 248, 0.12)",
+		b: "rgba(99, 102, 241, 0.10)",
+		c: "rgba(148, 163, 184, 0.06)",
+		opacity: .65
+	},
+	"nordic-frost": {
+		a: "rgba(136, 192, 208, 0.26)",
+		b: "rgba(143, 188, 187, 0.20)",
+		c: "rgba(129, 161, 193, 0.22)",
+		opacity: .7
+	},
+	"sonoma-dusk": {
+		a: "rgba(251, 146, 60, 0.28)",
+		b: "rgba(244, 63, 94, 0.22)",
+		c: "rgba(168, 85, 247, 0.18)",
+		opacity: .72
+	},
+	evergreen: {
+		a: "rgba(16, 185, 129, 0.24)",
+		b: "rgba(20, 184, 166, 0.18)",
+		c: "rgba(52, 211, 153, 0.14)",
+		opacity: .7
+	},
+	"midnight-indigo": {
+		a: "rgba(99, 102, 241, 0.28)",
+		b: "rgba(139, 92, 246, 0.22)",
+		c: "rgba(56, 189, 248, 0.18)",
+		opacity: .74
+	},
+	"warm-paper": {
+		a: "rgba(251, 191, 36, 0.22)",
+		b: "rgba(200, 90, 50, 0.14)",
+		c: "rgba(214, 190, 158, 0.26)",
+		opacity: .68
+	},
+	"graphite-mono": {
+		a: "rgba(212, 212, 216, 0.14)",
+		b: "rgba(113, 113, 122, 0.16)",
+		c: "rgba(161, 161, 170, 0.10)",
+		opacity: .66
+	}
+};
+var WALLPAPER_TO_THEME_ID = {
+	"sequoia-twilight": "macos-dark",
+	"sequoia-day": "macos-light",
+	"amoled-obsidian": "amoled-obsidian",
+	"nordic-frost": "nordic-frost",
+	"sonoma-dusk": "sonoma-dusk",
+	"evergreen-forest": "evergreen",
+	"midnight-indigo": "midnight-indigo",
+	"warm-paper": "warm-paper",
+	"cupertino-slate": "graphite-mono"
+};
 /**
 * Resolve fast-boot solid fallback hex, layered SVG + gradient backgroundImage, and contrast mode.
 * Strictly disables abstract pattern overlays in solid color or custom photo modes.
@@ -18987,6 +19068,11 @@ function applyThemeCssVariablesToDocument(activeTheme, settings) {
 	root.style.setProperty("--bg-wallpaper", bootInfo.bgCss);
 	root.style.setProperty("--bg-wallpaper-color", bootInfo.bgColor);
 	root.style.setProperty("--bg-wallpaper-image", bootInfo.backgroundImage);
+	const aurora = THEME_AURORA_MAP[settings.syncWallpaperWithTheme ? activeTheme.id : WALLPAPER_TO_THEME_ID[settings.wallpaperId] ?? activeTheme.id] || THEME_AURORA_MAP["macos-dark"];
+	root.style.setProperty("--aurora-a", aurora.a);
+	root.style.setProperty("--aurora-b", aurora.b);
+	root.style.setProperty("--aurora-c", aurora.c);
+	root.style.setProperty("--aurora-opacity", String(aurora.opacity));
 	root.style.setProperty("--surface-modal", tokens.surfaceModal);
 	root.style.setProperty("--surface-sidebar", tokens.surfaceSidebar);
 	root.style.setProperty("--surface-card", tokens.surfaceCard);
@@ -19009,6 +19095,14 @@ function applyThemeCssVariablesToDocument(activeTheme, settings) {
 	root.style.setProperty("--tile-border", tokens.tileBorder);
 	root.style.setProperty("--tile-shadow", tokens.tileShadow);
 	root.style.setProperty("--panel-shadow", tokens.panelShadow);
+	const isLightTheme = activeTheme.contrast === "light";
+	const spatialGlassAlpha = isLightTheme ? .56 : .34;
+	const spatialElevatedAlpha = isLightTheme ? .86 : .72;
+	root.style.setProperty("--spatial-glass-bg", `rgba(${tokens.glassRgb}, ${spatialGlassAlpha})`);
+	root.style.setProperty("--spatial-glass-bg-elevated", `rgba(${tokens.glassRgb}, ${spatialElevatedAlpha})`);
+	root.style.setProperty("--spatial-tile-bg", tokens.tileBg);
+	root.style.setProperty("--spatial-control-bg", tokens.desktopControlBg);
+	root.style.setProperty("--spatial-control-hover-bg", tokens.desktopControlHoverBg);
 	root.style.setProperty("--accent", accentTokens.accent);
 	root.style.setProperty("--accent-color", accentTokens.accent);
 	root.style.setProperty("--accent-hover", accentTokens.accentHover);
@@ -19601,7 +19695,7 @@ function detectMediaPlatform(rawUrl) {
 		return "generic";
 	}
 	if (host.includes("tiktok.com")) return "tiktok";
-	if (host.includes("instagram.com") || host.includes("cdninstagram.com")) return "instagram";
+	if (host.includes("instagram.com") || host.includes("cdninstagram.com") || host === "instagr.am" || host.endsWith(".instagr.am")) return "instagram";
 	if (host.includes("youtube.com") || host === "youtu.be" || host.endsWith(".youtu.be") || host.includes("googlevideo.com")) return "youtube";
 	if (host.includes("suno.com") || host.includes("suno.ai")) return "suno";
 	if (host.includes("vimeo.com")) return "vimeo";
@@ -19616,15 +19710,82 @@ function isDirectVideoUrl(url) {
 function isDirectAudioUrl(url) {
 	return DIRECT_AUDIO_RE.test(String(url || ""));
 }
-function safeFilename(rawName, fallbackExt = ".mp4") {
+function isPlaylistUrl(url, contentType = "") {
+	const u = String(url || "");
+	const ct = String(contentType || "").toLowerCase();
+	if (/\.m3u8(\?|#|$)/i.test(u) || ct.includes("mpegurl")) return "hls";
+	if (/\.mpd(\?|#|$)/i.test(u) || ct.includes("dash+xml")) return "dash";
+	return null;
+}
+var BLOCKED_FILENAME_EXT_RE = /\.(?:txt|html?|xhtml|json|xml|js|mjs|cjs|css|php|asp|aspx|jsp|cgi|log|md)$/i;
+var VALID_VIDEO_EXT_RE = /\.(?:mp4|webm|m4v|mov|ogv)$/i;
+var VALID_MEDIA_EXT_RE = /\.(?:mp4|webm|m4v|mov|ogv|mp3|m4a|m4b|ogg|oga|opus|wav|flac|aac)$/i;
+/**
+* Returns true when an HTTP Content-Type header clearly indicates text, HTML, JSON,
+* XML, image, script, or streaming playlist rather than a downloadable binary media stream.
+*/
+function isBlockedNonMediaContentType(contentType) {
+	const mime = String(contentType || "").toLowerCase().split(";")[0].trim();
+	if (!mime) return false;
+	if (mime.startsWith("text/")) return true;
+	if (mime.startsWith("image/")) return true;
+	if (mime === "application/json" || mime.endsWith("+json") || mime === "application/javascript" || mime === "application/x-javascript" || mime === "application/ecmascript" || mime === "application/xml" || mime === "application/xhtml+xml" || mime.endsWith("+xml") || mime.includes("mpegurl") || mime.includes("dash+xml")) return true;
+	return false;
+}
+/**
+* Detects HTML, JSON, XML, HLS/DASH playlists, or plain ASCII error text bodies
+* (e.g. "URL signature expired", "Access Denied", "<html>...") so text payloads
+* are never saved as video files even if a server omits or spoofs Content-Type.
+*/
+function isLikelyTextOrMarkupBytes(bytes) {
+	const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+	if (b.length === 0) return false;
+	const sampleLen = Math.min(b.length, 256);
+	const sample = b.subarray(0, sampleLen);
+	const headText = new TextDecoder("utf-8", { fatal: false }).decode(sample).trimStart();
+	if (/^(?:<!doctype\b|<html\b|<head\b|<body\b|<script\b|<\?xml\b|<mpd\b|#extm3u\b|\{|\[)/i.test(headText)) return true;
+	if (sampleLen >= 12) {
+		let allText = true;
+		for (let i = 0; i < sampleLen; i += 1) {
+			const c = sample[i];
+			if (!(c === 9 || c === 10 || c === 13 || c >= 32 && c <= 126)) {
+				allText = false;
+				break;
+			}
+		}
+		if (allText) return true;
+	}
+	return false;
+}
+function safeFilename(rawName, fallbackExt = ".mp4", forceExt = false) {
 	const cleanExt = /^\.[a-z0-9]{2,5}$/i.test(fallbackExt) ? fallbackExt.toLowerCase() : ".mp4";
 	let base = String(rawName || "media").split(/[?#]/)[0].split(/[\\/]/).pop() || "media";
-	base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/\s+/g, " ").trim().slice(0, 110);
+	base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/\s+/g, " ").replace(/\.+$/, "").trim().slice(0, 110);
 	if (!base) base = "media";
+	if (VALID_MEDIA_EXT_RE.test(cleanExt) && BLOCKED_FILENAME_EXT_RE.test(base)) base = base.replace(BLOCKED_FILENAME_EXT_RE, "").replace(/\.+$/, "").trim() || "media";
+	if (forceExt) {
+		if (VALID_VIDEO_EXT_RE.test(cleanExt)) {
+			if (!VALID_VIDEO_EXT_RE.test(base)) base = `${base}${cleanExt}`;
+		} else if (!base.toLowerCase().endsWith(cleanExt)) base = `${base}${cleanExt}`;
+	} else if (!/\.[a-z0-9]{2,5}$/i.test(base)) base += cleanExt;
 	const stem = base.replace(/\.[a-z0-9]{2,5}$/i, "");
 	if (WINDOWS_RESERVED_RE.test(stem)) base = `_${base}`;
-	if (!/\.[a-z0-9]{2,5}$/i.test(base)) base += cleanExt;
 	return base;
+}
+function extByContentType(contentType) {
+	const ct = String(contentType || "").toLowerCase();
+	if (ct.includes("audio/")) {
+		if (ct.includes("ogg") || ct.includes("opus")) return ".ogg";
+		if (ct.includes("wav") || ct.includes("wave")) return ".wav";
+		if (ct.includes("flac")) return ".flac";
+		if (ct.includes("aac")) return ".aac";
+		if (ct.includes("mp4") || ct.includes("m4a")) return ".m4a";
+		return ".mp3";
+	}
+	if (ct.includes("webm")) return ".webm";
+	if (ct.includes("quicktime")) return ".mov";
+	if (ct.includes("ogg")) return ".ogv";
+	return ".mp4";
 }
 /**
 * Sanitizes a relative download subfolder inside Chrome Downloads.
@@ -20202,13 +20363,10 @@ function syncFastBootCaches(state, prefersDark = getSystemPrefersDark()) {
 		window.localStorage.setItem(BOOT_BG_CSS_KEY, bootInfo.bgCss);
 		window.localStorage.setItem(BOOT_CONTRAST_KEY, concreteTheme.contrast);
 		window.localStorage.setItem(HAS_INITIALIZED_KEY, "true");
+		const fastCachePayload = stripHeavyCustomWallpaper(storageSafeState);
 		try {
-			window.localStorage.setItem(FAST_CACHE_KEY, JSON.stringify(storageSafeState));
-		} catch {
-			try {
-				window.localStorage.setItem(FAST_CACHE_KEY, JSON.stringify(stripHeavyCustomWallpaper(storageSafeState)));
-			} catch {}
-		}
+			window.localStorage.setItem(FAST_CACHE_KEY, JSON.stringify(fastCachePayload));
+		} catch {}
 	} catch {}
 }
 /**
@@ -20843,8 +21001,100 @@ var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((expor
 var require_jsx_runtime = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = require_react_jsx_runtime_production();
 }));
+// src/utils/cacheTtl.ts
+/**
+* Pure TTL freshness & strict URL validation helpers for Weather, Currency,
+* and Favicon caches. Decoupled from React/DOM so they can be unit-tested directly.
+*/
+var WEATHER_CACHE_TTL_MS = 12e5;
+var DEFAULT_CURRENCY_CACHE_TTL_MS = 9e5;
+var FAVICON_CACHE_TTL_MS = 6048e5;
+var ALLOWED_ICON_CACHE_PROTOCOLS = /* @__PURE__ */ new Set([
+	"https:",
+	"http:",
+	"chrome-extension:"
+]);
+/**
+* Strictly validates a cached favicon URL via `new URL()`.
+* Allows only `https:`, `http:`, and `chrome-extension:` protocols without embedded credentials.
+*/
+function sanitizeCachedFaviconUrl(raw) {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed.length > 2048) return null;
+	try {
+		const parsed = new URL(trimmed);
+		if (!ALLOWED_ICON_CACHE_PROTOCOLS.has(parsed.protocol)) return null;
+		if (parsed.username || parsed.password) return null;
+		return parsed.toString();
+	} catch {
+		return null;
+	}
+}
+/**
+* Checks whether a cached favicon timestamp is still within its TTL window.
+*/
+function isFaviconCacheEntryFresh(cachedAt, now = Date.now(), ttlMs = FAVICON_CACHE_TTL_MS) {
+	if (!Number.isFinite(cachedAt) || cachedAt <= 0) return false;
+	if (!Number.isFinite(now) || !Number.isFinite(ttlMs) || ttlMs <= 0) return false;
+	const age = now - cachedAt;
+	return age >= 0 && age < ttlMs;
+}
+/**
+* Determines whether cached `weather_v4` data matches the requested location
+* and is still fresh within the 20-minute TTL window.
+*/
+function isWeatherCacheFresh(cached, params) {
+	const { city, latitude, longitude, now = Date.now(), ttlMs = WEATHER_CACHE_TTL_MS } = params;
+	if (!cached || typeof cached.tempC !== "number" || !Number.isFinite(cached.tempC) || !cached.category || typeof cached.timestamp !== "number" || !Number.isFinite(cached.timestamp) || cached.timestamp <= 0) return {
+		fresh: false,
+		remainingMs: 0
+	};
+	const age = now - cached.timestamp;
+	if (age < 0 || age >= ttlMs) return {
+		fresh: false,
+		remainingMs: 0
+	};
+	if (typeof cached.latitude === "number" && Number.isFinite(cached.latitude) && typeof cached.longitude === "number" && Number.isFinite(cached.longitude)) {
+		if (!(Math.abs(cached.latitude - latitude) <= .02 && Math.abs(cached.longitude - longitude) <= .02)) return {
+			fresh: false,
+			remainingMs: 0
+		};
+	} else {
+		const cachedCity = (cached.city || "").trim().toLowerCase();
+		const targetCity = city.trim().toLowerCase();
+		if (!cachedCity || cachedCity !== targetCity) return {
+			fresh: false,
+			remainingMs: 0
+		};
+	}
+	return {
+		fresh: true,
+		remainingMs: Math.max(1e3, ttlMs - age)
+	};
+}
+/**
+* Determines whether cached `currency_v1` rates match the selected base currency
+* and are still fresh within the configured refresh TTL window.
+*/
+function isCurrencyCacheFresh(cached, params) {
+	const { baseCurrency, now = Date.now(), ttlMs = DEFAULT_CURRENCY_CACHE_TTL_MS } = params;
+	if (!cached || typeof cached.base !== "string" || cached.base.toUpperCase() !== baseCurrency.toUpperCase() || !cached.rates || typeof cached.rates !== "object" || Object.keys(cached.rates).length === 0 || typeof cached.timestamp !== "number" || !Number.isFinite(cached.timestamp) || cached.timestamp <= 0) return {
+		fresh: false,
+		remainingMs: 0
+	};
+	const age = now - cached.timestamp;
+	if (age < 0 || age >= ttlMs) return {
+		fresh: false,
+		remainingMs: 0
+	};
+	return {
+		fresh: true,
+		remainingMs: Math.max(1e3, ttlMs - age)
+	};
+}
 // src/utils/favicon.ts
-var FAVICON_CACHE_STORAGE_KEY = "nexus_favicon_cache_v2";
+var FAVICON_CACHE_STORAGE_KEY = "nexus_favicon_cache_v3";
 var MAX_CACHED_FAVICONS = 300;
 var FORBIDDEN_HOST_KEYS = /* @__PURE__ */ new Set([
 	"__proto__",
@@ -20973,32 +21223,68 @@ function hydrateFaviconCacheIfNeeded() {
 	try {
 		try {
 			window.localStorage.removeItem("nexus_favicon_cache_v1");
+			window.localStorage.removeItem("nexus_favicon_cache_v2");
 		} catch {}
 		const raw = window.localStorage.getItem(FAVICON_CACHE_STORAGE_KEY);
 		if (!raw) return;
 		const parsed = safeJsonParse(raw);
 		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
-		for (const [host, url] of Object.entries(parsed)) if (typeof host === "string" && host.length > 0 && !FORBIDDEN_HOST_KEYS.has(host) && typeof url === "string" && (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("chrome-extension://"))) memoryFaviconCache.set(host, url);
+		const now = Date.now();
+		let needsPersist = false;
+		for (const [host, entry] of Object.entries(parsed)) {
+			if (typeof host !== "string" || host.length === 0 || FORBIDDEN_HOST_KEYS.has(host)) continue;
+			if (typeof entry === "string") {
+				const cleanUrl = sanitizeCachedFaviconUrl(entry);
+				if (cleanUrl) {
+					memoryFaviconCache.set(host, {
+						url: cleanUrl,
+						cachedAt: now
+					});
+					needsPersist = true;
+				}
+				continue;
+			}
+			if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+				const record = entry;
+				const cleanUrl = sanitizeCachedFaviconUrl(record.url);
+				const cachedAt = typeof record.cachedAt === "number" && Number.isFinite(record.cachedAt) ? record.cachedAt : 0;
+				if (cleanUrl && isFaviconCacheEntryFresh(cachedAt, now, 6048e5)) memoryFaviconCache.set(host, {
+					url: cleanUrl,
+					cachedAt
+				});
+				else needsPersist = true;
+			}
+		}
+		if (needsPersist) persistFaviconCache();
 	} catch {}
 }
 function persistFaviconCache() {
 	if (typeof window === "undefined" || !window.localStorage) return;
 	try {
-		const entries = Array.from(memoryFaviconCache.entries()).slice(-300);
+		const now = Date.now();
+		const entries = Array.from(memoryFaviconCache.entries()).filter(([host, entry]) => !FORBIDDEN_HOST_KEYS.has(host) && isFaviconCacheEntryFresh(entry.cachedAt, now, 6048e5)).slice(-300);
 		const obj = {};
-		for (const [host, url] of entries) if (!FORBIDDEN_HOST_KEYS.has(host)) obj[host] = url;
+		for (const [host, entry] of entries) obj[host] = entry;
 		window.localStorage.setItem(FAVICON_CACHE_STORAGE_KEY, JSON.stringify(obj));
 	} catch {}
 }
 /**
-* Retrieve cached working favicon URL for a hostname if previously verified.
+* Retrieve cached working favicon URL for a hostname if previously verified
+* and still within the 7-day TTL window.
 */
 function getCachedFaviconUrl(hostname) {
 	if (!hostname) return null;
 	const cleanHost = hostname.toLowerCase();
 	if (FORBIDDEN_HOST_KEYS.has(cleanHost)) return null;
 	hydrateFaviconCacheIfNeeded();
-	return memoryFaviconCache.get(cleanHost) ?? null;
+	const entry = memoryFaviconCache.get(cleanHost);
+	if (!entry) return null;
+	if (!isFaviconCacheEntryFresh(entry.cachedAt, Date.now(), 6048e5)) {
+		memoryFaviconCache.delete(cleanHost);
+		persistFaviconCache();
+		return null;
+	}
+	return entry.url;
 }
 /**
 * Save a verified working favicon URL for a hostname so subsequent tab opens
@@ -21007,18 +21293,169 @@ function getCachedFaviconUrl(hostname) {
 function setCachedFaviconUrl(hostname, workingUrl) {
 	const cleanHost = hostname.trim().toLowerCase();
 	if (!cleanHost || FORBIDDEN_HOST_KEYS.has(cleanHost) || !workingUrl) return;
-	if (!workingUrl.startsWith("https://") && !workingUrl.startsWith("http://") && !workingUrl.startsWith("chrome-extension://")) return;
-	if (workingUrl.includes("www.google.com/s2/favicons") && workingUrl.includes("sz=128")) return;
-	if (workingUrl.includes("favicon.yandex.net/favicon/v2/")) return;
+	const safeUrl = sanitizeCachedFaviconUrl(workingUrl);
+	if (!safeUrl) return;
+	if (safeUrl.includes("www.google.com/s2/favicons") && safeUrl.includes("sz=128")) return;
+	if (safeUrl.includes("favicon.yandex.net/favicon/v2/")) return;
 	hydrateFaviconCacheIfNeeded();
-	if (memoryFaviconCache.get(cleanHost) === workingUrl) return;
+	const now = Date.now();
+	const existing = memoryFaviconCache.get(cleanHost);
+	if (existing && existing.url === safeUrl && isFaviconCacheEntryFresh(existing.cachedAt, now, 6048e5)) return;
 	if (memoryFaviconCache.has(cleanHost)) memoryFaviconCache.delete(cleanHost);
-	memoryFaviconCache.set(cleanHost, workingUrl);
+	memoryFaviconCache.set(cleanHost, {
+		url: safeUrl,
+		cachedAt: now
+	});
 	if (memoryFaviconCache.size > MAX_CACHED_FAVICONS) {
 		const firstKey = memoryFaviconCache.keys().next().value;
 		if (firstKey) memoryFaviconCache.delete(firstKey);
 	}
 	persistFaviconCache();
+}
+/**
+* Evict a stale or low-resolution cached favicon URL so future loads probe fresh HD sources.
+*/
+function evictCachedFaviconUrl(hostname, badUrl) {
+	const cleanHost = hostname.trim().toLowerCase();
+	if (!cleanHost || FORBIDDEN_HOST_KEYS.has(cleanHost)) return;
+	hydrateFaviconCacheIfNeeded();
+	const current = memoryFaviconCache.get(cleanHost);
+	if (!current) return;
+	if (badUrl && current.url !== badUrl) return;
+	memoryFaviconCache.delete(cleanHost);
+	persistFaviconCache();
+}
+/**
+* Only persist genuinely high-resolution icons from reliable HD sources so a
+* temporary low-res fallback (chrome-ext _favicon, ddg .ico, origin .ico) can
+* never permanently turn a crisp site icon into a pixelated blob.
+*/
+function shouldCacheResolvedFavicon(params) {
+	const { url, kind, naturalWidth, naturalHeight } = params;
+	if (!url || naturalWidth < 128 || naturalHeight < 128) return false;
+	if (kind === "custom" || kind === "chrome-ext" || kind === "ddg" || kind === "origin-ico" || kind === "yandex") return false;
+	if (url.includes("chrome-extension://") || url.includes("icons.duckduckgo.com/") || url.includes("favicon.yandex.net/favicon/v2/")) return false;
+	if (url.includes("www.google.com/s2/favicons") && url.includes("sz=128")) return false;
+	return true;
+}
+/**
+* Clamp rendered CSS pixel size for low/mid-resolution raster favicons so they
+* remain crisp and dignified instead of being stretched into blurry pixels.
+* Returns null when the source image has crisp HD resolution (>= 96px).
+*/
+function computeOptimalIconRenderSize(params) {
+	const { naturalWidth, naturalHeight, containerPx } = params;
+	if (!Number.isFinite(naturalWidth) || !Number.isFinite(naturalHeight) || naturalWidth <= 0 || naturalHeight <= 0) return null;
+	const minDim = Math.min(naturalWidth, naturalHeight);
+	if (minDim >= 96) return null;
+	if (minDim >= 64) {
+		const cap = Math.min(Math.round(containerPx * .78), minDim);
+		return {
+			maxWidth: cap,
+			maxHeight: cap
+		};
+	}
+	const cap = Math.max(20, Math.min(44, Math.round(minDim * 1.25)));
+	return {
+		maxWidth: cap,
+		maxHeight: cap
+	};
+}
+/**
+* Safely strip a uniform solid white/off-white square padding background into a
+* crisp transparent PNG data URL using a 4-corner flood fill on CORS-clean images.
+* Returns null if the image is CORS-tainted, non-white, or already transparent.
+*/
+function stripUniformWhiteBackgroundToPng(img) {
+	if (typeof document === "undefined") return null;
+	const nw = img?.naturalWidth ?? 0;
+	const nh = img?.naturalHeight ?? 0;
+	if (nw < 32 || nh < 32) return null;
+	try {
+		const scale = Math.min(1, 256 / Math.max(nw, nh));
+		const w = Math.max(1, Math.round(nw * scale));
+		const h = Math.max(1, Math.round(nh * scale));
+		const canvas = document.createElement("canvas");
+		canvas.width = w;
+		canvas.height = h;
+		const ctx = canvas.getContext("2d", { willReadFrequently: true });
+		if (!ctx) return null;
+		ctx.clearRect(0, 0, w, h);
+		ctx.imageSmoothingEnabled = true;
+		ctx.imageSmoothingQuality = "high";
+		ctx.drawImage(img, 0, 0, w, h);
+		const imageData = ctx.getImageData(0, 0, w, h);
+		const data = imageData.data;
+		const isNearWhite = (idx) => {
+			if (data[idx + 3] < 235) return false;
+			const r = data[idx];
+			const g = data[idx + 1];
+			const b = data[idx + 2];
+			return r >= 242 && g >= 242 && b >= 242 && Math.max(r, g, b) - Math.min(r, g, b) <= 12;
+		};
+		const corners = [
+			[1, 1],
+			[w - 2, 1],
+			[1, h - 2],
+			[w - 2, h - 2]
+		];
+		for (const [cx, cy] of corners) if (!isNearWhite((cy * w + cx) * 4)) return null;
+		const total = w * h;
+		const visited = new Uint8Array(total);
+		const queue = new Int32Array(total);
+		let head = 0;
+		let tail = 0;
+		const trySeed = (x, y) => {
+			const p = y * w + x;
+			if (visited[p]) return;
+			if (isNearWhite(p * 4)) {
+				visited[p] = 1;
+				queue[tail++] = p;
+			}
+		};
+		for (let x = 0; x < w; x += 1) {
+			trySeed(x, 0);
+			trySeed(x, h - 1);
+		}
+		for (let y = 0; y < h; y += 1) {
+			trySeed(0, y);
+			trySeed(w - 1, y);
+		}
+		while (head < tail) {
+			const p = queue[head++];
+			const x = p % w;
+			const y = (p - x) / w;
+			data[p * 4 + 3] = 0;
+			if (x > 0) trySeed(x - 1, y);
+			if (x + 1 < w) trySeed(x + 1, y);
+			if (y > 0) trySeed(x, y - 1);
+			if (y + 1 < h) trySeed(x, y + 1);
+		}
+		let opaqueRemaining = 0;
+		for (let i = 3; i < data.length; i += 4) if (data[i] >= 128) opaqueRemaining += 1;
+		const fgRatio = opaqueRemaining / total;
+		if (fgRatio < .06 || fgRatio > .88) return null;
+		for (let y = 1; y < h - 1; y += 1) for (let x = 1; x < w - 1; x += 1) {
+			const p = y * w + x;
+			if (visited[p]) continue;
+			const idx = p * 4;
+			const a = data[idx + 3];
+			if (a < 180) continue;
+			const r = data[idx];
+			const g = data[idx + 1];
+			const b = data[idx + 2];
+			const brightness = (r + g + b) / 3;
+			if (brightness < 228) continue;
+			if (visited[p - 1] || visited[p + 1] || visited[p - w] || visited[p + w]) {
+				const factor = Math.max(.18, (255 - brightness) / 32);
+				data[idx + 3] = Math.round(a * factor);
+			}
+		}
+		ctx.putImageData(imageData, 0, 0);
+		return canvas.toDataURL("image/png");
+	} catch {
+		return null;
+	}
 }
 function markFaviconImageLoadedInSession(src) {
 	if (src) sessionLoadedImageUrls.add(src);
@@ -21226,12 +21663,193 @@ function resolveSiteIconPresentation(params) {
 		fillMode: state === "small-transparent" ? "contain" : "monogram"
 	};
 }
+// src/utils/ambientGlow.ts
+/**
+* Curated vibrant ambient glow hues for well-known domains so hover halos
+* match each brand's true optical color even when favicon images are cross-origin
+* or when a bookmark uses a neutral/dark fallback brandColor.
+*/
+var KNOWN_AMBIENT_GLOW_COLORS = {
+	"google.com": "#4285F4",
+	"google.ru": "#4285F4",
+	"youtube.com": "#FF2438",
+	"youtu.be": "#FF2438",
+	"web.telegram.org": "#29A8EB",
+	"telegram.org": "#29A8EB",
+	"t.me": "#29A8EB",
+	"mail.google.com": "#EA4335",
+	"chatgpt.com": "#10B981",
+	"openai.com": "#10B981",
+	"figma.com": "#A259FF",
+	"habr.com": "#5CA4C4",
+	"wikipedia.org": "#60A5FA",
+	"ru.wikipedia.org": "#60A5FA",
+	"en.wikipedia.org": "#60A5FA",
+	"reddit.com": "#FF4D1A",
+	"stackoverflow.com": "#F48024",
+	"linear.app": "#6366F1",
+	"slack.com": "#E01E5A",
+	"calendar.google.com": "#1A73E8",
+	"drive.google.com": "#34A853",
+	"docs.google.com": "#4285F4",
+	"react.dev": "#149ECA",
+	"tailwindcss.com": "#38BDF8",
+	"claude.ai": "#E07A5F",
+	"perplexity.ai": "#22D3EE",
+	"huggingface.co": "#F59E0B",
+	"spotify.com": "#1DB954",
+	"open.spotify.com": "#1DB954",
+	"twitch.tv": "#9146FF",
+	"vk.com": "#0077FF",
+	"ya.ru": "#FF3B30",
+	"yandex.ru": "#FF3B30",
+	"kinopoisk.ru": "#FF6600",
+	"ozon.ru": "#005BFF",
+	"wildberries.ru": "#CB11AB",
+	"netflix.com": "#E50914",
+	"discord.com": "#5865F2",
+	"instagram.com": "#E1306C",
+	"linkedin.com": "#0A66C2",
+	"whatsapp.com": "#25D366",
+	"web.whatsapp.com": "#25D366",
+	"dribbble.com": "#EA4C89",
+	"behance.net": "#1769FF",
+	"trello.com": "#0079BF",
+	"gitlab.com": "#FC6D26",
+	"docker.com": "#2496ED",
+	"npmjs.com": "#CB3837",
+	"pinterest.com": "#E60023"
+};
+function clampByte(v) {
+	return Math.max(0, Math.min(255, Math.round(v)));
+}
+function rgbToHex(r, g, b) {
+	return `#${clampByte(r).toString(16).padStart(2, "0")}${clampByte(g).toString(16).padStart(2, "0")}${clampByte(b).toString(16).padStart(2, "0")}`;
+}
+/**
+* Check whether an RGB color has enough chroma and balanced luminance to emit
+* a clean ambient glow (filtering out near-black, pure white, or muddy gray).
+*/
+function isVibrantGlowColor(hex) {
+	const rgb = parseHexRgb(hex);
+	if (!rgb) return false;
+	const [r, g, b] = rgb;
+	const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+	const luma = .299 * r + .587 * g + .114 * b;
+	return chroma >= 34 && luma >= 26 && luma <= 238;
+}
+/**
+* Gently lift very deep saturated colors so they still radiate cleanly
+* as an atmospheric glow on dark wallpapers without turning murky.
+*/
+function normalizeGlowLuminance(hex) {
+	const rgb = parseHexRgb(hex);
+	if (!rgb) return hex;
+	const [r, g, b] = rgb;
+	const luma = .299 * r + .587 * g + .114 * b;
+	if (luma >= 72) return rgbToHex(r, g, b);
+	const boost = 72 / Math.max(luma, 1);
+	return rgbToHex(r * boost, g * boost, b * boost);
+}
+/**
+* Resolve the dynamic ambient hover glow color for any Speed Dial tile.
+* Priority:
+* 1. Dynamically sampled vibrant color from CORS-readable favicon (`extractedColor`)
+* 2. Curated vibrant brand hue for known domains (handles cross-origin icons accurately)
+* 3. Bookmark's explicit vibrant `brandColor` (filtering out monochrome/black values)
+* 4. Theme accent CSS variable (`var(--accent)`) so monochrome icons (GitHub, Notion, Apple, Folders)
+*    always harmonize with the active theme.
+*/
+function resolveAmbientGlowColor(params) {
+	const { url, brandColor, extractedColor, fallbackVar = "var(--accent)" } = params;
+	if (extractedColor && isVibrantGlowColor(extractedColor)) return normalizeGlowLuminance(extractedColor);
+	if (url) {
+		const host = extractCleanHostname(url);
+		if (host) {
+			const exact = KNOWN_AMBIENT_GLOW_COLORS[host];
+			if (exact) return exact;
+			const parts = host.split(".");
+			if (parts.length > 2) {
+				const rootDomain = parts.slice(-2).join(".");
+				if (KNOWN_AMBIENT_GLOW_COLORS[rootDomain]) return KNOWN_AMBIENT_GLOW_COLORS[rootDomain];
+			}
+		}
+	}
+	if (brandColor && isVibrantGlowColor(brandColor)) return normalizeGlowLuminance(brandColor);
+	return fallbackVar;
+}
+/**
+* Map a pointer position inside a tile's bounding rect to clamped CSS percentage
+* coordinates (`28%`–`72%`) so the radial ambient glow tracks cursor motion subtly
+* without drifting away from the icon.
+*/
+function computePointerGlowOffset(clientX, clientY, rect) {
+	if (!rect.width || !rect.height) return {
+		xPct: 50,
+		yPct: 50
+	};
+	const relX = (clientX - rect.left) / rect.width;
+	const relY = (clientY - rect.top) / rect.height;
+	const clampedX = Math.max(0, Math.min(1, relX));
+	const clampedY = Math.max(0, Math.min(1, relY));
+	return {
+		xPct: Math.round((28 + clampedX * 44) * 10) / 10,
+		yPct: Math.round((28 + clampedY * 44) * 10) / 10
+	};
+}
+/**
+* Sample the dominant vibrant color from a loaded CORS-readable image element
+* (e.g., custom uploaded icon or cleaned transparent PNG data URL).
+* Gracefully returns `null` if the canvas is cross-origin tainted.
+*/
+function extractDominantGlowColorFromImage(img) {
+	if (typeof document === "undefined") return null;
+	if (!img.naturalWidth || !img.naturalHeight) return null;
+	try {
+		const sampleSize = 16;
+		const canvas = document.createElement("canvas");
+		canvas.width = sampleSize;
+		canvas.height = sampleSize;
+		const ctx = canvas.getContext("2d", { willReadFrequently: true });
+		if (!ctx) return null;
+		ctx.drawImage(img, 0, 0, sampleSize, sampleSize);
+		const { data } = ctx.getImageData(0, 0, sampleSize, sampleSize);
+		let bestScore = 0;
+		let sumR = 0;
+		let sumG = 0;
+		let sumB = 0;
+		let weightTotal = 0;
+		for (let i = 0; i < data.length; i += 4) {
+			const r = data[i];
+			const g = data[i + 1];
+			const b = data[i + 2];
+			const a = data[i + 3];
+			if (a < 140) continue;
+			const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+			const luma = .299 * r + .587 * g + .114 * b;
+			if (chroma < 38 || luma < 26 || luma > 236) continue;
+			const weight = chroma / 255 * (a / 255);
+			sumR += r * weight;
+			sumG += g * weight;
+			sumB += b * weight;
+			weightTotal += weight;
+			if (weight > bestScore) bestScore = weight;
+		}
+		if (weightTotal < .4 || bestScore <= 0) return null;
+		const avgHex = rgbToHex(sumR / weightTotal, sumG / weightTotal, sumB / weightTotal);
+		return isVibrantGlowColor(avgHex) ? normalizeGlowLuminance(avgHex) : null;
+	} catch {
+		return null;
+	}
+}
 // src/components/speeddial/SiteFavicon.tsx
 var import_jsx_runtime = require_jsx_runtime();
-var HD_MIN_DIMENSION = 64;
+var HD_MIN_DIMENSION = 96;
 var TINY_ICON_MAX_DIMENSION = 24;
 var sessionContentKindCache = /* @__PURE__ */ new Map();
 var sessionTinyIconCache = /* @__PURE__ */ new Map();
+var sessionCleanPngCache = /* @__PURE__ */ new Map();
+var sessionNaturalDimCache = /* @__PURE__ */ new Map();
 /**
 * Smart macOS Squircle site icon component (`<SiteFavicon />`) with:
 * - Zero harsh white backgrounds or borders
@@ -21240,7 +21858,7 @@ var sessionTinyIconCache = /* @__PURE__ */ new Map();
 * - Delicate theme-tinted glass backing (`--surface-card` + `blur(12px)` + `--border-subtle`)
 *   for small/transparent favicons, letter monograms, or when `backdropMode === 'glass'`
 */
-var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "borderless", embeddedInTile = false, sizeClass = "w-14 h-14", iconScaleClass = "text-lg", offlineMode = false, testId, onStatusChange }) => {
+var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "borderless", embeddedInTile = false, sizeClass = "w-14 h-14", iconScaleClass = "text-lg", offlineMode = false, testId, onAmbientColorDetected, onStatusChange }) => {
 	const hostname = (0, import_react.useMemo)(() => extractCleanHostname(url), [url]);
 	const cascade = (0, import_react.useMemo)(() => buildFaviconCascade({
 		url,
@@ -21266,9 +21884,20 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 		return Boolean(first && sessionTinyIconCache.get(first));
 	});
 	const [exhaustedLowResFallback, setExhaustedLowResFallback] = (0, import_react.useState)(null);
+	const [strippedPngUrl, setStrippedPngUrl] = (0, import_react.useState)(() => {
+		const first = cascade[0]?.url;
+		return first ? sessionCleanPngCache.get(first) ?? null : null;
+	});
+	const [naturalDims, setNaturalDims] = (0, import_react.useState)(() => {
+		const first = cascade[0]?.url;
+		return first ? sessionNaturalDimCache.get(first) ?? null : null;
+	});
+	const [hasVerifiedOpaqueCorners, setHasVerifiedOpaqueCorners] = (0, import_react.useState)(false);
 	const bestLowResRef = (0, import_react.useRef)(null);
 	const onStatusChangeRef = (0, import_react.useRef)(onStatusChange);
 	onStatusChangeRef.current = onStatusChange;
+	const onAmbientColorDetectedRef = (0, import_react.useRef)(onAmbientColorDetected);
+	onAmbientColorDetectedRef.current = onAmbientColorDetected;
 	(0, import_react.useEffect)(() => {
 		bestLowResRef.current = null;
 		setExhaustedLowResFallback(null);
@@ -21277,11 +21906,15 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 		setImageLoaded(first ? isFaviconImageLoadedInSession(first) : false);
 		setContentKind(first && sessionContentKindCache.get(first) || "full-bleed");
 		setIsTinyRaster(Boolean(first && sessionTinyIconCache.get(first)));
+		setStrippedPngUrl(first ? sessionCleanPngCache.get(first) ?? null : null);
+		setNaturalDims(first ? sessionNaturalDimCache.get(first) ?? null : null);
+		setHasVerifiedOpaqueCorners(false);
 	}, [cascadeSignature]);
 	const activeSource = cascade[attemptIndex];
 	const effectiveUrl = activeSource?.url ?? exhaustedLowResFallback?.url;
 	const effectiveKind = activeSource?.kind ?? exhaustedLowResFallback?.kind;
 	const hasLowResFallback = Boolean(exhaustedLowResFallback);
+	const renderedSrc = strippedPngUrl ?? effectiveUrl;
 	const monogram = (0, import_react.useMemo)(() => getMonogramFallback(title, url), [title, url]);
 	(0, import_react.useEffect)(() => {
 		const notifyStatus = onStatusChangeRef.current;
@@ -21303,9 +21936,15 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 		setAttemptIndex(next);
 		if (next >= cascade.length) {
 			if (bestLowResRef.current) {
-				setExhaustedLowResFallback(bestLowResRef.current);
+				const winner = bestLowResRef.current;
+				setExhaustedLowResFallback(winner);
 				setContentKind("small-transparent");
-				setIsTinyRaster(bestLowResRef.current.isTiny);
+				setIsTinyRaster(winner.isTiny);
+				setNaturalDims({
+					w: winner.naturalWidth,
+					h: winner.naturalHeight
+				});
+				setStrippedPngUrl(sessionCleanPngCache.get(winner.url) ?? null);
 				setImageLoaded(true);
 			}
 			return;
@@ -21314,53 +21953,57 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 		setImageLoaded(nextUrl ? isFaviconImageLoadedInSession(nextUrl) : false);
 		setContentKind(nextUrl && sessionContentKindCache.get(nextUrl) || "full-bleed");
 		setIsTinyRaster(Boolean(nextUrl && sessionTinyIconCache.get(nextUrl)));
+		setStrippedPngUrl(nextUrl ? sessionCleanPngCache.get(nextUrl) ?? null : null);
+		setNaturalDims(nextUrl ? sessionNaturalDimCache.get(nextUrl) ?? null : null);
+		setHasVerifiedOpaqueCorners(false);
 	};
 	const isCustom = effectiveKind === "custom";
 	const effectiveLoaded = Boolean(exhaustedLowResFallback) || imageLoaded;
+	const presentationState = !effectiveUrl || !effectiveKind ? "monogram" : effectiveLoaded ? exhaustedLowResFallback ? "small-transparent" : contentKind : "loading";
 	const presentation = resolveSiteIconPresentation({
 		backdropMode,
-		state: !effectiveUrl || !effectiveKind ? "monogram" : effectiveLoaded ? exhaustedLowResFallback ? "small-transparent" : contentKind : "loading",
+		state: presentationState,
 		embeddedInTile
 	});
-	const containerStyle = embeddedInTile ? {
-		backgroundColor: "transparent",
-		backgroundImage: "none"
-	} : presentation.useGlassContainer ? {
-		backgroundColor: "var(--surface-card)",
-		backgroundImage: presentation.fillMode === "monogram" && brandColor ? `radial-gradient(circle at 28% 24%, ${brandColor}30 0%, transparent 72%)` : "none",
-		backdropFilter: "blur(12px)",
-		WebkitBackdropFilter: "blur(12px)",
-		border: "1px solid var(--border-subtle)",
-		filter: "drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))"
-	} : {
+	const isStrippedTransparent = Boolean(strippedPngUrl);
+	const useSpatialGlassBacking = !embeddedInTile && (backdropMode === "glass" || !effectiveLoaded || presentationState === "monogram" || presentationState === "loading");
+	const containerStyle = embeddedInTile || !useSpatialGlassBacking ? {
 		backgroundColor: "transparent",
 		backgroundImage: "none",
-		backdropFilter: "none",
-		WebkitBackdropFilter: "none",
-		border: "none",
-		filter: "drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28))"
-	};
+		transform: "translateZ(0)"
+	} : presentation.fillMode === "monogram" && brandColor ? {
+		backgroundImage: `radial-gradient(circle at 28% 24%, ${brandColor}38 0%, transparent 72%), var(--icon-squircle-sheen)`,
+		transform: "translateZ(0)"
+	} : { transform: "translateZ(0)" };
 	if (!effectiveUrl || !effectiveKind) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		"data-testid": testId,
 		"data-favicon-mode": "monogram",
 		"data-backdrop-mode": backdropMode,
-		"data-glass-backing": presentation.useGlassContainer ? "true" : "false",
-		className: `${sizeClass} macos-squircle overflow-hidden flex items-center justify-center shrink-0 font-semibold tracking-tight select-none ${iconScaleClass}`,
+		"data-glass-backing": useSpatialGlassBacking ? "true" : "false",
+		className: `${sizeClass} ${useSpatialGlassBacking ? "uniform-icon-squircle" : "macos-squircle overflow-hidden"} flex items-center justify-center shrink-0 font-semibold tracking-tight select-none ${iconScaleClass}`,
 		style: {
 			...containerStyle,
 			color: embeddedInTile ? "currentColor" : "var(--text-primary)"
 		},
 		children: monogram.initials
 	});
-	const containScaleClass = exhaustedLowResFallback?.isTiny ?? isTinyRaster ? "w-[44%] h-[44%]" : "w-[66%] h-[66%]";
+	const isSmallOrTiny = (exhaustedLowResFallback?.isTiny ?? isTinyRaster) || Boolean(exhaustedLowResFallback);
+	const containScaleClass = backdropMode === "glass" ? isSmallOrTiny ? "w-[58%] h-[58%]" : "w-[66%] h-[66%] rounded-[18%]" : isSmallOrTiny ? "w-[76%] h-[76%]" : isStrippedTransparent || contentKind === "small-transparent" ? "w-[86%] h-[86%]" : "w-full h-full";
+	const approxContainerPx = sizeClass.includes("w-24") ? 96 : sizeClass.includes("w-20") ? 80 : sizeClass.includes("w-18") ? 72 : sizeClass.includes("w-16") ? 64 : sizeClass.includes("w-12") ? 48 : sizeClass.includes("w-10") ? 40 : 56;
+	const optimalCap = !isCustom && naturalDims ? computeOptimalIconRenderSize({
+		naturalWidth: naturalDims.w,
+		naturalHeight: naturalDims.h,
+		containerPx: approxContainerPx
+	}) : null;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		"data-testid": testId,
 		"data-favicon-mode": effectiveLoaded ? isCustom ? "custom" : "auto-image" : "loading",
 		"data-favicon-kind": effectiveKind,
 		"data-favicon-content": effectiveLoaded ? exhaustedLowResFallback ? "small-transparent" : contentKind : "loading",
 		"data-backdrop-mode": backdropMode,
-		"data-glass-backing": presentation.useGlassContainer ? "true" : "false",
-		className: `${sizeClass} relative macos-squircle overflow-hidden flex items-center justify-center shrink-0 select-none transition-transform duration-150`,
+		"data-glass-backing": useSpatialGlassBacking ? "true" : "false",
+		"data-opaque-corners": hasVerifiedOpaqueCorners ? "true" : "false",
+		className: `${sizeClass} relative ${useSpatialGlassBacking ? "uniform-icon-squircle" : "macos-squircle overflow-hidden"} flex items-center justify-center shrink-0 select-none transition-transform duration-200`,
 		style: containerStyle,
 		children: [!effectiveLoaded && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 			"aria-hidden": "true",
@@ -21368,24 +22011,42 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 			style: { color: embeddedInTile ? "currentColor" : "var(--text-primary)" },
 			children: monogram.initials
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-			src: effectiveUrl,
+			src: renderedSrc,
 			alt: "",
 			"aria-hidden": "true",
 			draggable: false,
 			referrerPolicy: "no-referrer",
 			decoding: "async",
-			className: presentation.fillMode === "cover" ? `w-full h-full object-cover pointer-events-none select-none transition-opacity duration-150 ${effectiveLoaded ? "opacity-100" : "opacity-0 absolute inset-0"}` : `${containScaleClass} object-contain rounded-[16%] pointer-events-none select-none transition-opacity duration-150 ${effectiveLoaded ? "opacity-100" : "opacity-0 absolute"}`,
+			style: optimalCap ? {
+				maxWidth: `${optimalCap.maxWidth}px`,
+				maxHeight: `${optimalCap.maxHeight}px`
+			} : void 0,
+			className: presentation.fillMode === "cover" && !isStrippedTransparent ? `w-full h-full object-cover pointer-events-none select-none transition-opacity duration-150 ${effectiveLoaded ? "opacity-100" : "opacity-0 absolute inset-0"}` : `${containScaleClass} object-contain pointer-events-none select-none transition-opacity duration-150 ${effectiveLoaded ? "opacity-100" : "opacity-0 absolute"}`,
 			onLoad: (e) => {
 				if (exhaustedLowResFallback) {
 					setImageLoaded(true);
 					return;
 				}
+				if (strippedPngUrl && e.currentTarget.src === strippedPngUrl) {
+					setImageLoaded(true);
+					return;
+				}
 				const img = e.currentTarget;
 				if (!isCustom && img.naturalWidth <= 1 && img.naturalHeight <= 1) {
+					if (effectiveKind === "cached" && hostname) evictCachedFaviconUrl(hostname, effectiveUrl);
 					advanceToNextSource();
 					return;
 				}
+				sessionNaturalDimCache.set(effectiveUrl, {
+					w: img.naturalWidth,
+					h: img.naturalHeight
+				});
+				setNaturalDims({
+					w: img.naturalWidth,
+					h: img.naturalHeight
+				});
 				if (!isCustom && (img.naturalWidth < HD_MIN_DIMENSION || img.naturalHeight < HD_MIN_DIMENSION)) {
+					if (effectiveKind === "cached" && hostname) evictCachedFaviconUrl(hostname, effectiveUrl);
 					const area = img.naturalWidth * img.naturalHeight;
 					const isTiny = img.naturalWidth <= TINY_ICON_MAX_DIMENSION && img.naturalHeight <= TINY_ICON_MAX_DIMENSION;
 					const prevBest = bestLowResRef.current;
@@ -21393,7 +22054,9 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 						url: effectiveUrl,
 						kind: effectiveKind,
 						area,
-						isTiny
+						isTiny,
+						naturalWidth: img.naturalWidth,
+						naturalHeight: img.naturalHeight
 					};
 					if (attemptIndex + 1 < cascade.length) {
 						advanceToNextSource();
@@ -21405,6 +22068,10 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 						setAttemptIndex(cascade.length);
 						setContentKind("small-transparent");
 						setIsTinyRaster(winner.isTiny);
+						setNaturalDims({
+							w: winner.naturalWidth,
+							h: winner.naturalHeight
+						});
 						setImageLoaded(true);
 						return;
 					}
@@ -21413,7 +22080,31 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 					setImageLoaded(true);
 					return;
 				}
+				const cleanPng = sessionCleanPngCache.get(effectiveUrl) ?? stripUniformWhiteBackgroundToPng(img);
+				if (cleanPng) {
+					sessionCleanPngCache.set(effectiveUrl, cleanPng);
+					sessionContentKindCache.set(effectiveUrl, "small-transparent");
+					sessionTinyIconCache.set(effectiveUrl, false);
+					markFaviconImageLoadedInSession(effectiveUrl);
+					if (hostname && shouldCacheResolvedFavicon({
+						url: effectiveUrl,
+						kind: effectiveKind,
+						naturalWidth: img.naturalWidth,
+						naturalHeight: img.naturalHeight
+					})) setCachedFaviconUrl(hostname, effectiveUrl);
+					const sampledCleanGlow = extractDominantGlowColorFromImage(img);
+					if (sampledCleanGlow && onAmbientColorDetectedRef.current) onAmbientColorDetectedRef.current(sampledCleanGlow);
+					setStrippedPngUrl(cleanPng);
+					setHasVerifiedOpaqueCorners(false);
+					setIsTinyRaster(false);
+					setContentKind("small-transparent");
+					setImageLoaded(true);
+					return;
+				}
+				const sampledGlow = extractDominantGlowColorFromImage(img);
+				if (sampledGlow && onAmbientColorDetectedRef.current) onAmbientColorDetectedRef.current(sampledGlow);
 				const pixelStats = analyzeImagePixelStats(img);
+				setHasVerifiedOpaqueCorners(Boolean(pixelStats && pixelStats.opaqueCornerCount === 4));
 				const detectedKind = classifyFaviconDisplay({
 					naturalWidth: img.naturalWidth,
 					naturalHeight: img.naturalHeight,
@@ -21424,12 +22115,22 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 				sessionContentKindCache.set(effectiveUrl, detectedKind);
 				sessionTinyIconCache.set(effectiveUrl, false);
 				markFaviconImageLoadedInSession(effectiveUrl);
-				if (!isCustom && hostname) setCachedFaviconUrl(hostname, effectiveUrl);
+				if (hostname && shouldCacheResolvedFavicon({
+					url: effectiveUrl,
+					kind: effectiveKind,
+					naturalWidth: img.naturalWidth,
+					naturalHeight: img.naturalHeight
+				})) setCachedFaviconUrl(hostname, effectiveUrl);
 				setIsTinyRaster(false);
 				setContentKind(detectedKind);
 				setImageLoaded(true);
 			},
 			onError: () => {
+				if (effectiveKind === "cached" && hostname) evictCachedFaviconUrl(hostname, effectiveUrl);
+				if (strippedPngUrl) {
+					setStrippedPngUrl(null);
+					return;
+				}
 				if (exhaustedLowResFallback) {
 					setExhaustedLowResFallback(null);
 					setImageLoaded(false);
@@ -21437,7 +22138,7 @@ var SiteFavicon = ({ url, title = "", customIcon, brandColor, backdropMode = "bo
 				}
 				advanceToNextSource();
 			}
-		}, effectiveUrl)]
+		}, renderedSrc)]
 	});
 };
 // src/components/BrandLogo.tsx
@@ -21581,4 +22282,4 @@ var NexusLogo = ({ containerRef, variant = "desktop" }) => {
 		})]
 	});
 };
-export { applySpeedDialItemsOrder as $, isSafePublicMediaUrl as A, resolveAccentTokens as At, disableLocalDpiProxy as B, detectBrowserLanguage as Bt, safeJsonParse as C, resolveCurrencyCrossRate as Ct, stripProtectedWorkspaceItemsForStorage as D, ACCENT_PRESETS as Dt, saveLocalCache as E, generateUniqueId as Et, sanitizeRadioUrl as F, createDefaultMessengerDockConfig as Ft, compressImageFile as G, Lock as Gt, getLocalProxyStatus as H, getDictionary as Ht, AUTO_LOCK_IDLE_MS as I, createDefaultRadioConfig as It, SEARCH_ENGINES as J, Check as Jt, isSafeRasterDataUrl as K, ExternalLink as Kt, decryptWorkspaceItems as L, createDefaultVideoLoaderConfig as Lt, safeFilename as M, composeWallpaperBackgroundImage as Mt, sanitizeDownloadSubfolder as N, resolveAbstractThemeId as Nt, detectMediaPlatform as O, THEME_GALLERY_CARDS as Ot, isPublicHttpHostname as P, createDefaultAppState as Pt, addBookmarkToAppState as Q, __toESM as Qt, encryptWorkspaceItems as R, getDefaultPresetMessenger as Rt, readFastCacheState as S, reorderWorkspaces as St, saveAppState as T, sanitizeHttpUrl as Tt, normalizeDpiProtocol as U, getIntlLocaleForLanguage as Ut, enableLocalDpiProxy as V, formatText as Vt, sanitizeDpiPort as W, ShieldAlert as Wt, TRASH_WORKSPACE_ID as X, require_client as Xt, SPEEDDIAL_ITEM_DRAG_MIME as Y, createLucideIcon as Yt, WALLPAPER_PRESETS as Z, require_react as Zt, writeAutoBackupSilent as _, isWorkspaceLocked as _t, normalizeBookmarkUrlInput as a, emptyTrashWorkspace as at, loadLocalCache as b, moveSpeedDialItemToWorkspace as bt, hasChromeSyncStorage as c, extractBookmarkFromFolder as ct, AUTO_BACKUP_DEBOUNCE_MS as d, filterTabsByQuery as dt, applyWorkspacesOrder as et, disconnectAutoBackup as f, findDuplicateTabIds as ft, resumeAutoBackupPermissionAndWrite as g, isUrlInWorkspace as gt, pickAutoBackupFileAndWrite as h, formatGeocodingRegionCountry as ht, extractCleanHostname as i, deleteOrTrashSpeedDialItem as it, normalizeVideoInputUrl as j, resolveConcreteTheme as jt, humanBytes as k, applyAtomicThemeSettings as kt, pullFresherStateFromChromeSync as l, extractDomain as lt, isFileSystemBackupSupported as m, formatCoordinatesShort as mt, BrandLogo as n, convertCurrencyAmount as nt, suggestTitleFromUrl as o, ensureTrashWorkspace as ot, getAutoBackupInfo as p, formatCleanDomain as pt, applyThemeCssVariablesToDocument as q, CircleAlert as qt, SiteFavicon as r, countryCodeToFlag as rt, require_jsx_runtime as s, evaluateCalculatorBinary as st, NexusLogo as t, convertCelsius as tt, pushStateToChromeSync as u, filterBookmarksByQuery as ut, createEmptySkeletonAppState as v, mapWmoCodeToCategory as vt, sanitizeAppStateObject as w, restoreItemFromTrash as wt, parseAndSanitizeAppState as x, reorderSpeedDialItems as xt, loadAppState as y, mergeItemsIntoFolder as yt, LOCAL_PROXY_HOST as z, SUPPORTED_LANGUAGES as zt };
+export { sanitizeDpiPort as $, ShieldAlert as $t, saveAppState as A, reorderSpeedDialItems as At, normalizeVideoInputUrl as B, resolveConcreteTheme as Bt, createEmptySkeletonAppState as C, formatCoordinatesShort as Ct, readFastCacheState as D, mapWmoCodeToCategory as Dt, parseAndSanitizeAppState as E, isWorkspaceLocked as Et, humanBytes as F, generateUniqueId as Ft, AUTO_LOCK_IDLE_MS as G, createDefaultRadioConfig as Gt, sanitizeDownloadSubfolder as H, resolveAbstractThemeId as Ht, isBlockedNonMediaContentType as I, ACCENT_PRESETS as It, LOCAL_PROXY_HOST as J, SUPPORTED_LANGUAGES as Jt, decryptWorkspaceItems as K, createDefaultVideoLoaderConfig as Kt, isLikelyTextOrMarkupBytes as L, THEME_GALLERY_CARDS as Lt, stripProtectedWorkspaceItemsForStorage as M, resolveCurrencyCrossRate as Mt, detectMediaPlatform as N, restoreItemFromTrash as Nt, safeJsonParse as O, mergeItemsIntoFolder as Ot, extByContentType as P, sanitizeHttpUrl as Pt, normalizeDpiProtocol as Q, getIntlLocaleForLanguage as Qt, isPlaylistUrl as R, applyAtomicThemeSettings as Rt, writeAutoBackupSilent as S, formatCleanDomain as St, loadLocalCache as T, isUrlInWorkspace as Tt, isPublicHttpHostname as U, createDefaultAppState as Ut, safeFilename as V, composeWallpaperBackgroundImage as Vt, sanitizeRadioUrl as W, createDefaultMessengerDockConfig as Wt, enableLocalDpiProxy as X, formatText as Xt, disableLocalDpiProxy as Y, detectBrowserLanguage as Yt, getLocalProxyStatus as Z, getDictionary as Zt, disconnectAutoBackup as _, extractBookmarkFromFolder as _t, resolveAmbientGlowColor as a, require_client as an, TRASH_WORKSPACE_ID as at, pickAutoBackupFileAndWrite as b, filterTabsByQuery as bt, suggestTitleFromUrl as c, applySpeedDialItemsOrder as ct, isWeatherCacheFresh as d, convertCurrencyAmount as dt, Lock as en, compressImageFile as et, require_jsx_runtime as f, countryCodeToFlag as ft, AUTO_BACKUP_DEBOUNCE_MS as g, evaluateCalculatorBinary as gt, pushStateToChromeSync as h, ensureTrashWorkspace as ht, computePointerGlowOffset as i, createLucideIcon as in, SPEEDDIAL_ITEM_DRAG_MIME as it, saveLocalCache as j, reorderWorkspaces as jt, sanitizeAppStateObject as k, moveSpeedDialItemToWorkspace as kt, WEATHER_CACHE_TTL_MS as l, applyWorkspacesOrder as lt, pullFresherStateFromChromeSync as m, emptyTrashWorkspace as mt, BrandLogo as n, CircleAlert as nn, applyThemeCssVariablesToDocument as nt, extractCleanHostname as o, require_react as on, WALLPAPER_PRESETS as ot, hasChromeSyncStorage as p, deleteOrTrashSpeedDialItem as pt, encryptWorkspaceItems as q, getDefaultPresetMessenger as qt, SiteFavicon as r, Check as rn, SEARCH_ENGINES as rt, normalizeBookmarkUrlInput as s, __toESM as sn, addBookmarkToAppState as st, NexusLogo as t, ExternalLink as tn, isSafeRasterDataUrl as tt, isCurrencyCacheFresh as u, convertCelsius as ut, getAutoBackupInfo as v, extractDomain as vt, loadAppState as w, formatGeocodingRegionCountry as wt, resumeAutoBackupPermissionAndWrite as x, findDuplicateTabIds as xt, isFileSystemBackupSupported as y, filterBookmarksByQuery as yt, isSafePublicMediaUrl as z, resolveAccentTokens as zt };

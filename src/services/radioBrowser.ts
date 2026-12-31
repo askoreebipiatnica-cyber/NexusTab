@@ -1149,6 +1149,16 @@ function getExclusionBroadcast(): BroadcastChannel | null {
   return exclusionChannel;
 }
 
+export function disposeRadioExclusionChannel(): void {
+  if (!exclusionChannel) return;
+  try {
+    exclusionChannel.close();
+  } catch {
+    // Ignore close errors
+  }
+  exclusionChannel = null;
+}
+
 export async function loadRadioExclusionStore(): Promise<RadioExclusionStore> {
   const local = getChromeLocal();
   if (local) {

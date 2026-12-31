@@ -705,6 +705,8 @@
     "errBadUrl": "有効な http/https URL を入力してください",
     "errPlaylist": "HLS/DASH プレイリストは非対応です",
     "errNoDirect": "直接ファイルが見つかりません",
+    "errInstagramBlocked": "Instagram が動画アクセスを制限しています（非公開アカウント・ログイン必須・API制限）",
+    "errInvalidMedia": "サーバーが MP4 動画ではなくテキスト/HTML を返しました",
     "errTimeout": "応答がタイムアウトしました",
     "errHelper": "yt-dlp で取得できませんでした",
     "errFailed": "ダウンロードが中断されました",

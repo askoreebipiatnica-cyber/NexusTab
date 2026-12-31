@@ -408,6 +408,7 @@ function buildFaviconBox(tab: OverlayTabItem): HTMLDivElement {
   if (safeSrc) {
     const img = document.createElement('img');
     img.className = 'icon-img';
+    img.referrerPolicy = 'no-referrer';
     img.src = safeSrc;
     img.alt = '';
     img.addEventListener('error', () => {

@@ -7,6 +7,8 @@ export interface WeatherData {
   city: string;
   country: string;
   countryCode?: string;
+  latitude?: number;
+  longitude?: number;
   tempC: number;
   feelsLikeC: number;
   windSpeedMs: number;
@@ -253,6 +255,8 @@ async function fetchFromMetNo(
     city,
     country,
     countryCode,
+    latitude: Number(lat.toFixed(4)),
+    longitude: Number(lon.toFixed(4)),
     tempC,
     feelsLikeC,
     windSpeedMs,
@@ -311,6 +315,8 @@ async function fetchFromOpenMeteo(
     city,
     country,
     countryCode,
+    latitude: Number(lat.toFixed(4)),
+    longitude: Number(lon.toFixed(4)),
     tempC: json.current.temperature_2m,
     feelsLikeC:
       json.current.apparent_temperature ?? json.current.temperature_2m,
@@ -370,6 +376,8 @@ async function fetchFromWttrIn(
     city,
     country,
     countryCode,
+    latitude: Number(lat.toFixed(4)),
+    longitude: Number(lon.toFixed(4)),
     tempC: Number.isFinite(tempC) ? tempC : 18,
     feelsLikeC: Number.isFinite(feelsLikeC) ? feelsLikeC : tempC,
     windSpeedMs: Number.isFinite(windSpeedMs) ? windSpeedMs : 0,

@@ -161,7 +161,7 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs spring-modal-backdrop"
       onClick={onClose}
     >
       <aside
@@ -169,7 +169,7 @@ export const TabManagerDrawer: React.FC<TabManagerDrawerProps> = ({ isOpen, onCl
         aria-modal="true"
         aria-label={t.tabs.panelTitle}
         data-testid="tab-manager-drawer"
-        className="macos-modal-surface w-full max-w-md h-full flex flex-col p-5 shadow-2xl border-l macos-border-strong"
+        className="macos-modal-surface spring-drawer-slide w-full max-w-md h-full flex flex-col p-5 shadow-2xl border-l macos-border-strong"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

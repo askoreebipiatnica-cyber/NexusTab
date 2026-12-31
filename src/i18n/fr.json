@@ -705,6 +705,8 @@
     "errBadUrl": "Saisissez un lien http/https valide",
     "errPlaylist": "Les playlists HLS/DASH ne sont pas prises en charge",
     "errNoDirect": "Aucun fichier direct trouvé",
+    "errInstagramBlocked": "Instagram a bloqué l'accès à la vidéo (compte privé, connexion requise ou limite API)",
+    "errInvalidMedia": "Le serveur a renvoyé du texte/HTML au lieu d'un fichier vidéo MP4",
     "errTimeout": "Délai dépassé",
     "errHelper": "Échec de l'assistant yt-dlp",
     "errFailed": "Téléchargement interrompu",

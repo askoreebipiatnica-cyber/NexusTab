@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Nexus Tab — Speed Dial & Tab Manager",
   "short_name": "Nexus Tab",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Быстрая стартовая страница новой вкладки (Speed Dial), панель мессенджеров и менеджер открытых вкладок для браузера.",
   "chrome_url_overrides": {
     "newtab": "index.html"
@@ -36,11 +36,11 @@
     "favicon",
     "proxy",
     "scripting",
-    "offscreen",
-    "downloads"
+    "offscreen"
   ],
   "optional_permissions": [
-    "bookmarks"
+    "bookmarks",
+    "downloads"
   ],
   "host_permissions": [
     "https://api.met.no/*",
@@ -50,10 +50,10 @@
     "https://wttr.in/*",
     "https://open.er-api.com/*",
     "https://api.coingecko.com/*",
-    "https://www.google.com/*",
-    "https://icons.duckduckgo.com/*",
     "https://api.github.com/*",
-    "https://*.api.radio-browser.info/*",
+    "https://*.api.radio-browser.info/*"
+  ],
+  "optional_host_permissions": [
     "https://www.tiktok.com/*",
     "https://vm.tiktok.com/*",
     "https://vt.tiktok.com/*",
@@ -72,7 +72,7 @@
     "https://x.com/*",
     "https://twitter.com/*",
     "https://vk.com/*",
-    "http://127.0.0.1/*"
+    "http://127.0.0.1:8765/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"

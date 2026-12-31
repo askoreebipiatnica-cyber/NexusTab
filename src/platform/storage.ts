@@ -1059,21 +1059,16 @@ export function syncFastBootCaches(
     window.localStorage.setItem(BOOT_CONTRAST_KEY, concreteTheme.contrast);
     window.localStorage.setItem(HAS_INITIALIZED_KEY, 'true');
 
+    // Always strip heavy base64 custom wallpapers before writing synchronous localStorage
+    // so New Tab Frame-1 boot remains lightweight; full wallpapers persist in chrome.storage.local.
+    const fastCachePayload = stripHeavyCustomWallpaper(storageSafeState);
     try {
       window.localStorage.setItem(
         FAST_CACHE_KEY,
-        JSON.stringify(storageSafeState)
+        JSON.stringify(fastCachePayload)
       );
     } catch {
-      // Retry without heavy custom wallpaper data URL so bookmarks/workspaces always fast-boot
-      try {
-        window.localStorage.setItem(
-          FAST_CACHE_KEY,
-          JSON.stringify(stripHeavyCustomWallpaper(storageSafeState))
-        );
-      } catch {
-        // Ignore secondary quota errors
-      }
+      // Ignore storage quota errors
     }
   } catch {
     // Ignore storage access errors
