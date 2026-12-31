@@ -14,6 +14,8 @@ import {
 } from './cacheTtl';
 
 const FAVICON_CACHE_STORAGE_KEY = 'nexus_favicon_cache_v3';
+const FAVICON_FALLBACK_CACHE_STORAGE_KEY = 'nexus_favicon_fallback_v1';
+export const FAVICON_FALLBACK_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const MAX_CACHED_FAVICONS = 300;
 const FORBIDDEN_HOST_KEYS: ReadonlySet<string> = new Set([
   '__proto__',
@@ -26,9 +28,28 @@ interface CachedFaviconEntry {
   cachedAt: number;
 }
 
+export interface CachedFallbackFaviconEntry {
+  url: string;
+  kind: FaviconCascadeSource['kind'];
+  w: number;
+  h: number;
+  cachedAt: number;
+}
+
+const VALID_FALLBACK_KINDS: ReadonlySet<FaviconCascadeSource['kind']> = new Set([
+  'google',
+  'apple-touch-icon',
+  'ddg',
+  'chrome-ext',
+  'origin-ico',
+  'cached',
+]);
+
 const memoryFaviconCache = new Map<string, CachedFaviconEntry>();
+const memoryFallbackFaviconCache = new Map<string, CachedFallbackFaviconEntry>();
 const sessionLoadedImageUrls = new Set<string>();
 let isCacheHydrated = false;
+let isFallbackCacheHydrated = false;
 
 /**
  * Curated brand names for popular Russian and international domains
@@ -331,6 +352,289 @@ export function shouldCacheResolvedFavicon(params: {
     return false;
   }
   return true;
+}
+
+function hydrateFallbackFaviconCacheIfNeeded(): void {
+  if (isFallbackCacheHydrated) return;
+  isFallbackCacheHydrated = true;
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const raw = window.localStorage.getItem(FAVICON_FALLBACK_CACHE_STORAGE_KEY);
+    if (!raw) return;
+    const parsed: unknown = safeJsonParse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return;
+    }
+    const now = Date.now();
+    let needsPersist = false;
+    for (const [host, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof host !== 'string' || host.length === 0 || FORBIDDEN_HOST_KEYS.has(host)) {
+        continue;
+      }
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        needsPersist = true;
+        continue;
+      }
+      const record = entry as {
+        url?: unknown;
+        kind?: unknown;
+        w?: unknown;
+        h?: unknown;
+        cachedAt?: unknown;
+      };
+      const cleanUrl = sanitizeCachedFaviconUrl(record.url);
+      const kind =
+        typeof record.kind === 'string' &&
+        VALID_FALLBACK_KINDS.has(record.kind as FaviconCascadeSource['kind'])
+          ? (record.kind as FaviconCascadeSource['kind'])
+          : null;
+      const w =
+        typeof record.w === 'number' && Number.isFinite(record.w) && record.w > 1
+          ? Math.round(record.w)
+          : 0;
+      const h =
+        typeof record.h === 'number' && Number.isFinite(record.h) && record.h > 1
+          ? Math.round(record.h)
+          : 0;
+      const cachedAt =
+        typeof record.cachedAt === 'number' && Number.isFinite(record.cachedAt)
+          ? record.cachedAt
+          : 0;
+      if (
+        cleanUrl &&
+        kind &&
+        w > 1 &&
+        h > 1 &&
+        isFaviconCacheEntryFresh(cachedAt, now, FAVICON_FALLBACK_CACHE_TTL_MS)
+      ) {
+        memoryFallbackFaviconCache.set(host, {
+          url: cleanUrl,
+          kind,
+          w,
+          h,
+          cachedAt,
+        });
+      } else {
+        needsPersist = true;
+      }
+    }
+    if (needsPersist) {
+      persistFallbackFaviconCache();
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+}
+
+function persistFallbackFaviconCache(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const now = Date.now();
+    const entries = Array.from(memoryFallbackFaviconCache.entries())
+      .filter(
+        ([host, entry]) =>
+          !FORBIDDEN_HOST_KEYS.has(host) &&
+          isFaviconCacheEntryFresh(entry.cachedAt, now, FAVICON_FALLBACK_CACHE_TTL_MS)
+      )
+      .slice(-MAX_CACHED_FAVICONS);
+    const obj: Record<string, CachedFallbackFaviconEntry> = {};
+    for (const [host, entry] of entries) {
+      obj[host] = entry;
+    }
+    window.localStorage.setItem(FAVICON_FALLBACK_CACHE_STORAGE_KEY, JSON.stringify(obj));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/**
+ * Retrieve a previously resolved low-res / non-HD working favicon URL (24h TTL)
+ * so sites without >=128px icons paint immediately on new tabs & refreshes
+ * without blocking on multiple failed origin probes.
+ */
+export function getCachedFallbackFavicon(
+  hostname: string,
+  now: number = Date.now()
+): CachedFallbackFaviconEntry | null {
+  if (!hostname) return null;
+  const cleanHost = hostname.trim().toLowerCase();
+  if (!cleanHost || FORBIDDEN_HOST_KEYS.has(cleanHost)) return null;
+  hydrateFallbackFaviconCacheIfNeeded();
+  const entry = memoryFallbackFaviconCache.get(cleanHost);
+  if (!entry) return null;
+  if (!isFaviconCacheEntryFresh(entry.cachedAt, now, FAVICON_FALLBACK_CACHE_TTL_MS)) {
+    memoryFallbackFaviconCache.delete(cleanHost);
+    persistFallbackFaviconCache();
+    return null;
+  }
+  return entry;
+}
+
+/**
+ * Save a verified working fallback favicon (<128px or from ddg/chrome-ext/origin-ico)
+ * into a separate 24h TTL cache so HD cache rules remain strictly preserved.
+ */
+export function setCachedFallbackFavicon(
+  hostname: string,
+  params: {
+    url: string;
+    kind: FaviconCascadeSource['kind'];
+    w: number;
+    h: number;
+  },
+  now: number = Date.now()
+): void {
+  const cleanHost = hostname.trim().toLowerCase();
+  if (!cleanHost || FORBIDDEN_HOST_KEYS.has(cleanHost)) return;
+  if (!VALID_FALLBACK_KINDS.has(params.kind)) return;
+  const safeUrl = sanitizeCachedFaviconUrl(params.url);
+  if (!safeUrl) return;
+  if (
+    !Number.isFinite(params.w) ||
+    !Number.isFinite(params.h) ||
+    params.w <= 1 ||
+    params.h <= 1
+  ) {
+    return;
+  }
+  hydrateFallbackFaviconCacheIfNeeded();
+  const roundedW = Math.round(params.w);
+  const roundedH = Math.round(params.h);
+  const existing = memoryFallbackFaviconCache.get(cleanHost);
+  if (
+    existing &&
+    existing.url === safeUrl &&
+    existing.w === roundedW &&
+    existing.h === roundedH &&
+    isFaviconCacheEntryFresh(existing.cachedAt, now, FAVICON_FALLBACK_CACHE_TTL_MS)
+  ) {
+    return;
+  }
+  if (memoryFallbackFaviconCache.has(cleanHost)) {
+    memoryFallbackFaviconCache.delete(cleanHost);
+  }
+  memoryFallbackFaviconCache.set(cleanHost, {
+    url: safeUrl,
+    kind: params.kind,
+    w: roundedW,
+    h: roundedH,
+    cachedAt: now,
+  });
+  if (memoryFallbackFaviconCache.size > MAX_CACHED_FAVICONS) {
+    const firstKey = memoryFallbackFaviconCache.keys().next().value;
+    if (firstKey) {
+      memoryFallbackFaviconCache.delete(firstKey);
+    }
+  }
+  persistFallbackFaviconCache();
+}
+
+/**
+ * Evict a stale or broken fallback favicon entry.
+ */
+export function evictCachedFallbackFavicon(hostname: string, badUrl?: string): void {
+  const cleanHost = hostname.trim().toLowerCase();
+  if (!cleanHost || FORBIDDEN_HOST_KEYS.has(cleanHost)) return;
+  hydrateFallbackFaviconCacheIfNeeded();
+  const current = memoryFallbackFaviconCache.get(cleanHost);
+  if (!current) return;
+  if (badUrl && current.url !== badUrl) return;
+  memoryFallbackFaviconCache.delete(cleanHost);
+  persistFallbackFaviconCache();
+}
+
+/**
+ * Per-provider bounded image probe timeouts so unreachable/firewalled origins
+ * (e.g. Cloudflare-challenged `/apple-touch-icon.png` or `/favicon.ico`) never
+ * stall a bookmark tile indefinitely on the monogram loading placeholder.
+ */
+export function getFaviconSourceTimeoutMs(
+  kind?: FaviconCascadeSource['kind']
+): number {
+  switch (kind) {
+    case 'chrome-ext':
+      return 1200;
+    case 'apple-touch-icon':
+    case 'origin-ico':
+      return 2500;
+    case 'cached':
+      return 3000;
+    case 'ddg':
+      return 3000;
+    case 'google':
+      return 4500;
+    case 'custom':
+      return 4500;
+    default:
+      return 3000;
+  }
+}
+
+/**
+ * Google S2 returns a generic 16x16 grey globe with HTTP 200 when it lacks a
+ * real favicon for a domain. Detecting it prevents stopping early on the globe
+ * when DuckDuckGo, Chrome `_favicon`, or the origin hosts the real site icon.
+ */
+export function isLikelyGoogleGenericGlobe(
+  url: string,
+  naturalWidth: number,
+  naturalHeight: number
+): boolean {
+  if (!url || !url.includes('www.google.com/s2/favicons')) return false;
+  return naturalWidth <= 16 && naturalHeight <= 16;
+}
+
+/**
+ * DuckDuckGo's IP3 icon service responds to missing domains with HTTP 404 and
+ * a valid 48x48 PNG generic grey arrow body — which Chromium decodes via `onLoad`.
+ * Filtering this exact 48x48 placeholder prevents dead/unindexed domains from
+ * displaying a grey arrow instead of a real icon or clean monogram.
+ */
+export function isLikelyDdgGenericPlaceholder(
+  url: string,
+  naturalWidth: number,
+  naturalHeight: number
+): boolean {
+  if (!url || !url.includes('icons.duckduckgo.com/ip3/')) return false;
+  return naturalWidth === 48 && naturalHeight === 48;
+}
+
+export interface LowResFaviconCandidate {
+  url: string;
+  kind: FaviconCascadeSource['kind'];
+  area: number;
+  isTiny: boolean;
+  naturalWidth: number;
+  naturalHeight: number;
+}
+
+/**
+ * Choose the superior low-resolution fallback icon candidate:
+ * 1. Any real site icon strictly beats Google S2's generic 16x16 grey globe.
+ * 2. Among comparable candidates, higher native pixel area wins.
+ */
+export function selectBetterLowResCandidate(
+  current: LowResFaviconCandidate | null,
+  candidate: LowResFaviconCandidate
+): LowResFaviconCandidate {
+  if (!current) return candidate;
+  const currentIsGlobe = isLikelyGoogleGenericGlobe(
+    current.url,
+    current.naturalWidth,
+    current.naturalHeight
+  );
+  const candidateIsGlobe = isLikelyGoogleGenericGlobe(
+    candidate.url,
+    candidate.naturalWidth,
+    candidate.naturalHeight
+  );
+  if (currentIsGlobe && !candidateIsGlobe) {
+    return candidate;
+  }
+  if (!currentIsGlobe && candidateIsGlobe) {
+    return current;
+  }
+  return candidate.area > current.area ? candidate : current;
 }
 
 /**

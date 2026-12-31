@@ -1,0 +1,193 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  evictCachedFallbackFavicon,
+  FAVICON_FALLBACK_CACHE_TTL_MS,
+  getCachedFallbackFavicon,
+  getFaviconSourceTimeoutMs,
+  isLikelyDdgGenericPlaceholder,
+  isLikelyGoogleGenericGlobe,
+  LowResFaviconCandidate,
+  selectBetterLowResCandidate,
+  setCachedFallbackFavicon,
+} from './favicon';
+
+test('getFaviconSourceTimeoutMs returns crisp bounded timeouts for every provider', () => {
+  assert.equal(getFaviconSourceTimeoutMs('chrome-ext'), 1200);
+  assert.equal(getFaviconSourceTimeoutMs('apple-touch-icon'), 2500);
+  assert.equal(getFaviconSourceTimeoutMs('origin-ico'), 2500);
+  assert.equal(getFaviconSourceTimeoutMs('cached'), 3000);
+  assert.equal(getFaviconSourceTimeoutMs('ddg'), 3000);
+  assert.equal(getFaviconSourceTimeoutMs('google'), 4500);
+  assert.equal(getFaviconSourceTimeoutMs('custom'), 4500);
+  assert.ok(getFaviconSourceTimeoutMs(undefined) > 0 && getFaviconSourceTimeoutMs(undefined) <= 4500);
+});
+
+test('isLikelyDdgGenericPlaceholder filters DuckDuckGo 48x48 404 grey arrow without blocking real icons', () => {
+  assert.equal(
+    isLikelyDdgGenericPlaceholder('https://icons.duckduckgo.com/ip3/missing.invalid.ico', 48, 48),
+    true
+  );
+  assert.equal(
+    isLikelyDdgGenericPlaceholder('https://icons.duckduckgo.com/ip3/trophymanager.com.ico', 16, 16),
+    false
+  );
+  assert.equal(
+    isLikelyDdgGenericPlaceholder('https://icons.duckduckgo.com/ip3/trophymanager.com.ico', 32, 32),
+    false
+  );
+  assert.equal(
+    isLikelyDdgGenericPlaceholder('https://example.com/favicon.ico', 48, 48),
+    false
+  );
+});
+
+test('isLikelyGoogleGenericGlobe identifies Google S2 16x16 generic globes without false positives', () => {
+  assert.equal(
+    isLikelyGoogleGenericGlobe(
+      'https://www.google.com/s2/favicons?domain=trophymanager.com&sz=256',
+      16,
+      16
+    ),
+    true
+  );
+  // Real 32x32 or 128x128 Google S2 icons are NOT generic globes
+  assert.equal(
+    isLikelyGoogleGenericGlobe(
+      'https://www.google.com/s2/favicons?domain=trophymanager.com&sz=256',
+      32,
+      32
+    ),
+    false
+  );
+  // Real 16x16 origin or DuckDuckGo icons are NOT Google generic globes
+  assert.equal(
+    isLikelyGoogleGenericGlobe('https://icons.duckduckgo.com/ip3/trophymanager.com.ico', 16, 16),
+    false
+  );
+  assert.equal(
+    isLikelyGoogleGenericGlobe('https://trophymanager.com/favicon.ico', 16, 16),
+    false
+  );
+});
+
+test('selectBetterLowResCandidate strictly prefers real site icons over Google 16x16 generic globe', () => {
+  const googleGlobe: LowResFaviconCandidate = {
+    url: 'https://www.google.com/s2/favicons?domain=trophymanager.com&sz=256',
+    kind: 'google',
+    area: 16 * 16,
+    isTiny: true,
+    naturalWidth: 16,
+    naturalHeight: 16,
+  };
+  const ddgReal16: LowResFaviconCandidate = {
+    url: 'https://icons.duckduckgo.com/ip3/trophymanager.com.ico',
+    kind: 'ddg',
+    area: 16 * 16,
+    isTiny: true,
+    naturalWidth: 16,
+    naturalHeight: 16,
+  };
+  const originReal32: LowResFaviconCandidate = {
+    url: 'https://trophymanager.com/favicon.ico',
+    kind: 'origin-ico',
+    area: 32 * 32,
+    isTiny: false,
+    naturalWidth: 32,
+    naturalHeight: 32,
+  };
+
+  // Even an equal-size 16x16 real icon beats Google's generic grey globe
+  assert.equal(selectBetterLowResCandidate(googleGlobe, ddgReal16), ddgReal16);
+  // Google globe never replaces a real icon
+  assert.equal(selectBetterLowResCandidate(ddgReal16, googleGlobe), ddgReal16);
+  // Larger real icon beats smaller real icon
+  assert.equal(selectBetterLowResCandidate(ddgReal16, originReal32), originReal32);
+  assert.equal(selectBetterLowResCandidate(originReal32, ddgReal16), originReal32);
+});
+
+test('24h fallback favicon cache validates URLs, enforces TTL & prototype guards, and evicts cleanly', () => {
+  const baseNow = 1_750_000_000_000;
+  const host = 'trophymanager-test.example';
+
+  // Reject unsafe protocols and prototype pollution keys
+  setCachedFallbackFavicon(
+    host,
+    { url: 'javascript:alert(1)', kind: 'ddg', w: 32, h: 32 },
+    baseNow
+  );
+  assert.equal(getCachedFallbackFavicon(host, baseNow), null);
+
+  setCachedFallbackFavicon(
+    '__proto__',
+    { url: 'https://icons.duckduckgo.com/ip3/evil.ico', kind: 'ddg', w: 32, h: 32 },
+    baseNow
+  );
+  assert.equal(getCachedFallbackFavicon('__proto__', baseNow), null);
+
+  // Accept valid fallback icon and return while fresh
+  const ddgUrl = 'https://icons.duckduckgo.com/ip3/trophymanager.com.ico';
+  setCachedFallbackFavicon(
+    host,
+    { url: ddgUrl, kind: 'ddg', w: 32, h: 32 },
+    baseNow
+  );
+  const fresh = getCachedFallbackFavicon(host, baseNow + 1000);
+  assert.ok(fresh);
+  assert.equal(fresh.url, ddgUrl);
+  assert.equal(fresh.kind, 'ddg');
+  assert.equal(fresh.w, 32);
+  assert.equal(fresh.h, 32);
+
+  // Evict only when URL matches (or unspecified)
+  evictCachedFallbackFavicon(host, 'https://other.example/icon.ico');
+  assert.ok(getCachedFallbackFavicon(host, baseNow + 1000));
+  evictCachedFallbackFavicon(host, ddgUrl);
+  assert.equal(getCachedFallbackFavicon(host, baseNow + 1000), null);
+
+  // Expire cleanly after 24h TTL
+  setCachedFallbackFavicon(
+    host,
+    { url: ddgUrl, kind: 'ddg', w: 32, h: 32 },
+    baseNow
+  );
+  assert.equal(
+    getCachedFallbackFavicon(host, baseNow + FAVICON_FALLBACK_CACHE_TTL_MS + 1),
+    null
+  );
+});
+
+test('CSS and SiteFavicon contracts keep monograms centered and prevent infinite loading stalls', () => {
+  const macosCss = fs.readFileSync('src/styles/macos.css', 'utf8');
+  assert.ok(
+    macosCss.includes('.uniform-icon-squircle > img:not(.absolute)'),
+    'macos.css must not override position: absolute on hidden loading images inside .uniform-icon-squircle'
+  );
+  assert.ok(
+    macosCss.includes('.uniform-icon-squircle > span:not(.absolute)'),
+    'macos.css must not override position: absolute on centered monogram spans inside .uniform-icon-squircle'
+  );
+
+  const siteFaviconSrc = fs.readFileSync('src/components/speeddial/SiteFavicon.tsx', 'utf8');
+  assert.ok(
+    siteFaviconSrc.includes('useLayoutEffect('),
+    'SiteFavicon must check img.complete synchronously before paint'
+  );
+  assert.ok(
+    siteFaviconSrc.includes('getFaviconSourceTimeoutMs('),
+    'SiteFavicon must bound per-source image probes with timeouts'
+  );
+  assert.ok(
+    siteFaviconSrc.includes('getCachedFallbackFavicon('),
+    'SiteFavicon must hydrate from 24h fallback cache for instant reload/new-tab paint'
+  );
+  assert.ok(
+    siteFaviconSrc.includes('decoding="sync"'),
+    'SiteFavicon should decode cached icons synchronously to avoid monogram flash'
+  );
+  assert.ok(
+    siteFaviconSrc.includes('absolute inset-0 flex items-center justify-center'),
+    'Loading monogram span must be strictly centered inside the squircle'
+  );
+});

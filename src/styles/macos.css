@@ -345,9 +345,14 @@ html:not(.dark) {
   z-index: 2;
 }
 
-.uniform-icon-squircle > img,
-.uniform-icon-squircle > span {
+.uniform-icon-squircle > img:not(.absolute),
+.uniform-icon-squircle > span:not(.absolute) {
   position: relative;
+  z-index: 1;
+}
+
+.uniform-icon-squircle > img.absolute,
+.uniform-icon-squircle > span.absolute {
   z-index: 1;
 }
 
