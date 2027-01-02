@@ -184,7 +184,7 @@ export function buildDemoStoragePayload() {
         unit: 'C',
         useGeolocation: false,
         displayMode: 'full',
-        position: { xPct: 79.444, yPct: 8.444, isManualPosition: true },
+        position: { xPct: 79.444, yPct: 30, isManualPosition: true },
         savedLocations: [
           {
             id: 'loc-moscow',
@@ -205,7 +205,7 @@ export function buildDemoStoragePayload() {
         defaultAmount: 100,
       },
       positions: {
-        weather: { xPct: 79.444, yPct: 8.444, isManualPosition: true },
+        weather: { xPct: 79.444, yPct: 30, isManualPosition: true },
       },
     },
     messengerDock: {
