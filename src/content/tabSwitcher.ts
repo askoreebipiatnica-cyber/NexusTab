@@ -53,10 +53,11 @@ export interface OverlayCommandPayload {
 
 interface ChromeContentRuntime {
   runtime?: {
+    lastError?: { message?: string };
     sendMessage?: (
       message: unknown,
       callback?: (response?: unknown) => void
-    ) => void;
+    ) => Promise<unknown> | void;
     onMessage?: {
       addListener: (
         listener: (
@@ -107,9 +108,18 @@ function sendRuntimeMessage<T = unknown>(message: unknown): Promise<T | null> {
   if (!chromeApi?.runtime?.sendMessage) return Promise.resolve(null);
   return new Promise((resolve) => {
     try {
-      chromeApi.runtime!.sendMessage!(message, (response) => {
+      const maybePromise = chromeApi.runtime!.sendMessage!(message, (response) => {
+        if (chromeApi.runtime?.lastError) {
+          resolve(null);
+          return;
+        }
         resolve((response as T) ?? null);
       });
+      if (maybePromise && typeof (maybePromise as Promise<unknown>).then === 'function') {
+        (maybePromise as Promise<unknown>)
+          .then((response) => resolve((response as T) ?? null))
+          .catch(() => resolve(null));
+      }
     } catch {
       resolve(null);
     }
@@ -800,8 +810,12 @@ export function registerTabSwitcherListener(): void {
         return undefined;
       }
       openTabSwitcherOverlay(payload);
-      sendResponse({ ok: true });
-      return true;
+      try {
+        sendResponse({ ok: true });
+      } catch {
+        // Ignore if sender port already closed
+      }
+      return undefined;
     }
     return undefined;
   });

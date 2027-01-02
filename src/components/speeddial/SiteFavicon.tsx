@@ -24,6 +24,7 @@ import {
   isFaviconImageLoadedInSession,
   isLikelyDdgGenericPlaceholder,
   isLikelyGoogleGenericGlobe,
+  isProvisionalLocalFavicon,
   LowResFaviconCandidate,
   markFaviconImageLoadedInSession,
   resolveSiteIconPresentation,
@@ -31,6 +32,7 @@ import {
   setCachedFallbackFavicon,
   setCachedFaviconUrl,
   shouldCacheResolvedFavicon,
+  shouldUpgradeFaviconSource,
   stripUniformWhiteBackgroundToPng,
 } from '../../utils/favicon';
 import { extractDominantGlowColorFromImage } from '../../utils/ambientGlow';
@@ -136,6 +138,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
 
   const initialFallbackIsHd = Boolean(
     initialFallback &&
+      !isProvisionalLocalFavicon(initialFallback.kind) &&
       initialFallback.naturalWidth >= HD_MIN_DIMENSION &&
       initialFallback.naturalHeight >= HD_MIN_DIMENSION
   );
@@ -152,7 +155,9 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
     useState<LowResFaviconCandidate | null>(() =>
       initialFallback && !initialFallbackIsHd ? initialFallback : null
     );
-  const [bgProbeStartIndex, setBgProbeStartIndex] = useState<number | null>(null);
+  const [bgProbeStartIndex, setBgProbeStartIndex] = useState<number | null>(() =>
+    initialFallback && !initialFallbackIsHd && !offlineMode && !customIcon ? 0 : null
+  );
   const [exhaustedLowResFallback, setExhaustedLowResFallback] =
     useState<LowResFaviconCandidate | null>(null);
 
@@ -209,6 +214,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
     );
     const nextFallbackIsHd = Boolean(
       nextFallback &&
+        !isProvisionalLocalFavicon(nextFallback.kind) &&
         nextFallback.naturalWidth >= HD_MIN_DIMENSION &&
         nextFallback.naturalHeight >= HD_MIN_DIMENSION
     );
@@ -223,7 +229,9 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
     setProgressiveFallback(
       nextFallback && !nextFallbackIsHd ? nextFallback : null
     );
-    setBgProbeStartIndex(null);
+    setBgProbeStartIndex(
+      nextFallback && !nextFallbackIsHd && !offlineMode && !customIcon ? 0 : null
+    );
     setExhaustedLowResFallback(null);
     setAttemptIndex(nextFallback ? cascade.length : 0);
 
@@ -500,10 +508,12 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
       });
       setNaturalDims({ w: img.naturalWidth, h: img.naturalHeight });
 
-      const isLowResNetwork =
-        !isCustomTarget &&
-        (img.naturalWidth < HD_MIN_DIMENSION ||
-          img.naturalHeight < HD_MIN_DIMENSION);
+      const isLowResNetwork = shouldUpgradeFaviconSource({
+        kind: effectiveKind,
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight,
+        hdMinDimension: HD_MIN_DIMENSION,
+      });
 
       if (isLowResNetwork) {
         if (effectiveKind === 'cached' && hostname) {
@@ -538,7 +548,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
           if (!isGenericPlaceholderGlobe) {
             // Show valid low-res icon immediately while probing remaining providers in background
             markFaviconImageLoadedInSession(better.url);
-            if (hostname) {
+            if (hostname && !isProvisionalLocalFavicon(better.kind)) {
               setCachedFallbackFavicon(hostname, {
                 url: better.url,
                 kind: better.kind,
@@ -784,7 +794,11 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
           return;
         }
 
-        if (nw >= HD_MIN_DIMENSION && nh >= HD_MIN_DIMENSION) {
+        if (
+          !isProvisionalLocalFavicon(source.kind) &&
+          nw >= HD_MIN_DIMENSION &&
+          nh >= HD_MIN_DIMENSION
+        ) {
           applyResolvedHdImage(probeImg, source.url, source.kind);
           return;
         }

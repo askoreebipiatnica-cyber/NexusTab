@@ -1,7 +1,9 @@
 import {
   createIdleRadioSnapshot,
   RadioPlaybackSnapshot,
+  RuntimeSendMessageLike,
   sanitizeRadioPlaybackSnapshot,
+  sendRuntimeMessageFireAndForget,
 } from '../background/radioController';
 import { sanitizeRadioUrl } from '../utils/radioUrl';
 
@@ -24,25 +26,13 @@ function emitState(): void {
   };
   const g = globalThis as unknown as {
     chrome?: {
-      runtime?: {
-        sendMessage?: (msg: unknown, cb?: () => void) => Promise<void> | void;
-      };
+      runtime?: RuntimeSendMessageLike;
     };
   };
-  try {
-    const maybePromise = g.chrome?.runtime?.sendMessage?.(
-      {
-        type: 'NEXUS_OFFSCREEN_RADIO_STATE',
-        state: currentSnapshot,
-      },
-      () => undefined
-    );
-    if (maybePromise && typeof maybePromise.catch === 'function') {
-      maybePromise.catch(() => undefined);
-    }
-  } catch {
-    // Ignore when SW is idle
-  }
+  sendRuntimeMessageFireAndForget(g.chrome?.runtime, {
+    type: 'NEXUS_OFFSCREEN_RADIO_STATE',
+    state: currentSnapshot,
+  });
 }
 
 function applyAudioVolume(): void {
@@ -208,72 +198,100 @@ g.chrome?.runtime?.onMessage?.addListener((message, sender, sendResponse) => {
     muted?: unknown;
   };
 
+  const respondSafely = (payload: RadioPlaybackSnapshot): void => {
+    try {
+      sendResponse(payload);
+    } catch {
+      // Ignore if caller port already closed
+    }
+  };
+
   if (msg.type === 'NEXUS_OFFSCREEN_RADIO_GET_STATE') {
-    sendResponse(currentSnapshot);
-    return true;
+    respondSafely(currentSnapshot);
+    return undefined;
   }
 
   if (msg.type === 'NEXUS_OFFSCREEN_RADIO_PLAY') {
-    const incoming = sanitizeRadioPlaybackSnapshot(msg.payload, currentSnapshot.volume);
-    if (!incoming.streamUrl) {
+    try {
+      const incoming = sanitizeRadioPlaybackSnapshot(msg.payload, currentSnapshot.volume);
+      if (!incoming.streamUrl) {
+        currentSnapshot = {
+          ...incoming,
+          status: 'unavailable',
+          errorCode: 'no-stream',
+        };
+        emitState();
+        respondSafely(currentSnapshot);
+        return undefined;
+      }
+      activeRequestId += 1;
+      const reqId = activeRequestId;
+      triedFallback = false;
       currentSnapshot = {
         ...incoming,
-        status: 'unavailable',
-        errorCode: 'no-stream',
+        status: 'loading',
+        errorCode: null,
       };
       emitState();
-      sendResponse(currentSnapshot);
-      return true;
+      void startStream(incoming.streamUrl, reqId, false);
+    } catch {
+      currentSnapshot = {
+        ...currentSnapshot,
+        status: 'error',
+        errorCode: 'connection-failed',
+      };
     }
-    activeRequestId += 1;
-    const reqId = activeRequestId;
-    triedFallback = false;
-    currentSnapshot = {
-      ...incoming,
-      status: 'loading',
-      errorCode: null,
-    };
-    emitState();
-    void startStream(incoming.streamUrl, reqId, false);
-    sendResponse(currentSnapshot);
-    return true;
+    respondSafely(currentSnapshot);
+    return undefined;
   }
 
   if (msg.type === 'NEXUS_OFFSCREEN_RADIO_PAUSE') {
-    activeRequestId += 1;
-    audio.pause();
-    currentSnapshot = {
-      ...currentSnapshot,
-      status: 'paused',
-      errorCode: null,
-    };
-    emitState();
-    sendResponse(currentSnapshot);
-    return true;
+    try {
+      activeRequestId += 1;
+      audio.pause();
+      currentSnapshot = {
+        ...currentSnapshot,
+        status: 'paused',
+        errorCode: null,
+      };
+      emitState();
+    } catch {
+      // Keep snapshot valid and still respond synchronously
+    }
+    respondSafely(currentSnapshot);
+    return undefined;
   }
 
   if (msg.type === 'NEXUS_OFFSCREEN_RADIO_STOP') {
-    stopPlayback('ready');
-    sendResponse(currentSnapshot);
-    return true;
+    try {
+      stopPlayback('ready');
+    } catch {
+      // Keep snapshot valid and still respond synchronously
+    }
+    respondSafely(currentSnapshot);
+    return undefined;
   }
 
   if (msg.type === 'NEXUS_OFFSCREEN_RADIO_SET_VOLUME') {
-    const nextVol =
-      typeof msg.volume === 'number' && Number.isFinite(msg.volume)
-        ? Math.min(1, Math.max(0, msg.volume))
-        : currentSnapshot.volume;
-    const nextMuted =
-      typeof msg.muted === 'boolean' ? msg.muted : currentSnapshot.muted;
-    currentSnapshot = {
-      ...currentSnapshot,
-      volume: nextVol,
-      muted: nextMuted,
-    };
-    applyAudioVolume();
-    emitState();
-    sendResponse(currentSnapshot);
-    return true;
+    try {
+      const nextVol =
+        typeof msg.volume === 'number' && Number.isFinite(msg.volume)
+          ? Math.min(1, Math.max(0, msg.volume))
+          : currentSnapshot.volume;
+      const nextMuted =
+        typeof msg.muted === 'boolean' ? msg.muted : currentSnapshot.muted;
+      currentSnapshot = {
+        ...currentSnapshot,
+        volume: nextVol,
+        muted: nextMuted,
+      };
+      applyAudioVolume();
+      emitState();
+    } catch {
+      // Keep snapshot valid and still respond synchronously
+    }
+    respondSafely(currentSnapshot);
+    return undefined;
   }
 
   return undefined;

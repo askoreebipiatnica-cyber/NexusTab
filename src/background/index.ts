@@ -44,6 +44,7 @@ import {
   shouldSkipSnapshotOnTabRemove,
 } from './sessionMemory';
 import {
+  createIdleRadioSnapshot,
   enforceRadioTabModeLifecycle,
   ensureSingleRadioOffscreenDocument,
   normalizeSnapshotForColdOpen,
@@ -1203,6 +1204,14 @@ function registerBackgroundListeners(): void {
         getExtUrl(RADIO_OFFSCREEN_PATH)
       );
 
+    const safeRespond = (payload: unknown): void => {
+      try {
+        sendResponse(payload);
+      } catch {
+        // Sender port may already be closed
+      }
+    };
+
     if (!message || typeof message !== 'object') return undefined;
     const msg = message as {
       type?: unknown;
@@ -1221,9 +1230,9 @@ function registerBackgroundListeners(): void {
         msg.windowId >= 0
           ? msg.windowId
           : undefined;
-      void activateTabAndPromoteMru(targetTabId, targetWindowId).then(() => {
-        sendResponse({ ok: true });
-      });
+      void activateTabAndPromoteMru(targetTabId, targetWindowId)
+        .then(() => safeRespond({ ok: true }))
+        .catch(() => safeRespond({ ok: false }));
       return true;
     }
 
@@ -1249,16 +1258,18 @@ function registerBackgroundListeners(): void {
           activeTabs[0]?.windowId,
           activeTabs[0]?.id
         );
-        sendResponse({ ok: true, tabs: updatedTabs });
-      })();
+        return { ok: true, tabs: updatedTabs };
+      })()
+        .then((res) => safeRespond(res))
+        .catch(() => safeRespond({ ok: false, tabs: [] }));
       return true;
     }
 
     if (msg.type === 'NEXUS_REFRESH_SESSION_SNAPSHOT') {
       if (!isExtensionPageSender()) return undefined;
-      void saveLiveSessionSnapshotNow(true).then(() => {
-        sendResponse({ ok: true });
-      });
+      void saveLiveSessionSnapshotNow(true)
+        .then(() => safeRespond({ ok: true }))
+        .catch(() => safeRespond({ ok: false }));
       return true;
     }
 
@@ -1267,9 +1278,13 @@ function registerBackgroundListeners(): void {
       const rawState = (msg as { state?: unknown }).state;
       const clean = sanitizeRadioPlaybackSnapshot(rawState);
       const port = createRadioOffscreenPort();
-      void port.saveState(clean).then(() => {
-        port.broadcastState(clean);
-      });
+      void port
+        .saveState(clean)
+        .then(() => {
+          port.broadcastState(clean);
+        })
+        .catch(() => undefined);
+      safeRespond({ ok: true });
       return undefined;
     }
 
@@ -1286,7 +1301,9 @@ function registerBackgroundListeners(): void {
         }
         const saved = await port.loadState();
         return normalizeSnapshotForColdOpen(saved);
-      }).then((snapshot) => sendResponse(snapshot));
+      })
+        .then((snapshot) => safeRespond(snapshot))
+        .catch(() => safeRespond(createIdleRadioSnapshot()));
       return true;
     }
 
@@ -1308,7 +1325,15 @@ function registerBackgroundListeners(): void {
         await port.saveState(finalState);
         port.broadcastState(finalState);
         return finalState;
-      }).then((snapshot) => sendResponse(snapshot));
+      })
+        .then((snapshot) => safeRespond(snapshot))
+        .catch(() =>
+          safeRespond({
+            ...sanitizeRadioPlaybackSnapshot(payload),
+            status: 'error',
+            errorCode: 'connection-failed',
+          })
+        );
       return true;
     }
 
@@ -1327,7 +1352,9 @@ function registerBackgroundListeners(): void {
         const prev = normalizeSnapshotForColdOpen(await port.loadState());
         await port.saveState(prev);
         return prev;
-      }).then((snapshot) => sendResponse(snapshot));
+      })
+        .then((snapshot) => safeRespond(snapshot))
+        .catch(() => safeRespond(createIdleRadioSnapshot()));
       return true;
     }
 
@@ -1344,7 +1371,9 @@ function registerBackgroundListeners(): void {
         await port.saveState(stopped);
         port.broadcastState(stopped);
         return stopped;
-      }).then((snapshot) => sendResponse(snapshot));
+      })
+        .then((snapshot) => safeRespond(snapshot))
+        .catch(() => safeRespond(createIdleRadioSnapshot()));
       return true;
     }
 
@@ -1376,7 +1405,9 @@ function registerBackgroundListeners(): void {
         await port.saveState(updated);
         port.broadcastState(updated);
         return updated;
-      }).then((snapshot) => sendResponse(snapshot));
+      })
+        .then((snapshot) => safeRespond(snapshot))
+        .catch(() => safeRespond(createIdleRadioSnapshot()));
       return true;
     }
 
@@ -1384,7 +1415,8 @@ function registerBackgroundListeners(): void {
       if (!isExtensionPageSender()) return undefined;
       void getVideoLoaderController()
         .getStatus()
-        .then((status) => sendResponse(status));
+        .then((status) => safeRespond(status))
+        .catch(() => safeRespond({ phase: 'idle', progress: 0 }));
       return true;
     }
 
@@ -1394,7 +1426,7 @@ function registerBackgroundListeners(): void {
       const rawFolder = (msg as { folder?: unknown }).folder;
       const rawSaveAs = (msg as { saveAs?: unknown }).saveAs;
       if (typeof rawUrl !== 'string' || rawUrl.length > 2048) {
-        sendResponse({ phase: 'error', progress: 0, errorCode: 'BAD_URL' });
+        safeRespond({ phase: 'error', progress: 0, errorCode: 'BAD_URL' });
         return undefined;
       }
       void getVideoLoaderController()
@@ -1403,38 +1435,35 @@ function registerBackgroundListeners(): void {
           folder: typeof rawFolder === 'string' ? rawFolder : '',
           saveAs: typeof rawSaveAs === 'boolean' ? rawSaveAs : undefined,
         })
-        .then((status) => {
-          try {
-            sendResponse(status);
-          } catch {
-            // Sender tab closed before response
-          }
-        })
-        .catch(() => {
-          try {
-            sendResponse({ phase: 'error', progress: 0, errorCode: 'DOWNLOAD_FAILED' });
-          } catch {
-            // Sender tab closed before response
-          }
-        });
+        .then((status) => safeRespond(status))
+        .catch(() => safeRespond({ phase: 'error', progress: 0, errorCode: 'DOWNLOAD_FAILED' }));
       return true;
     }
 
     if (msg.type === 'NEXUS_VL_PAUSE') {
       if (!isExtensionPageSender()) return undefined;
-      void getVideoLoaderController().pause().then((status) => sendResponse(status));
+      void getVideoLoaderController()
+        .pause()
+        .then((status) => safeRespond(status))
+        .catch(() => safeRespond({ phase: 'idle', progress: 0 }));
       return true;
     }
 
     if (msg.type === 'NEXUS_VL_RESUME') {
       if (!isExtensionPageSender()) return undefined;
-      void getVideoLoaderController().resume().then((status) => sendResponse(status));
+      void getVideoLoaderController()
+        .resume()
+        .then((status) => safeRespond(status))
+        .catch(() => safeRespond({ phase: 'idle', progress: 0 }));
       return true;
     }
 
     if (msg.type === 'NEXUS_VL_CANCEL') {
       if (!isExtensionPageSender()) return undefined;
-      void getVideoLoaderController().cancel().then((status) => sendResponse(status));
+      void getVideoLoaderController()
+        .cancel()
+        .then((status) => safeRespond(status))
+        .catch(() => safeRespond({ phase: 'idle', progress: 0 }));
       return true;
     }
 
@@ -1445,7 +1474,7 @@ function registerBackgroundListeners(): void {
         typeof id === 'number' && Number.isInteger(id) && id > 0
           ? getVideoLoaderController().showFile(id)
           : false;
-      sendResponse({ ok });
+      safeRespond({ ok });
       return undefined;
     }
 
@@ -1453,12 +1482,13 @@ function registerBackgroundListeners(): void {
       if (!isExtensionPageSender()) return undefined;
       const id = (msg as { downloadId?: unknown }).downloadId;
       if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
-        sendResponse({ history: [] });
+        safeRespond({ history: [] });
         return undefined;
       }
       void getVideoLoaderController()
         .removeHistoryFile(id)
-        .then((history) => sendResponse({ history }));
+        .then((history) => safeRespond({ history }))
+        .catch(() => safeRespond({ history: [] }));
       return true;
     }
 
@@ -1466,25 +1496,13 @@ function registerBackgroundListeners(): void {
       if (!isExtensionPageSender()) return undefined;
       const rawUrl = (msg as { url?: unknown }).url;
       if (typeof rawUrl !== 'string' || rawUrl.length > 2048) {
-        sendResponse({ ok: false, errorCode: 'BAD_URL' });
+        safeRespond({ ok: false, errorCode: 'BAD_URL' });
         return undefined;
       }
       void getVideoLoaderController()
         .resolveMediaOnly(rawUrl)
-        .then((res) => {
-          try {
-            sendResponse(res);
-          } catch {
-            // Sender tab closed
-          }
-        })
-        .catch(() => {
-          try {
-            sendResponse({ ok: false, errorCode: 'DOWNLOAD_FAILED' });
-          } catch {
-            // Sender tab closed
-          }
-        });
+        .then((res) => safeRespond(res))
+        .catch(() => safeRespond({ ok: false, errorCode: 'DOWNLOAD_FAILED' }));
       return true;
     }
 
@@ -1508,8 +1526,8 @@ function registerBackgroundListeners(): void {
               : 'generic',
           bytes: typeof payload.bytes === 'number' ? payload.bytes : 0,
         })
-        .then((history) => sendResponse({ history }))
-        .catch(() => sendResponse({ history: [] }));
+        .then((history) => safeRespond({ history }))
+        .catch(() => safeRespond({ history: [] }));
       return true;
     }
 
@@ -1517,7 +1535,8 @@ function registerBackgroundListeners(): void {
       if (!isExtensionPageSender()) return undefined;
       void getVideoLoaderController()
         .clearHistory()
-        .then(() => sendResponse({ ok: true }));
+        .then(() => safeRespond({ ok: true }))
+        .catch(() => safeRespond({ ok: false }));
       return true;
     }
 

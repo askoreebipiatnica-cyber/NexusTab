@@ -203,3 +203,31 @@ export async function ensureSingleRadioOffscreenDocument(
   }
   return await port.createOffscreenDocument();
 }
+
+export interface RuntimeSendMessageLike {
+  sendMessage?: (message: unknown, callback?: () => void) => Promise<unknown> | void;
+  lastError?: { message?: string };
+}
+
+/**
+ * Fires a one-way runtime message (e.g., offscreen -> SW state updates) without
+ * leaving an unchecked chrome.runtime.lastError when the port closes unanswered.
+ */
+export function sendRuntimeMessageFireAndForget(
+  runtime: RuntimeSendMessageLike | null | undefined,
+  message: Record<string, unknown>
+): void {
+  if (!runtime || typeof runtime.sendMessage !== 'function') return;
+  try {
+    const maybePromise = runtime.sendMessage(message, () => {
+      // Accessing lastError inside the callback marks it as handled in MV3 Chromium
+      void runtime.lastError;
+    });
+    if (maybePromise && typeof (maybePromise as Promise<unknown>).catch === 'function') {
+      (maybePromise as Promise<unknown>).catch(() => undefined);
+    }
+  } catch {
+    // Ignore when SW or receiving context is unavailable or tearing down
+  }
+}
+

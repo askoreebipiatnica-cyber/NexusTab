@@ -4,15 +4,19 @@ import fs from 'node:fs';
 import {
   buildFaviconCascade,
   evictCachedFallbackFavicon,
+  evictCachedFaviconUrl,
   FAVICON_FALLBACK_CACHE_TTL_MS,
   getCachedFallbackFavicon,
   getFaviconSourceTimeoutMs,
   isLikelyDdgGenericPlaceholder,
   isLikelyGoogleGenericGlobe,
   isPrivateOrLocalHostname,
+  isProvisionalLocalFavicon,
   LowResFaviconCandidate,
   selectBetterLowResCandidate,
   setCachedFallbackFavicon,
+  setCachedFaviconUrl,
+  shouldUpgradeFaviconSource,
 } from './favicon';
 
 test('getFaviconSourceTimeoutMs returns crisp bounded timeouts for every provider', () => {
@@ -233,3 +237,87 @@ test('buildFaviconCascade prioritizes local chrome-ext _favicon in extension run
     g.chrome = prevChrome;
   }
 });
+
+test('chrome-ext _favicon is treated as provisional even at 128x128 and upgraded by verified HD PNG sources', () => {
+  assert.equal(isProvisionalLocalFavicon('chrome-ext'), true);
+  assert.equal(isProvisionalLocalFavicon('google'), false);
+  assert.equal(isProvisionalLocalFavicon('apple-touch-icon'), false);
+  assert.equal(isProvisionalLocalFavicon('cached'), false);
+  assert.equal(isProvisionalLocalFavicon('custom'), false);
+
+  // Even when Chromium upscales a 32x32 tab icon to 128x128, SiteFavicon must upgrade it
+  assert.equal(
+    shouldUpgradeFaviconSource({
+      kind: 'chrome-ext',
+      naturalWidth: 128,
+      naturalHeight: 128,
+    }),
+    true
+  );
+  // Crisp HD PNG from Google S2 / apple-touch-icon stops upgrading
+  assert.equal(
+    shouldUpgradeFaviconSource({
+      kind: 'google',
+      naturalWidth: 256,
+      naturalHeight: 256,
+    }),
+    false
+  );
+  assert.equal(
+    shouldUpgradeFaviconSource({
+      kind: 'apple-touch-icon',
+      naturalWidth: 180,
+      naturalHeight: 180,
+    }),
+    false
+  );
+  // Low-res Google S2 (e.g. music.yandex.ru returning 48x48) continues to apple-touch-icon.png (180x180)
+  assert.equal(
+    shouldUpgradeFaviconSource({
+      kind: 'google',
+      naturalWidth: 48,
+      naturalHeight: 48,
+    }),
+    true
+  );
+  // Custom uploaded icons are never overwritten
+  assert.equal(
+    shouldUpgradeFaviconSource({
+      kind: 'custom',
+      naturalWidth: 32,
+      naturalHeight: 32,
+    }),
+    false
+  );
+
+  // Once a verified HD PNG is cached for a public domain, it renders before chrome-ext on repeat visits
+  const g = globalThis as unknown as {
+    chrome?: { runtime?: { getURL?: (p: string) => string } };
+  };
+  const prevChrome = g.chrome;
+  const host = 'hd-upgrade-check.example';
+  const hdPngUrl = 'https://hd-upgrade-check.example/apple-touch-icon.png';
+  try {
+    g.chrome = {
+      runtime: {
+        getURL: (p: string) => `chrome-extension://ext-id-123${p}`,
+      },
+    };
+    setCachedFaviconUrl(host, hdPngUrl);
+    const repeatCascade = buildFaviconCascade({
+      url: `https://${host}/`,
+      isExtensionRuntime: true,
+    });
+    assert.equal(repeatCascade[0]?.kind, 'cached');
+    assert.equal(repeatCascade[0]?.url, hdPngUrl);
+    assert.equal(repeatCascade[1]?.kind, 'chrome-ext');
+  } finally {
+    evictCachedFaviconUrl(host, hdPngUrl);
+    g.chrome = prevChrome;
+  }
+
+  const siteFaviconSrc = fs.readFileSync('src/components/speeddial/SiteFavicon.tsx', 'utf8');
+  assert.ok(siteFaviconSrc.includes('shouldUpgradeFaviconSource('));
+  assert.ok(siteFaviconSrc.includes('!isProvisionalLocalFavicon('));
+});
+

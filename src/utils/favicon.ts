@@ -14,7 +14,7 @@ import {
 } from './cacheTtl';
 
 const FAVICON_CACHE_STORAGE_KEY = 'nexus_favicon_cache_v3';
-const FAVICON_FALLBACK_CACHE_STORAGE_KEY = 'nexus_favicon_fallback_v1';
+const FAVICON_FALLBACK_CACHE_STORAGE_KEY = 'nexus_favicon_fallback_v2';
 export const FAVICON_FALLBACK_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const MAX_CACHED_FAVICONS = 300;
 const FORBIDDEN_HOST_KEYS: ReadonlySet<string> = new Set([
@@ -359,6 +359,11 @@ function hydrateFallbackFaviconCacheIfNeeded(): void {
   isFallbackCacheHydrated = true;
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
+    try {
+      window.localStorage.removeItem('nexus_favicon_fallback_v1');
+    } catch {
+      // Ignore cleanup errors
+    }
     const raw = window.localStorage.getItem(FAVICON_FALLBACK_CACHE_STORAGE_KEY);
     if (!raw) return;
     const parsed: unknown = safeJsonParse(raw);
@@ -597,6 +602,30 @@ export function isLikelyDdgGenericPlaceholder(
 ): boolean {
   if (!url || !url.includes('icons.duckduckgo.com/ip3/')) return false;
   return naturalWidth === 48 && naturalHeight === 48;
+}
+
+/**
+ * Chromium MV3 `/_favicon/?size=128` frequently returns a small stored tab icon
+ * (16x16 / 32x32 / 48x48) upscaled inside the browser to 128x128. Treating
+ * `chrome-ext` as provisional ensures crisp HD PNG sources (`google?sz=256`,
+ * `apple-touch-icon.png`) always upgrade it in the background.
+ */
+export function isProvisionalLocalFavicon(
+  kind?: FaviconCascadeSource['kind']
+): boolean {
+  return kind === 'chrome-ext';
+}
+
+export function shouldUpgradeFaviconSource(params: {
+  kind?: FaviconCascadeSource['kind'];
+  naturalWidth: number;
+  naturalHeight: number;
+  hdMinDimension?: number;
+}): boolean {
+  const { kind, naturalWidth, naturalHeight, hdMinDimension = 96 } = params;
+  if (kind === 'custom') return false;
+  if (isProvisionalLocalFavicon(kind)) return true;
+  return naturalWidth < hdMinDimension || naturalHeight < hdMinDimension;
 }
 
 export interface LowResFaviconCandidate {
@@ -1025,7 +1054,17 @@ export function buildFaviconCascade(params: {
 
   const privateOrLocal = isPrivateOrLocalHostname(hostname);
 
-  // 2. Local Chrome MV3 `_favicon` API FIRST so visited sites resolve without leaking domains externally
+  // 2. Previously verified HD network PNG favicon URL (strictly for public non-local hostnames).
+  // Served before local `_favicon/` so repeat visits paint razor-sharp HD PNGs with zero blur flash.
+  if (!privateOrLocal) {
+    const cachedUrl = getCachedFaviconUrl(hostname);
+    if (cachedUrl) {
+      pushSource(cachedUrl, 'cached');
+    }
+  }
+
+  // 3. Local Chrome MV3 `_favicon` API: first source on cold loads for instant zero-network paint
+  // (and the ONLY source for private/LAN/localhost hostnames). Always upgraded in background to HD PNG for public hosts.
   const g = globalThis as unknown as {
     chrome?: {
       runtime?: {
@@ -1041,14 +1080,6 @@ export function buildFaviconCascade(params: {
       pushSource(extFavicon.toString(), 'chrome-ext');
     } catch {
       // Ignore invalid runtime URL
-    }
-  }
-
-  // 3. Previously verified HD network favicon URL (only for non-local/non-private hostnames)
-  if (!privateOrLocal) {
-    const cachedUrl = getCachedFaviconUrl(hostname);
-    if (cachedUrl) {
-      pushSource(cachedUrl, 'cached');
     }
   }
 

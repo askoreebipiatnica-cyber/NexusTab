@@ -51,7 +51,8 @@ function getChromeExtensionApis(): {
       runtime?: {
         getURL?: (path: string) => string;
         getManifest?: () => { chrome_url_overrides?: { newtab?: string } };
-        sendMessage?: (message: unknown, callback?: () => void) => void;
+        lastError?: { message?: string };
+        sendMessage?: (message: unknown, callback?: () => void) => Promise<unknown> | void;
       };
     };
   };
@@ -74,7 +75,15 @@ function getChromeExtensionApis(): {
       g.chrome?.runtime && typeof g.chrome.runtime.sendMessage === 'function'
         ? (message: unknown) => {
             try {
-              g.chrome!.runtime!.sendMessage!(message, () => undefined);
+              const maybePromise = g.chrome!.runtime!.sendMessage!(message, () => {
+                void g.chrome?.runtime?.lastError;
+              });
+              if (
+                maybePromise &&
+                typeof (maybePromise as Promise<unknown>).catch === 'function'
+              ) {
+                (maybePromise as Promise<unknown>).catch(() => undefined);
+              }
             } catch {
               // Ignore when background worker is unavailable
             }
