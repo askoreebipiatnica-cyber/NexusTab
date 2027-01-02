@@ -51,9 +51,6 @@ export function buildDemoStoragePayload() {
       showTabManagerButton: true,
       refreshIntervalMinutes: 15,
       strictOfflineMode: true,
-      showDpiButton: true,
-      dpiProxyProtocol: 'SOCKS5',
-      dpiProxyPort: 1080,
       language: 'ru',
     },
     activeWorkspaceId: 'ws-main',
@@ -568,9 +565,8 @@ async function captureWithHeadlessCdp(previewUrl) {
       const check = await cdp.send('Runtime.evaluate', {
         expression: `(() => {
           const w = document.querySelector('[data-testid="widget-card-weather"]');
-          const d = document.querySelector('[data-testid="dpi-toggle-button"]');
           const m = document.querySelector('[data-testid="messenger-dock"]');
-          return Boolean(w && d && m && w.getBoundingClientRect().width > 200);
+          return Boolean(w && m && w.getBoundingClientRect().width > 200);
         })()`,
         returnByValue: true,
       });
@@ -843,13 +839,6 @@ export function buildPreviewSvgFallback() {
     <text x="205" y="40" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="800">M</text>
     <rect x="246" y="14" width="44" height="40" rx="12" fill="rgba(255,255,255,0.08)" />
     <path d="M262 39L272 29L276 33L266 43H262V39Z" fill="#CBD5E1" />
-  </g>
-
-  <!-- Bottom-Right DPI Proxy Switch -->
-  <g transform="translate(1332, 840)" filter="url(#tileShadow)">
-    <rect width="92" height="44" rx="18" fill="rgba(24,28,42,0.82)" stroke="rgba(255,255,255,0.18)" />
-    <path d="M26 22C26 17.5 31 15 31 15C31 15 36 17.5 36 22C36 26.5 31 29.5 31 29.5C31 29.5 26 26.5 26 22Z" stroke="#CBD5E1" stroke-width="1.8" />
-    <text x="48" y="26" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">DPI</text>
   </g>
 </svg>
 `;

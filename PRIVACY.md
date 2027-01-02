@@ -24,7 +24,6 @@ However, when optional widgets or online features are enabled or triggered by yo
 | **Nexus Radio Station Logos** (`src/services/radioLogoEngine.ts` — `F-09`) | Official radio station homepage & logo image domains returned by Radio Browser | HTTP GET HTML/image probe (`credentials: 'omit'`, `referrerPolicy: 'no-referrer'`) for the station homepage URL / favicon path | Only when Radio Browser station entries are displayed/resolved and Strict Offline Mode is off |
 | **VideoLoader Downloader** (`src/background/videoLoaderController.ts`) | User-pasted media site hosts (`tiktok.com`, `instagram.com`, `youtube.com`, `suno.com`, `vimeo.com`, `x.com`, `twitter.com`, `vk.com` & CDNs) | Target video URL only (`credentials: 'omit'`, `referrerPolicy: 'no-referrer'`) | **Strictly on user Download click** after explicit optional host permission grant |
 | **VideoLoader Local Helper** (`src/background/videoLoaderController.ts`) | `http://127.0.0.1:8765/*` | Video URL sent to user's own local helper process on `127.0.0.1` | Only on explicit user Download click when optional localhost host permission is granted and helper is running |
-| **Local DPI Proxy Switch** (`src/platform/proxyAdapter.ts`) | `127.0.0.1:<port>` (SOCKS5 / HTTP) | No external server! Configures `chrome.proxy.settings` strictly to `127.0.0.1` | Only after explicit optional `proxy` permission grant and user click on the `DPI` capsule |
 | **GitHub Update Checker** (`src/services/updateChecker.ts`) | `api.github.com/repos/askoreebipiatnica-cyber/NexusTab/releases/latest`, `github.com` | Standard anonymous HTTPS GET (`credentials: 'omit'`, `referrerPolicy: 'no-referrer'`) | Checks release metadata max once per 24 hours unless Strict Offline Mode is enabled; clicking Download opens GitHub Releases |
 
 ---
@@ -41,13 +40,13 @@ Enabling **Settings → Data & Backup → Strict Offline Mode** blocks **all** e
 
 - **Content Security Policy:** `script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';` — zero remote scripts, zero `eval()`.
 - **Minimal Required Permissions:** `storage`, `unlimitedStorage`, `tabs`, `favicon`, `offscreen`.
-- **Optional Permissions (requested only on explicit user action):** `bookmarks`, `downloads`, `proxy`, `scripting`, and VideoLoader media origins.
+- **Optional Permissions (requested only on explicit user action):** `bookmarks`, `downloads`, `scripting`, and VideoLoader media origins.
 - **Credentials & Referrers:** External metadata/scraping fetches explicitly enforce `credentials: 'omit'` and `referrerPolicy: 'no-referrer'`.
 
 ---
 
 ## Platform & Extension Store Policy Notice
 
-Nexus Tab includes an **optional** GitHub-edition **VideoLoader** feature with optional host permissions for third-party video platforms (`youtube.com`, `youtu.be`, `googlevideo.com`, `tiktok.com`, `instagram.com`, etc.) as well as a local `127.0.0.1` DPI proxy toggle.
+Nexus Tab includes an **optional** GitHub-edition **VideoLoader** feature with optional host permissions for third-party video platforms (`youtube.com`, `youtu.be`, `googlevideo.com`, `tiktok.com`, `instagram.com`, etc.).
 
 Because **Chrome Web Store** and **Microsoft Edge Add-ons** policies prohibit extensions that download streams from YouTube, this repository and its GitHub Releases are distributed **strictly for manual / GitHub installation (`Load unpacked`)**, not for Chrome Web Store or Edge Add-ons submission.

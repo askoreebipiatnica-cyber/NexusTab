@@ -49,7 +49,7 @@
   - Добавлено разрешение `downloads` и только явные домены видеосервисов + `http://127.0.0.1/*` для опционального локального помощника (без `<all_urls>` и `*://*/*`).
   - В VideoLoader заблокированы опасные схемы, локальные/приватные IP, редиректы на внутренние адреса, обход каталогов (`..`, `%2e`, `%2f`, `C:`), зарезервированные имена файлов Windows и плейлисты `.m3u8`/`.mpd`; ограничены размеры HTML (2 МБ) и проверки заголовков (64 КБ); проверено отсутствие секретов и уязвимостей в зависимостях (`0 vulnerabilities`).
   - Проверка: **56/56** автотестов, статический скан безопасности, `tsc --noEmit`, сборка `dist/` + зеркало `extension/` и визуальное тестирование в Chromium (`1440×900`).
-- **Обновлён скриншот** на главной странице репозитория (`docs/preview.png`) с актуальным интерфейсом `VIDEO` / `RADIO` / `DPI`.
+- **Обновлён скриншот** на главной странице репозитория (`docs/preview.png`) с актуальным интерфейсом `VIDEO` / `RADIO`.
 
 ### Установка / Обновление
 1. Скачайте **`nexus-tab-v1.6.1.zip`** из раздела **Assets** ниже.
@@ -77,7 +77,7 @@
   - Added `downloads` permission with explicit video-service HTTPS hosts plus `http://127.0.0.1/*` for the optional local helper (zero `<all_urls>` or `*://*/*`).
   - Hardened VideoLoader against non-http schemes, loopback/private hosts, post-redirect jumps to internal addresses, path traversal (`..`, `%2e`, `%2f`, `C:`), reserved Windows filenames, and `.m3u8`/`.mpd` playlists; capped HTML reads (2 MB) and header probes (64 KB); verified zero secrets and `0` dependency vulnerabilities.
   - Verified with **56/56** unit tests, static security scan, `tsc --noEmit`, production `dist/` + `extension/` mirror build, and live Chromium motion checks (`1440×900`).
-- **Updated Repository Screenshot:** refreshed `docs/preview.png` (`1440×900`) showing `VIDEO`, Messenger Dock, `RADIO`, and `DPI`.
+- **Updated Repository Screenshot:** refreshed `docs/preview.png` (`1440×900`) showing `VIDEO`, Messenger Dock, and `RADIO`.
 
 ### Install / Update
 1. Download **`nexus-tab-v1.6.1.zip`** from **Assets** below.
@@ -134,7 +134,7 @@
 
 ### Что нового в v1.5.0 — Nexus Radio
 
-- **Встроенный модуль интернет-радио (Nexus Radio):** компактная кнопка `RADIO` рядом с кнопкой `DPI` в правом нижнем углу открывает квадратный полупрозрачный плеер (`~290×334px`), не перекрывающий `DPI` и панель мессенджеров.
+- **Встроенный модуль интернет-радио (Nexus Radio):** компактная кнопка `RADIO` в правом нижнем углу открывает квадратный полупрозрачный плеер (`~290×334px`), не перекрывающий панель мессенджеров.
 - **Весь мир через Radio Browser API:** динамический выбор зеркала API (`all.api.radio-browser.info` + резервные узлы), выбор любой страны мира с флагом и локализованным названием, поиск станций, фильтрация по жанрам, сортировка и постраничный просмотр.
 - **Логотипы, избранное и громкость:** автоматическая загрузка и кэширование логотипов станций с запасной иконкой, сохранение избранных станций между запусками браузера, переключение предыдущей/следующей станции, регулировка громкости и быстрый mute.
 - **Фоновое воспроизведение между вкладками Nexus Tab:** на базе MV3 Offscreen Document (`AUDIO_PLAYBACK`) с автоматической остановкой и закрытием документа при закрытии последней вкладки Nexus Tab. Без автозапуска при открытии браузера.
@@ -152,7 +152,7 @@
 
 ### What's New in v1.5.0 — Nexus Radio
 
-- **Built-in Internet Radio (Nexus Radio):** compact `RADIO` capsule placed immediately left of the `DPI` button opens a square glass player (`~290×334px`) without overlapping `DPI` or the Messenger Dock.
+- **Built-in Internet Radio (Nexus Radio):** compact `RADIO` capsule in the bottom-right corner opens a square glass player (`~290×334px`) without overlapping the Messenger Dock.
 - **Worldwide Catalog via Radio Browser API:** live mirror discovery (`all.api.radio-browser.info` with fallback mirrors), country selector with flags and localized names, station search, genre pills, sorting, and incremental pagination.
 - **Logos, Favorites & Controls:** automatic station logo loading/caching with clean fallback icon, persistent favorites across restarts, previous/next switching, mute, and volume slider.
 - **Cross-Tab Playback (TAB Mode):** powered by an MV3 Offscreen Document (`AUDIO_PLAYBACK`) coordinated by the Service Worker — continues across Nexus Tab tabs and stops cleanly when the last Nexus Tab closes. No cold-open autoplay.

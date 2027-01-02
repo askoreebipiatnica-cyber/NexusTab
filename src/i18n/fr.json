@@ -215,13 +215,6 @@
       "showTabManagerButton": "Afficher le bouton des onglets ouverts",
       "refreshInterval": "Intervalle d'actualisation (Météo / Devises)",
       "minutes": "{min} min",
-      "dpiTitle": "Bouton de contournement DPI (Proxy local)",
-      "dpiDescription": "Ajoute un interrupteur rapide en bas à droite. Relie le navigateur à votre programme DPI local sur ce PC (127.0.0.1). Attention : si le programme n'est pas lancé sur ce port, les pages ne chargeront plus tant qu'il reste activé.",
-      "showDpiButton": "Afficher le bouton DPI en bas à droite",
-      "dpiProtocol": "Protocole proxy local",
-      "dpiPort": "Port local",
-      "dpiHostLabel": "Adresse locale",
-      "dpiHint": "Indiquez le protocole et le port de votre utilitaire local (souvent SOCKS5 et port 1080). Rien n'est envoyé à l'extérieur.",
       "quickSwitcherTitle": "Bascule rapide d'onglets (MRU)",
       "quickSwitcherDesc": "Passez instantanément d'un onglet récent à l'autre dans toutes vos fenêtres depuis n'importe quelle page.",
       "quickSwitcherToggleLabel": "Revenir aussitôt à l'onglet précédent",
@@ -505,14 +498,6 @@
     "openHomeButton": "Ouvrir l'accueil",
     "lockedWorkspaceNotice": "Les espaces protégés sont verrouillés ici — déverrouillez d'abord l'onglet sur l'accueil.",
     "allWorkspacesLockedNotice": "Tous les espaces sont protégés par PIN. Déverrouillez d'abord un espace dans Nexus Tab."
-  },
-  "dpi": {
-    "labelOff": "DPI",
-    "labelOn": "DPI · ACTIF",
-    "tooltipActive": "Proxy local 127.0.0.1:{port} ({protocol}) actif",
-    "tooltipInactive": "Activer le proxy DPI local (127.0.0.1:{port})",
-    "ariaToggle": "Activer ou désactiver le proxy DPI local",
-    "permissionDenied": "Permission proxy refusée"
   },
   "tabSwitcher": {
     "searchPlaceholder": "Filtrer les onglets ouverts par titre ou site...",

@@ -39,7 +39,6 @@
   "optional_permissions": [
     "bookmarks",
     "downloads",
-    "proxy",
     "scripting"
   ],
   "host_permissions": [

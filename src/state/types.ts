@@ -199,8 +199,6 @@ export interface RadioConfig {
   favorites: RadioFavoriteStation[];
 }
 
-export type DpiProxyProtocol = 'SOCKS5' | 'HTTP';
-
 export type VideoLoaderTheme = 'dark' | 'light';
 
 export interface VideoLoaderConfig {
@@ -246,9 +244,6 @@ export interface AppSettings {
   showTabManagerButton: boolean;
   refreshIntervalMinutes: number; // 5, 15, 30, 60
   strictOfflineMode: boolean;
-  showDpiButton: boolean;
-  dpiProxyProtocol: DpiProxyProtocol;
-  dpiProxyPort: number;
   openOnStartup: boolean;
   rememberOpenTabs: boolean;
   language: LanguageCode;

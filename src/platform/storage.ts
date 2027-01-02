@@ -3,7 +3,6 @@ import {
   BookmarkTile,
   CurrencyWidgetConfig,
   CustomWallpaperFit,
-  DpiProxyProtocol,
   EncryptedWorkspacePayload,
   FolderTile,
   IconBackdropMode,
@@ -53,7 +52,6 @@ import {
   TRASH_WORKSPACE_ID,
 } from '../state/domain';
 import { isSafeRasterDataUrl } from './imageUtils';
-import { normalizeDpiProtocol, sanitizeDpiPort } from './proxyAdapter';
 import { normalizeLanguageCode } from '../i18n';
 import { isValidEncryptedPayload } from '../utils/workspaceCrypto';
 import { sanitizeRadioUrl } from '../utils/radioUrl';
@@ -454,15 +452,6 @@ export function sanitizeAppStateObject(
       typeof sRaw.strictOfflineMode === 'boolean'
         ? sRaw.strictOfflineMode
         : defS.strictOfflineMode,
-    showDpiButton:
-      typeof sRaw.showDpiButton === 'boolean'
-        ? sRaw.showDpiButton
-        : defS.showDpiButton,
-    dpiProxyProtocol: normalizeDpiProtocol(
-      sRaw.dpiProxyProtocol as DpiProxyProtocol,
-      defS.dpiProxyProtocol
-    ),
-    dpiProxyPort: sanitizeDpiPort(sRaw.dpiProxyPort, defS.dpiProxyPort),
     openOnStartup:
       typeof sRaw.openOnStartup === 'boolean'
         ? sRaw.openOnStartup

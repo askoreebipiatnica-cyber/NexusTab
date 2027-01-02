@@ -29,7 +29,7 @@ import {
 
 /**
  * Hook to register a static protected desktop zone (e.g. top-left Nexus Tab logo,
- * top-right action buttons, bottom MessengerDock, bottom-right DPI switch)
+ * top-right action buttons, bottom MessengerDock, bottom-right radio button)
  * so floating widgets and the search bar never overlap it.
  */
 export function useStaticObstacleZone(

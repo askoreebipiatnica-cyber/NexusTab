@@ -45,7 +45,6 @@ import './content/tabSwitcher';
 import { resolveCustomWallpaperLayers } from './utils/wallpaper';
 import { MessengerDock } from './components/dock/MessengerDock';
 import { MessengerEditorModal } from './components/dock/MessengerEditorModal';
-import { DpiToggleButton } from './components/layout/DpiToggleButton';
 
 const TabManagerDrawer = lazy(() =>
   import('./components/tabs/TabManagerDrawer').then((m) => ({
@@ -575,11 +574,10 @@ const NexusTabDesktop: React.FC = () => {
         <VideoLoaderWidget />
       </Suspense>
 
-      {/* Pinned Bottom-Right Local DPI Proxy Switch (127.0.0.1) & Nexus Radio */}
+      {/* Pinned Bottom-Right Nexus Radio */}
       <Suspense fallback={null}>
         <NexusRadio />
       </Suspense>
-      <DpiToggleButton />
 
       {/* Storage Quota Exceeded Notification Toast */}
       {storageQuotaWarning && (

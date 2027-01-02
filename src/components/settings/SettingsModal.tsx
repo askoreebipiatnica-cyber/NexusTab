@@ -44,7 +44,6 @@ import {
 import { WALLPAPER_PRESETS, SEARCH_ENGINES } from '../../state/domain';
 import {
   CustomWallpaperFit,
-  DpiProxyProtocol,
   IconBackdropMode,
   MessengerDockSize,
   SearchEngineId,
@@ -69,10 +68,8 @@ import {
 import { compressImageFile, isSafeRasterDataUrl } from '../../platform/imageUtils';
 import {
   hasOptionalPermission,
-  LOCAL_PROXY_HOST,
   requestOptionalPermission,
-  sanitizeDpiPort,
-} from '../../platform/proxyAdapter';
+} from '../../platform/permissions';
 import { openExtensionShortcutsPage } from '../../platform/tabs';
 import { BrandLogo } from '../BrandLogo';
 import { WeatherLocationSettings } from './WeatherLocationSettings';
@@ -160,18 +157,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [wallpaperError, setWallpaperError] = useState<string | null>(null);
   const [browserImportMessage, setBrowserImportMessage] = useState<string | null>(null);
   const [isReadingBrowser, setIsReadingBrowser] = useState<boolean>(false);
-  const [dpiPortDraft, setDpiPortDraft] = useState<string>(() =>
-    String(state.settings.dpiProxyPort ?? 1080)
-  );
   const [shortcutsPreviewNotice, setShortcutsPreviewNotice] = useState(false);
   const [scriptingPermGranted, setScriptingPermGranted] = useState<boolean>(false);
   const [vlSavedDirName, setVlSavedDirName] = useState<string | null>(null);
   const [vlFolderNotice, setVlFolderNotice] = useState<string>('');
   const [vlFolderIframeBlocked, setVlFolderIframeBlocked] = useState<boolean>(false);
-
-  useEffect(() => {
-    setDpiPortDraft(String(state.settings.dpiProxyPort ?? 1080));
-  }, [state.settings.dpiProxyPort]);
 
   useEffect(() => {
     if (isOpen && initialTab) {
@@ -1953,113 +1943,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </p>
                     )}
                   </div>
-                </div>
-
-                {/* Local DPI / Proxy Block */}
-                <div
-                  data-testid="settings-dpi-card"
-                  className="pt-4 border-t macos-border-subtle space-y-3"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Shield className="w-4 h-4 macos-accent-text shrink-0" />
-                      <span className="text-xs font-semibold macos-text-primary">
-                        {t.settings.bookmarks.dpiTitle}
-                      </span>
-                    </div>
-                    <p className="text-[11px] macos-text-muted leading-relaxed">
-                      {t.settings.bookmarks.dpiDescription}
-                    </p>
-                  </div>
-
-                  <label className="flex items-center justify-between gap-3 cursor-pointer">
-                    <span className="text-xs font-medium">
-                      {t.settings.bookmarks.showDpiButton}
-                    </span>
-                    <input
-                      type="checkbox"
-                      data-testid="toggle-show-dpi-button"
-                      aria-label={t.settings.bookmarks.showDpiButton}
-                      checked={settings.showDpiButton !== false}
-                      onChange={(e) =>
-                        updateSettings({ showDpiButton: e.target.checked })
-                      }
-                      className="w-4 h-4 macos-accent-control rounded cursor-pointer shrink-0"
-                    />
-                  </label>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div className="macos-input-surface px-3 py-2 rounded-xl flex flex-col justify-between gap-1">
-                      <span className="text-[11px] macos-text-muted">
-                        {t.settings.bookmarks.dpiHostLabel}
-                      </span>
-                      <span
-                        data-testid="dpi-locked-host"
-                        className="text-xs font-mono font-semibold macos-text-primary"
-                      >
-                        {LOCAL_PROXY_HOST}
-                      </span>
-                    </div>
-
-                    <div className="macos-input-surface px-3 py-2 rounded-xl flex flex-col justify-between gap-1.5">
-                      <span className="text-[11px] macos-text-muted">
-                        {t.settings.bookmarks.dpiProtocol}
-                      </span>
-                      <div className="inline-flex gap-1">
-                        {(['SOCKS5', 'HTTP'] as const).map((proto: DpiProxyProtocol) => (
-                          <button
-                            key={proto}
-                            type="button"
-                            data-testid={`dpi-protocol-${proto}`}
-                            onClick={() => updateSettings({ dpiProxyProtocol: proto })}
-                            className={`flex-1 px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                              (settings.dpiProxyProtocol || 'SOCKS5') === proto
-                                ? 'macos-accent-bg'
-                                : 'macos-text-secondary macos-row-hover'
-                            }`}
-                          >
-                            {proto}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <label className="macos-input-surface px-3 py-2 rounded-xl flex flex-col justify-between gap-1">
-                      <span className="text-[11px] macos-text-muted">
-                        {t.settings.bookmarks.dpiPort}
-                      </span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={65535}
-                        step={1}
-                        data-testid="dpi-port-input"
-                        value={dpiPortDraft}
-                        onChange={(e) => {
-                          const nextVal = e.target.value;
-                          setDpiPortDraft(nextVal);
-                          if (nextVal.trim() === '') return;
-                          const parsed = Number(nextVal);
-                          if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
-                            updateSettings({ dpiProxyPort: parsed });
-                          }
-                        }}
-                        onBlur={() => {
-                          const sanitized = sanitizeDpiPort(
-                            dpiPortDraft.trim() === '' ? 1080 : Number(dpiPortDraft),
-                            1080
-                          );
-                          setDpiPortDraft(String(sanitized));
-                          updateSettings({ dpiProxyPort: sanitized });
-                        }}
-                        className="w-full bg-transparent text-xs font-mono font-semibold macos-text-primary outline-none"
-                      />
-                    </label>
-                  </div>
-
-                  <p className="text-[11px] macos-text-muted leading-relaxed">
-                    {t.settings.bookmarks.dpiHint}
-                  </p>
                 </div>
               </div>
             )}

@@ -2284,23 +2284,13 @@ test('manifest.json declares popup.html action and all 7 i18n dictionaries remai
 });
 
 import {
-  buildLocalProxyConfig,
-  disableLocalDpiProxy,
-  enableLocalDpiProxy,
-  getLocalProxyStatus,
-  isLocalProxyActiveFromDetails,
-  LOCAL_PROXY_HOST,
-  normalizeDpiProtocol,
-  sanitizeDpiPort,
-} from '../platform/proxyAdapter';
-import {
   getCachedFaviconUrl,
   setCachedFaviconUrl,
 } from '../utils/favicon';
 import { fetchWeatherWithFallback } from '../services/weatherProviders';
 
 test('security hardening: strict MV3 CSP, zero inline scripts, Strict Offline Mode, and prototype-pollution protection', async () => {
-  // 1. manifest.json strict CSP and optional proxy/scripting permissions
+  // 1. manifest.json strict CSP and optional scripting permission
   const manifest = JSON.parse(
     fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf8')
   ) as {
@@ -2308,9 +2298,7 @@ test('security hardening: strict MV3 CSP, zero inline scripts, Strict Offline Mo
     optional_permissions?: string[];
     content_security_policy?: { extension_pages?: string };
   };
-  assert.equal(manifest.permissions.includes('proxy'), false);
   assert.equal(manifest.permissions.includes('scripting'), false);
-  assert.ok((manifest.optional_permissions ?? []).includes('proxy'));
   assert.ok((manifest.optional_permissions ?? []).includes('scripting'));
   assert.equal(
     manifest.content_security_policy?.extension_pages,
@@ -2364,13 +2352,10 @@ test('security hardening: strict MV3 CSP, zero inline scripts, Strict Offline Mo
   assert.equal(getCachedFaviconUrl('constructor'), null);
 });
 
-test('local 127.0.0.1 DPI proxy adapter, settings sanitization, and static bottom-right collision obstacle work cleanly', async () => {
-  // 1. Default settings & sanitization
+test('legacy unknown settings keys are safely ignored on load and static bottom-right collision obstacle works cleanly', () => {
+  // 1. Legacy backup JSON with removed optional keys loads cleanly without crashing
   const defaults = createDefaultAppState();
   assert.equal(defaults.settings.strictOfflineMode, false);
-  assert.equal(defaults.settings.showDpiButton, true);
-  assert.equal(defaults.settings.dpiProxyProtocol, 'SOCKS5');
-  assert.equal(defaults.settings.dpiProxyPort, 1080);
 
   const sanitized = parseAndSanitizeAppState(
     JSON.stringify({
@@ -2378,95 +2363,19 @@ test('local 127.0.0.1 DPI proxy adapter, settings sanitization, and static botto
       workspaces: [{ id: 'ws-1', name: 'Main', icon: 'compass', items: [] }],
       settings: {
         strictOfflineMode: true,
-        showDpiButton: false,
-        dpiProxyProtocol: 'HTTP',
-        dpiProxyPort: 99999,
+        legacyRemovedFlag: true,
+        legacyRemovedPort: 1080,
       },
     })
   );
   assert.ok(sanitized);
   assert.equal(sanitized.settings.strictOfflineMode, true);
-  assert.equal(sanitized.settings.showDpiButton, false);
-  assert.equal(sanitized.settings.dpiProxyProtocol, 'HTTP');
-  assert.equal(sanitized.settings.dpiProxyPort, 65535);
+  assert.equal('legacyRemovedFlag' in sanitized.settings, false);
+  assert.equal('legacyRemovedPort' in sanitized.settings, false);
 
-  // 2. Host lock to 127.0.0.1 & port/protocol normalization
-  assert.equal(LOCAL_PROXY_HOST, '127.0.0.1');
-  assert.equal(sanitizeDpiPort(0), 1);
-  assert.equal(sanitizeDpiPort(70000), 65535);
-  assert.equal(sanitizeDpiPort(Number.NaN, 1080), 1080);
-  assert.equal(normalizeDpiProtocol('INVALID', 'SOCKS5'), 'SOCKS5');
-
-  const socksConfig = buildLocalProxyConfig('SOCKS5', 1080);
-  assert.deepEqual(socksConfig, {
-    mode: 'fixed_servers',
-    rules: {
-      singleProxy: { scheme: 'socks5', host: '127.0.0.1', port: 1080 },
-      bypassList: ['127.0.0.1', 'localhost', '<local>'],
-    },
-  });
-
-  // External proxy IP is never reported as our active local DPI proxy
-  assert.deepEqual(
-    isLocalProxyActiveFromDetails({
-      mode: 'fixed_servers',
-      rules: { singleProxy: { scheme: 'socks5', host: '8.8.8.8', port: 1080 } },
-    }),
-    { active: false }
-  );
-
-  // 3. End-to-end chrome.proxy.settings enable / sync / disable lifecycle
-  const g = globalThis as unknown as {
-    chrome?: {
-      runtime?: { lastError?: { message?: string } };
-      proxy?: {
-        settings?: {
-          get: (d: { incognito?: boolean }, cb: (cfg: { value?: unknown }) => void) => void;
-          set: (d: { value: unknown; scope?: string }, cb?: () => void) => void;
-        };
-      };
-    };
-  };
-  const prevChrome = g.chrome;
-  try {
-    let currentProxyValue: unknown = { mode: 'direct' };
-    g.chrome = {
-      runtime: {},
-      proxy: {
-        settings: {
-          get: (_details, cb) => cb({ value: currentProxyValue }),
-          set: (details, cb) => {
-            currentProxyValue = details.value;
-            cb?.();
-          },
-        },
-      },
-    };
-
-    const initialStatus = await getLocalProxyStatus();
-    assert.equal(initialStatus.active, false);
-    assert.equal(initialStatus.isExtensionApi, true);
-
-    const enabled = await enableLocalDpiProxy('HTTP', 8080);
-    assert.equal(enabled.ok, true);
-    assert.equal(enabled.active, true);
-
-    const activeStatus = await getLocalProxyStatus();
-    assert.equal(activeStatus.active, true);
-    assert.equal(activeStatus.protocol, 'HTTP');
-    assert.equal(activeStatus.port, 8080);
-
-    const disabled = await disableLocalDpiProxy();
-    assert.equal(disabled.ok, true);
-    assert.equal(disabled.active, false);
-    assert.deepEqual(currentProxyValue, { mode: 'direct' });
-  } finally {
-    g.chrome = prevChrome;
-  }
-
-  // 4. Static DPI button collision obstacle prevents widget overlap
+  // 2. Static bottom-right radio button collision obstacle prevents widget overlap
   registerLayoutRect(
-    { id: 'static-dpi-button', x: 1310, y: 840, width: 114, height: 44 },
+    { id: 'static-radio-button', x: 1310, y: 840, width: 114, height: 44 },
     true
   );
   assert.equal(
@@ -2478,7 +2387,7 @@ test('local 127.0.0.1 DPI proxy adapter, settings sanitization, and static botto
     ),
     true
   );
-  unregisterLayoutRect('static-dpi-button', true);
+  unregisterLayoutRect('static-radio-button', true);
 });
 
 test('global tab switcher MRU tracker: activation, window focus, close, Alt+Q toggle, filter, XSS & manifest guards', () => {
@@ -2929,16 +2838,16 @@ test('worldwide weather geocoding, offline block, location persistence, and non-
   assert.ok(weatherWidgetSrc.includes('top-2.5 right-2.5'));
 });
 
-test('Weather expand/collapse collision resolution across all 4 corners, DPI button, Messenger Dock, and multi-widget desktop', () => {
+test('Weather expand/collapse collision resolution across all 4 corners, radio button, Messenger Dock, and multi-widget desktop', () => {
   const vw = 1440;
   const vh = 900;
-  const dpiButton = { id: 'static-dpi-button', x: 1304, y: 840, width: 120, height: 44 };
+  const radioButton = { id: 'static-radio-button', x: 1304, y: 840, width: 120, height: 44 };
   const messengerDock = { id: 'static-messenger-dock', x: 540, y: 816, width: 360, height: 68 };
   const brandLogo = { id: 'static-brand-logo', x: 24, y: 16, width: 190, height: 44 };
   const topActions = { id: 'static-top-actions', x: 1280, y: 16, width: 136, height: 44 };
-  const baseObstacles = [dpiButton, messengerDock, brandLogo, topActions];
+  const baseObstacles = [radioButton, messengerDock, brandLogo, topActions];
 
-  // 1. Expanding mini -> full in bottom-right corner beside DPI button resolves away cleanly with 14px gap & 16px safe padding
+  // 1. Expanding mini -> full in bottom-right corner beside radio button resolves away cleanly with 14px gap & 16px safe padding
   const expandedBottomRight = resolveWidgetCollision({
     targetX: 1160,
     targetY: 790,

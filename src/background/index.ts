@@ -177,6 +177,12 @@ interface ChromeRuntimePortApi {
       ) => void;
     };
   };
+  permissions?: {
+    contains?: (
+      query: { permissions?: string[]; origins?: string[] },
+      callback?: (granted: boolean) => void
+    ) => Promise<boolean> | void;
+  };
   offscreen?: {
     hasDocument?: () => Promise<boolean>;
     createDocument?: (params: {

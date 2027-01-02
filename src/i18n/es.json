@@ -215,13 +215,6 @@
       "showTabManagerButton": "Mostrar botón de pestañas abiertas",
       "refreshInterval": "Intervalo de actualización (Clima / Divisas)",
       "minutes": "{min} min",
-      "dpiTitle": "Botón de omisión DPI (Proxy local)",
-      "dpiDescription": "Añade un interruptor rápido en la esquina inferior derecha. Conecta el navegador a un programa DPI local en su PC (127.0.0.1). Nota: si el programa no está activo en ese puerto, los sitios no cargarán hasta apagarlo.",
-      "showDpiButton": "Mostrar botón DPI abajo a la derecha",
-      "dpiProtocol": "Protocolo proxy local",
-      "dpiPort": "Puerto local",
-      "dpiHostLabel": "Host local",
-      "dpiHint": "Indique el protocolo y puerto configurados en su PC (normalmente SOCKS5 en puerto 1080). El tráfico permanece siempre en su equipo.",
       "quickSwitcherTitle": "Cambio rápido de pestañas (MRU)",
       "quickSwitcherDesc": "Salte al instante entre pestañas recientes de todas las ventanas desde cualquier página web.",
       "quickSwitcherToggleLabel": "Alternar al instante a la pestaña anterior",
@@ -505,14 +498,6 @@
     "openHomeButton": "Abrir página inicial",
     "lockedWorkspaceNotice": "Los espacios protegidos están bloqueados: desbloquee la pestaña primero en la página inicial.",
     "allWorkspacesLockedNotice": "Todos los espacios están protegidos con PIN. Desbloquee uno primero en Nexus Tab."
-  },
-  "dpi": {
-    "labelOff": "DPI",
-    "labelOn": "DPI · ACTIVO",
-    "tooltipActive": "Proxy local 127.0.0.1:{port} ({protocol}) activo",
-    "tooltipInactive": "Activar proxy DPI local (127.0.0.1:{port})",
-    "ariaToggle": "Alternar proxy DPI local",
-    "permissionDenied": "Permiso de proxy no concedido"
   },
   "tabSwitcher": {
     "searchPlaceholder": "Filtrar pestañas abiertas por título o sitio...",

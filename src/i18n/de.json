@@ -215,13 +215,6 @@
       "showTabManagerButton": "Schaltfläche für offene Tabs anzeigen",
       "refreshInterval": "Aktualisierungsintervall (Wetter / Kurse)",
       "minutes": "{min} Min.",
-      "dpiTitle": "DPI-Umgehungsschalter (lokaler Proxy)",
-      "dpiDescription": "Fügt unten rechts einen Schnellschalter hinzu. Verbindet den Browser mit einem lokal auf Ihrem PC laufenden DPI-Programm (127.0.0.1). Wichtig: Läuft das Programm auf diesem Port nicht, laden Websites erst wieder nach Ausschalten.",
-      "showDpiButton": "DPI-Schalter unten rechts anzeigen",
-      "dpiProtocol": "Lokales Proxy-Protokoll",
-      "dpiPort": "Lokaler Port",
-      "dpiHostLabel": "Lokale Adresse",
-      "dpiHint": "Geben Sie Protokoll und Port aus den Einstellungen Ihres PC-Programms ein (meist SOCKS5 und Port 1080). Es werden keine Daten nach außen gesendet.",
       "quickSwitcherTitle": "Schneller Tab-Umschalter (MRU)",
       "quickSwitcherDesc": "Wechseln Sie auf jeder Webseite blitzschnell zwischen zuletzt genutzten Tabs aller Fenster.",
       "quickSwitcherToggleLabel": "Sofort zum vorherigen Tab wechseln",
@@ -505,14 +498,6 @@
     "openHomeButton": "Startseite öffnen",
     "lockedWorkspaceNotice": "Geschützte Bereiche sind hier gesperrt — entsperren Sie den Tab zuerst auf der Startseite.",
     "allWorkspacesLockedNotice": "Alle Arbeitsbereiche sind mit einer PIN geschützt. Entsperren Sie zuerst einen Bereich in Nexus Tab."
-  },
-  "dpi": {
-    "labelOff": "DPI",
-    "labelOn": "DPI · AN",
-    "tooltipActive": "Lokaler Proxy 127.0.0.1:{port} ({protocol}) aktiv",
-    "tooltipInactive": "Lokalen DPI-Proxy aktivieren (127.0.0.1:{port})",
-    "ariaToggle": "Lokalen DPI-Proxy umschalten",
-    "permissionDenied": "Proxy-Berechtigung nicht erteilt"
   },
   "tabSwitcher": {
     "searchPlaceholder": "Offene Tabs nach Titel oder Website filtern...",

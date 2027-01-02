@@ -283,7 +283,6 @@ export const NexusRadio: React.FC = () => {
       t.radio.favoritesTab,
     ],
   });
-  const [rightOffsetPx, setRightOffsetPx] = useState<number>(16);
 
   const [playback, setPlayback] = useState<RadioPlaybackSnapshot>(() =>
     createIdleRadioSnapshot(radioConfig.defaultVolume)
@@ -307,48 +306,6 @@ export const NexusRadio: React.FC = () => {
   );
   const probeAbortRef = useRef<AbortController | null>(null);
   const lastExcludedErrorRef = useRef<string>('');
-
-  // Measure existing DPI button without modifying DpiToggleButton.tsx
-  useEffect(() => {
-    const updateAnchor = () => {
-      if (settings.showDpiButton === false) {
-        setRightOffsetPx(16);
-        return;
-      }
-      const dpiEl = document.querySelector<HTMLElement>(
-        '[data-testid="dpi-toggle-button"]'
-      );
-      if (!dpiEl) {
-        setRightOffsetPx(16);
-        return;
-      }
-      const rect = dpiEl.getBoundingClientRect();
-      if (rect.width <= 0) {
-        setRightOffsetPx(16);
-        return;
-      }
-      const distanceFromRight = Math.max(16, Math.round(window.innerWidth - rect.left + 10));
-      setRightOffsetPx(distanceFromRight);
-    };
-
-    updateAnchor();
-    const dpiEl = document.querySelector<HTMLElement>(
-      '[data-testid="dpi-toggle-button"]'
-    );
-    let ro: ResizeObserver | null = null;
-    if (dpiEl && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(updateAnchor);
-      ro.observe(dpiEl);
-    }
-    window.addEventListener('resize', updateAnchor);
-    const settleTimer = setTimeout(updateAnchor, 180);
-
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', updateAnchor);
-      clearTimeout(settleTimer);
-    };
-  }, [settings.showDpiButton, settings.language, isEnabled]);
 
   useStaticObstacleZone('static-radio-button', buttonRef, isEnabled);
   useStaticObstacleZone('static-radio-panel', panelRef, isEnabled && isOpen);
@@ -925,7 +882,7 @@ export const NexusRadio: React.FC = () => {
   return (
     <div
       className="fixed z-30 select-none"
-      style={{ bottom: '16px', right: `${rightOffsetPx}px` }}
+      style={{ bottom: '16px', right: '16px' }}
     >
       {/* Compact Square Floating Player Window (~290x334px) */}
       {isOpen && (
@@ -1734,7 +1691,7 @@ export const NexusRadio: React.FC = () => {
         </div>
       )}
 
-      {/* Compact RADIO Toggle Capsule directly left of DPI button */}
+      {/* Compact RADIO Toggle Capsule anchored in the bottom-right corner */}
       <button
         ref={buttonRef}
         type="button"

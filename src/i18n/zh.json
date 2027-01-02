@@ -215,13 +215,6 @@
       "showTabManagerButton": "显示已打开标签页管理按钮",
       "refreshInterval": "数据自动刷新间隔（天气 / 汇率）",
       "minutes": "{min} 分钟",
-      "dpiTitle": "DPI 绕过开关（本地代理）",
-      "dpiDescription": "在屏幕右下角添加快速切换按钮。将浏览器流量连接至电脑本地运行的 DPI 工具（127.0.0.1）。注意：若本地端口未运行相应程序，网页将无法打开，此时关闭开关即可恢复。",
-      "showDpiButton": "在右下角显示 DPI 按钮",
-      "dpiProtocol": "本地代理协议",
-      "dpiPort": "本地端口",
-      "dpiHostLabel": "本地地址",
-      "dpiHint": "填写电脑上本地程序设置中的协议和端口（通常为 SOCKS5，端口 1080）。所有流量仅在本机流转，绝不上传。",
       "quickSwitcherTitle": "全局标签页快速切换",
       "quickSwitcherDesc": "在任意网页上使用全局快捷键，快速在所有浏览器窗口的最近使用标签页之间切换。",
       "quickSwitcherToggleLabel": "立即切换回上一个标签页",
@@ -505,14 +498,6 @@
     "openHomeButton": "打开起始页",
     "lockedWorkspaceNotice": "受保护的工作区已锁定 — 请先在起始页解锁该标签页。",
     "allWorkspacesLockedNotice": "所有工作区均已受 PIN 码保护。请先在 Nexus Tab 中解锁。"
-  },
-  "dpi": {
-    "labelOff": "DPI",
-    "labelOn": "DPI · 已启用",
-    "tooltipActive": "本地代理 127.0.0.1:{port} ({protocol}) 已启用",
-    "tooltipInactive": "启用本地 DPI 代理 (127.0.0.1:{port})",
-    "ariaToggle": "切换本地 DPI 代理",
-    "permissionDenied": "未授予代理权限"
   },
   "tabSwitcher": {
     "searchPlaceholder": "按标题或网站筛选打开的标签页...",

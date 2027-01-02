@@ -215,13 +215,6 @@
       "showTabManagerButton": "Show Open Tabs Manager Button",
       "refreshInterval": "Data Auto-Refresh Interval (Weather / Rates)",
       "minutes": "{min} min",
-      "dpiTitle": "DPI Bypass Switch (Local Proxy)",
-      "dpiDescription": "Adds a quick toggle in the bottom-right corner. Routes browser traffic through a local DPI-bypass utility running on your PC (127.0.0.1). Note: if no local utility is running on this port, websites will not load until you turn the switch off.",
-      "showDpiButton": "Show DPI button in the bottom-right corner",
-      "dpiProtocol": "Local proxy protocol",
-      "dpiPort": "Local port",
-      "dpiHostLabel": "Local host",
-      "dpiHint": "Enter the protocol and port configured in your local PC utility (usually SOCKS5 on port 1080). All traffic stays strictly on your device.",
       "quickSwitcherTitle": "Quick Tab Switcher (MRU)",
       "quickSwitcherDesc": "Switch between recently used tabs across all browser windows from any webpage.",
       "quickSwitcherToggleLabel": "Instant toggle to previous tab",
@@ -505,14 +498,6 @@
     "openHomeButton": "Open Start Page",
     "lockedWorkspaceNotice": "Protected workspaces are locked here — unlock the tab on your start page first.",
     "allWorkspacesLockedNotice": "All custom workspaces are PIN-protected. Unlock a workspace in Nexus Tab first."
-  },
-  "dpi": {
-    "labelOff": "DPI",
-    "labelOn": "DPI · ON",
-    "tooltipActive": "Local proxy 127.0.0.1:{port} ({protocol}) active",
-    "tooltipInactive": "Enable local DPI proxy (127.0.0.1:{port})",
-    "ariaToggle": "Toggle local DPI proxy",
-    "permissionDenied": "Proxy permission not granted"
   },
   "tabSwitcher": {
     "searchPlaceholder": "Filter open tabs by title or site...",

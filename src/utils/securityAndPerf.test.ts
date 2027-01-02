@@ -144,11 +144,9 @@ test('Security, privacy, performance, and GPU-animation hardening contracts hold
     content_security_policy?: { extension_pages?: string };
   };
   assert.equal(manifest.permissions.includes('downloads'), false);
-  assert.equal(manifest.permissions.includes('proxy'), false);
   assert.equal(manifest.permissions.includes('scripting'), false);
   assert.ok((manifest.optional_permissions ?? []).includes('downloads'));
   assert.ok((manifest.optional_permissions ?? []).includes('bookmarks'));
-  assert.ok((manifest.optional_permissions ?? []).includes('proxy'));
   assert.ok((manifest.optional_permissions ?? []).includes('scripting'));
   assert.equal(manifest.host_permissions.includes('https://www.google.com/*'), false);
   assert.equal(manifest.host_permissions.includes('https://icons.duckduckgo.com/*'), false);
@@ -243,13 +241,10 @@ test('Security, privacy, performance, and GPU-animation hardening contracts hold
   );
 });
 
-test('optional proxy permission missing or denied never throws in proxyAdapter and registerStationClick is off by default', async () => {
-  const {
-    disableLocalDpiProxy,
-    enableLocalDpiProxy,
-    getLocalProxyStatus,
-    hasOptionalPermission,
-  } = await import('../platform/proxyAdapter');
+test('optional scripting permission missing or denied never throws and registerStationClick is off by default', async () => {
+  const { hasOptionalPermission, requestOptionalPermission } = await import(
+    '../platform/permissions'
+  );
   const { registerStationClick } = await import('../services/radioBrowser');
 
   const g = globalThis as unknown as {
@@ -257,37 +252,22 @@ test('optional proxy permission missing or denied never throws in proxyAdapter a
       runtime?: { id?: string };
       permissions?: {
         contains?: (q: { permissions: string[] }, cb: (ok: boolean) => void) => void;
+        request?: (q: { permissions: string[] }, cb: (ok: boolean) => void) => void;
       };
-      proxy?: unknown;
     };
   };
   const prevChrome = g.chrome;
   try {
-    // Simulate MV3 extension runtime where optional `proxy` & `scripting` permissions are NOT granted (`chrome.proxy` is undefined)
     g.chrome = {
       runtime: { id: 'test-ext-id' },
       permissions: {
         contains: (_q, cb) => cb(false),
+        request: (_q, cb) => cb(false),
       },
-      proxy: undefined,
     };
 
-    assert.equal(await hasOptionalPermission('proxy'), false);
     assert.equal(await hasOptionalPermission('scripting'), false);
-
-    const status = await getLocalProxyStatus();
-    assert.equal(status.active, false);
-    assert.equal(status.isExtensionApi, true);
-    assert.equal(status.permissionGranted, false);
-
-    const enabled = await enableLocalDpiProxy('SOCKS5', 1080);
-    assert.equal(enabled.ok, false);
-    assert.equal(enabled.active, false);
-    assert.equal(enabled.permissionDenied, true);
-
-    const disabled = await disableLocalDpiProxy();
-    assert.equal(disabled.ok, true);
-    assert.equal(disabled.active, false);
+    assert.equal(await requestOptionalPermission('scripting'), false);
   } finally {
     g.chrome = prevChrome;
   }
@@ -521,12 +501,6 @@ test('F-09, F-14, F-16 & user-gesture audit: redirect validation, octal/hex host
   assert.ok(logoEngineSrc.includes('res.url && !sanitizeLogoUrl(res.url)'));
 
   // Gesture-preserving permission calls (no async await before chrome.permissions.request)
-  const dpiSrc = fs.readFileSync(
-    path.resolve(root, 'src/components/layout/DpiToggleButton.tsx'),
-    'utf8'
-  );
-  const toggleSection = dpiSrc.slice(dpiSrc.indexOf('const handleToggle'));
-  assert.equal(toggleSection.includes('await hasProxyPermission()'), false);
   const vlSvcSrc = fs.readFileSync(
     path.resolve(root, 'src/services/videoLoaderService.ts'),
     'utf8'
