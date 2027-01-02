@@ -5,7 +5,7 @@
     "closeNotification": "Hinweis schließen",
     "closeWidgetAria": "Widget schließen",
     "workspacesAria": "Arbeitsbereiche",
-    "privacyNormal": "100% lokal • Keine Konten • Kein Tracking",
+    "privacyNormal": "Lokal gespeichert • Keine Konten • Keine Analyse",
     "privacyOffline": "Offline-Modus • Kein Netzwerk"
   },
   "search": {
@@ -230,6 +230,8 @@
       "quickSwitcherOverlayDesc": "Zeigt eine nach letzter Nutzung sortierte Tab-Liste mit Live-Suche und schnellem Schließen per Entf.",
       "quickSwitcherCustomizeBtn": "Tastenkürzel anpassen",
       "quickSwitcherWebPreviewHint": "Nach der Installation als Browser-Erweiterung öffnet diese Schaltfläche die Tastenkürzel-Verwaltung.",
+      "quickSwitcherEnableOverlayBtn": "Seiten-Overlay erlauben (Alt+W)",
+      "quickSwitcherOverlayPermGranted": "Alt+W-Overlay-Berechtigung erteilt",
       "rememberOpenTabs": "Tab-Speicher (Wiederherstellung nach Neustart anbieten)",
       "rememberOpenTabsHint": "Speichert geöffnete Tabs lokal (ohne Inkognito). Bei versehentlichem Schließen oder Stromausfall fragt Nexus Tab beim nächsten Start, ob sie wiederhergestellt werden sollen."
     },
@@ -376,6 +378,7 @@
     "sourceFileBtn": "Datei laden (.html / .json)",
     "sourceFileDrop": "oder Datei hier ablegen",
     "parseError": "Dateiformat konnte nicht erkannt werden oder keine sicheren http/https-Links enthalten.",
+    "fileTooLargeError": "Datei ist zu groß (maximal 10 MB).",
     "detectedFormatLabel": "Erkanntes Format:",
     "formats": {
       "chrome-bookmarks": "Aktuelle Browser-Lesezeichen",
@@ -508,7 +511,8 @@
     "labelOn": "DPI · AN",
     "tooltipActive": "Lokaler Proxy 127.0.0.1:{port} ({protocol}) aktiv",
     "tooltipInactive": "Lokalen DPI-Proxy aktivieren (127.0.0.1:{port})",
-    "ariaToggle": "Lokalen DPI-Proxy umschalten"
+    "ariaToggle": "Lokalen DPI-Proxy umschalten",
+    "permissionDenied": "Proxy-Berechtigung nicht erteilt"
   },
   "tabSwitcher": {
     "searchPlaceholder": "Offene Tabs nach Titel oder Website filtern...",

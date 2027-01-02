@@ -5,7 +5,7 @@
     "closeNotification": "Fermer la notification",
     "closeWidgetAria": "Fermer le widget",
     "workspacesAria": "Espaces de travail",
-    "privacyNormal": "100% local • Sans compte • Sans suivi",
+    "privacyNormal": "Stockage local • Sans compte • Sans analyse",
     "privacyOffline": "Mode hors ligne • Sans réseau"
   },
   "search": {
@@ -230,6 +230,8 @@
       "quickSwitcherOverlayDesc": "Affiche vos onglets classés par utilisation récente avec recherche en direct et fermeture par Suppr.",
       "quickSwitcherCustomizeBtn": "Personnaliser les raccourcis",
       "quickSwitcherWebPreviewHint": "La gestion des raccourcis s'ouvre sur la page des extensions une fois Nexus Tab installé comme extension.",
+      "quickSwitcherEnableOverlayBtn": "Autoriser l'overlay sur les pages (Alt+W)",
+      "quickSwitcherOverlayPermGranted": "Permission d'overlay Alt+W accordée",
       "rememberOpenTabs": "Mémoire des onglets (proposer de restaurer au redémarrage)",
       "rememberOpenTabsHint": "Enregistre les onglets ouverts localement (hors navigation privée). En cas de fermeture accidentelle ou de coupure de courant, Nexus Tab proposera de les restaurer."
     },
@@ -376,6 +378,7 @@
     "sourceFileBtn": "Charger (.html / .json)",
     "sourceFileDrop": "ou déposez un fichier ici",
     "parseError": "Format inconnu ou aucun lien http/https sûr détecté.",
+    "fileTooLargeError": "Le fichier est trop volumineux (maximum 10 Mo).",
     "detectedFormatLabel": "Format détecté :",
     "formats": {
       "chrome-bookmarks": "Favoris du navigateur actuel",
@@ -508,7 +511,8 @@
     "labelOn": "DPI · ACTIF",
     "tooltipActive": "Proxy local 127.0.0.1:{port} ({protocol}) actif",
     "tooltipInactive": "Activer le proxy DPI local (127.0.0.1:{port})",
-    "ariaToggle": "Activer ou désactiver le proxy DPI local"
+    "ariaToggle": "Activer ou désactiver le proxy DPI local",
+    "permissionDenied": "Permission proxy refusée"
   },
   "tabSwitcher": {
     "searchPlaceholder": "Filtrer les onglets ouverts par titre ou site...",

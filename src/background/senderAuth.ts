@@ -82,3 +82,45 @@ export function isAuthorizedOffscreenSender(
   }
   return true;
 }
+
+export function isAuthorizedTabSwitcherSender(
+  sender: unknown,
+  runtimeId: string | undefined,
+  extRootUrl: string
+): boolean {
+  if (typeof runtimeId !== 'string' || runtimeId.length === 0) {
+    return false;
+  }
+  const senderObj =
+    sender && typeof sender === 'object' ? (sender as RuntimeSenderLike) : null;
+  if (!senderObj || senderObj.id !== runtimeId) {
+    return false;
+  }
+
+  if (isAuthorizedExtensionPageSender(sender, runtimeId, extRootUrl)) {
+    return true;
+  }
+
+  // Tab-switcher UI may also run as an injected content script inside a regular http/https tab
+  const tabObj =
+    senderObj.tab && typeof senderObj.tab === 'object'
+      ? (senderObj.tab as { id?: unknown; url?: unknown })
+      : null;
+  if (
+    !tabObj ||
+    typeof tabObj.id !== 'number' ||
+    !Number.isInteger(tabObj.id) ||
+    tabObj.id <= 0
+  ) {
+    return false;
+  }
+
+  const senderUrl = extractSenderUrl(senderObj);
+  if (!senderUrl) return false;
+  try {
+    const parsed = new URL(senderUrl);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}

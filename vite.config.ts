@@ -128,6 +128,33 @@ export default defineConfig(() => {
           main: path.resolve(ROOT_DIR, 'index.html'),
           popup: path.resolve(ROOT_DIR, 'popup.html'),
         },
+        output: {
+          manualChunks(id) {
+            const norm = id.replace(/\\/g, '/');
+            if (
+              norm.includes('/node_modules/react/') ||
+              norm.includes('/node_modules/react-dom/') ||
+              norm.includes('/node_modules/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+            if (
+              norm.includes('/node_modules/motion/') ||
+              norm.includes('/node_modules/motion-dom/') ||
+              norm.includes('/node_modules/motion-utils/') ||
+              norm.includes('/node_modules/framer-motion/')
+            ) {
+              return 'vendor-motion';
+            }
+            if (norm.includes('/node_modules/lucide-react/')) {
+              return 'vendor-icons';
+            }
+            if (norm.includes('/src/i18n/')) {
+              return 'i18n-locales';
+            }
+            return undefined;
+          },
+        },
       },
     },
     server: {

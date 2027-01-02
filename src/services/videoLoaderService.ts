@@ -158,10 +158,6 @@ export async function ensureVideoLoaderPermissions(
     requestPayload.permissions = ['downloads'];
   }
 
-  const alreadyGranted = await runPermissionsCall('contains', requestPayload);
-  if (alreadyGranted) {
-    return true;
-  }
   return runPermissionsCall('request', requestPayload);
 }
 

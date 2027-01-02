@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
+  buildFaviconCascade,
   evictCachedFallbackFavicon,
   FAVICON_FALLBACK_CACHE_TTL_MS,
   getCachedFallbackFavicon,
   getFaviconSourceTimeoutMs,
   isLikelyDdgGenericPlaceholder,
   isLikelyGoogleGenericGlobe,
+  isPrivateOrLocalHostname,
   LowResFaviconCandidate,
   selectBetterLowResCandidate,
   setCachedFallbackFavicon,
@@ -190,4 +192,44 @@ test('CSS and SiteFavicon contracts keep monograms centered and prevent infinite
     siteFaviconSrc.includes('absolute inset-0 flex items-center justify-center'),
     'Loading monogram span must be strictly centered inside the squircle'
   );
+});
+
+test('buildFaviconCascade prioritizes local chrome-ext _favicon in extension runtime and isolates private/localhost hostnames', () => {
+  const g = globalThis as unknown as {
+    chrome?: { runtime?: { getURL?: (p: string) => string } };
+  };
+  const prevChrome = g.chrome;
+  try {
+    g.chrome = {
+      runtime: {
+        getURL: (p: string) => `chrome-extension://ext-id-123${p}`,
+      },
+    };
+
+    const extCascade = buildFaviconCascade({
+      url: 'https://github.com/trending',
+      isExtensionRuntime: true,
+    });
+    assert.equal(extCascade[0]?.kind, 'chrome-ext');
+    assert.ok(extCascade[0]?.url.startsWith('chrome-extension://ext-id-123/_favicon/?'));
+
+    // Private/localhost targets must never leak to google.com or duckduckgo.com
+    assert.equal(isPrivateOrLocalHostname('localhost'), true);
+    assert.equal(isPrivateOrLocalHostname('192.168.1.10'), true);
+    assert.equal(isPrivateOrLocalHostname('nas.local'), true);
+    assert.equal(isPrivateOrLocalHostname('github.com'), false);
+
+    const localCascade = buildFaviconCascade({
+      url: 'http://192.168.1.1:8080/admin',
+      isExtensionRuntime: true,
+    });
+    assert.equal(localCascade.length, 1);
+    assert.equal(localCascade[0]?.kind, 'chrome-ext');
+    assert.equal(
+      localCascade.some((s) => s.kind === 'google' || s.kind === 'ddg'),
+      false
+    );
+  } finally {
+    g.chrome = prevChrome;
+  }
 });

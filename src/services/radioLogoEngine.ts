@@ -635,6 +635,7 @@ async function decodeImageDimensions(
   try {
     return await new Promise<{ width: number; height: number } | null>((resolve) => {
       const img = new Image();
+      img.referrerPolicy = 'no-referrer';
       const timer = setTimeout(() => resolve(null), 3500);
       img.onload = () => {
         clearTimeout(timer);
@@ -687,6 +688,7 @@ async function tryFetchLogoBlob(
         'image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.1'
       );
       if (!res.ok) continue;
+      if (res.url && !sanitizeLogoUrl(res.url)) continue;
 
       const contentType = (res.headers.get('content-type') || '').toLowerCase();
       if (contentType && !VALID_IMAGE_MIME_RE.test(contentType) && !contentType.includes('octet-stream')) {
@@ -760,6 +762,7 @@ async function discoverHomepageHtmlCandidates(
         'text/html,application/xhtml+xml;q=0.9'
       );
       if (!res.ok) continue;
+      if (res.url && !sanitizeLogoUrl(res.url)) continue;
       const contentType = (res.headers.get('content-type') || '').toLowerCase();
       if (!contentType.includes('text/html') && !contentType.includes('xhtml')) {
         continue;

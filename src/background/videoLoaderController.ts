@@ -520,6 +520,13 @@ export class VideoLoaderController {
             typeof item.filename === 'string'
           );
         })
+        .map((item) => ({
+          ...item,
+          state:
+            item.state === 'downloading' || item.state === 'failed' || item.state === 'done'
+              ? item.state
+              : 'done',
+        }))
         .slice(0, 7);
     } else {
       this.historyCache = [];
@@ -550,7 +557,7 @@ export class VideoLoaderController {
     await writeLocal(this.env.storageLocal, {
       [VL_HISTORY_STORAGE_KEY]: next,
     });
-    this.status = { ...this.status, history: next };
+    this.emit({ history: next });
   }
 
   private async checkHelperUp(): Promise<boolean> {
@@ -738,7 +745,7 @@ export class VideoLoaderController {
           fetchImpl,
           `https://www.instagram.com/api/v1/media/${pk}/info/`,
           {
-            credentials: 'include',
+            credentials: 'omit',
             headers: igHeaders({
               Accept: 'application/json',
               Referer: igInfo.canonicalUrl,
@@ -761,7 +768,7 @@ export class VideoLoaderController {
         const homeRes = await fetchWithTimeout(
           fetchImpl,
           'https://www.instagram.com/',
-          { credentials: 'include', headers: igHeaders() },
+          { credentials: 'omit', headers: igHeaders() },
           12_000,
           signal
         );
@@ -822,7 +829,7 @@ export class VideoLoaderController {
           q.endpoint,
           {
             method: 'POST',
-            credentials: 'include',
+            credentials: 'omit',
             headers: igHeaders({
               Accept: 'application/json',
               'X-FB-Friendly-Name': q.friendlyName,
@@ -849,7 +856,7 @@ export class VideoLoaderController {
         fetchImpl,
         `https://www.instagram.com/p/${igInfo.shortcode}/?__a=1&__d=dis`,
         {
-          credentials: 'include',
+          credentials: 'omit',
           headers: igHeaders({
             Accept: 'application/json',
             Referer: igInfo.canonicalUrl,
@@ -870,7 +877,7 @@ export class VideoLoaderController {
         const er = await fetchWithTimeout(
           fetchImpl,
           embUrl,
-          { credentials: 'include', referrerPolicy: 'no-referrer' },
+          { credentials: 'omit', referrerPolicy: 'no-referrer' },
           14_000,
           signal
         );
@@ -1008,7 +1015,7 @@ export class VideoLoaderController {
       url: sourceUrl,
       platform,
       bytes: 0,
-      state: 'done',
+      state: 'downloading',
       at: Date.now(),
     });
     return { downloadId, filename: cleanName };
@@ -1210,7 +1217,7 @@ export class VideoLoaderController {
           fetchTargetUrl,
           {
             method: 'GET',
-            credentials: platform === 'generic' || platform === 'direct' ? 'omit' : 'include',
+            credentials: 'omit',
             referrerPolicy: 'no-referrer',
           },
           18_000,
@@ -1709,7 +1716,7 @@ export class VideoLoaderController {
         fetchTargetUrl,
         {
           method: 'GET',
-          credentials: platform === 'generic' || platform === 'direct' ? 'omit' : 'include',
+          credentials: 'omit',
           referrerPolicy: 'no-referrer',
         },
         18_000,

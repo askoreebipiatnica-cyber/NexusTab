@@ -525,11 +525,16 @@ function updateSelectionClasses(session: OverlaySession): void {
   });
 }
 
+function isPositiveTabId(id: unknown): id is number {
+  return typeof id === 'number' && Number.isInteger(id) && id > 0;
+}
+
 async function commitTabSwitch(
   session: OverlaySession,
   tab: OverlayTabItem
 ): Promise<void> {
   session.close();
+  if (!isPositiveTabId(tab.id)) return;
   await sendRuntimeMessage({
     type: 'NEXUS_SWITCH_TAB',
     tabId: tab.id,
@@ -541,6 +546,7 @@ async function closeTargetedTab(
   session: OverlaySession,
   tabId: number
 ): Promise<void> {
+  if (!isPositiveTabId(tabId)) return;
   session.allTabs = session.allTabs.filter((t) => t.id !== tabId);
   session.filteredTabs = filterOverlayTabs(session.allTabs, session.query);
   if (session.filteredTabs.length === 0) {
@@ -560,7 +566,9 @@ async function closeTargetedTab(
 
   if (response && Array.isArray(response.tabs)) {
     if (activeSession !== session) return;
-    session.allTabs = response.tabs;
+    session.allTabs = response.tabs.filter(
+      (t) => Boolean(t && typeof t === 'object' && isPositiveTabId(t.id))
+    );
     session.filteredTabs = filterOverlayTabs(session.allTabs, session.query);
     if (session.filteredTabs.length === 0) {
       session.selectedIndex = 0;
@@ -637,7 +645,11 @@ export function openTabSwitcherOverlay(payload: OverlayCommandPayload): void {
   shadow.appendChild(styleEl);
   shadow.appendChild(backdrop);
 
-  const initialTabs = Array.isArray(payload.tabs) ? [...payload.tabs] : [];
+  const initialTabs = Array.isArray(payload.tabs)
+    ? payload.tabs.filter(
+        (t) => Boolean(t && typeof t === 'object' && isPositiveTabId(t.id))
+      )
+    : [];
   const initialSelected = initialTabs.length > 1 ? 1 : 0;
 
   const close = () => {
@@ -766,18 +778,19 @@ export function registerTabSwitcherListener(): void {
 
   chromeApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const runtimeId = (chromeApi.runtime as { id?: string } | undefined)?.id;
-    if (runtimeId) {
-      const senderId =
-        sender && typeof sender === 'object' && 'id' in sender
-          ? (sender as { id?: unknown }).id
-          : undefined;
-      const senderTab =
-        sender && typeof sender === 'object' && 'tab' in sender
-          ? (sender as { tab?: unknown }).tab
-          : undefined;
-      if (senderId !== runtimeId || senderTab !== undefined) {
-        return undefined;
-      }
+    const senderObj =
+      sender && typeof sender === 'object'
+        ? (sender as { id?: unknown; tab?: unknown })
+        : null;
+    const senderId = senderObj?.id;
+    const senderTab = senderObj?.tab;
+    if (
+      typeof runtimeId !== 'string' ||
+      runtimeId.length === 0 ||
+      senderId !== runtimeId ||
+      senderTab !== undefined
+    ) {
+      return undefined;
     }
     if (!message || typeof message !== 'object') return undefined;
     const msg = message as { type?: unknown; payload?: unknown };

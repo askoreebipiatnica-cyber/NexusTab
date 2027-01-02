@@ -28,38 +28,127 @@ interface ChromeProxySettingsArea {
     callback: (config: { value?: unknown; levelOfControl?: string }) => void
   ) => void;
   set: (
-    details: { value: ChromeProxyConfig; scope?: 'regular' | 'incognito_persistent' | 'incognito_session_only' },
+    details: {
+      value: ChromeProxyConfig;
+      scope?: 'regular' | 'incognito_persistent' | 'incognito_session_only';
+    },
     callback?: () => void
   ) => void;
 }
 
-function getChromeProxySettingsApi(): ChromeProxySettingsArea | null {
-  const g = globalThis as unknown as {
-    chrome?: {
-      proxy?: {
-        settings?: ChromeProxySettingsArea;
-      };
+interface ChromePermissionsArea {
+  contains?: (
+    permissions: { permissions: string[] },
+    callback: (granted: boolean) => void
+  ) => void;
+  request?: (
+    permissions: { permissions: string[] },
+    callback: (granted: boolean) => void
+  ) => void;
+}
+
+interface ChromeLikeGlobal {
+  chrome?: {
+    runtime?: {
+      id?: string;
+      lastError?: { message?: string };
+    };
+    permissions?: ChromePermissionsArea;
+    proxy?: {
+      settings?: ChromeProxySettingsArea;
     };
   };
+}
+
+function getChromeGlobal(): ChromeLikeGlobal['chrome'] | undefined {
+  return (globalThis as unknown as ChromeLikeGlobal).chrome;
+}
+
+function isChromeExtensionRuntime(): boolean {
+  const ch = getChromeGlobal();
+  return Boolean(ch?.runtime?.id);
+}
+
+function getChromeProxySettingsApi(): ChromeProxySettingsArea | null {
+  const ch = getChromeGlobal();
   if (
-    g.chrome?.proxy?.settings &&
-    typeof g.chrome.proxy.settings.get === 'function' &&
-    typeof g.chrome.proxy.settings.set === 'function'
+    ch?.proxy?.settings &&
+    typeof ch.proxy.settings.get === 'function' &&
+    typeof ch.proxy.settings.set === 'function'
   ) {
-    return g.chrome.proxy.settings;
+    return ch.proxy.settings;
   }
   return null;
 }
 
 function getChromeLastErrorMessage(): string | null {
-  const g = globalThis as unknown as {
-    chrome?: {
-      runtime?: {
-        lastError?: { message?: string };
-      };
-    };
-  };
-  return g.chrome?.runtime?.lastError?.message ?? null;
+  return getChromeGlobal()?.runtime?.lastError?.message ?? null;
+}
+
+/**
+ * Safely check an optional MV3 permission (e.g., `'proxy'` or `'scripting'`).
+ * Never throws when the API or permission is absent.
+ */
+export async function hasOptionalPermission(
+  permission: 'proxy' | 'scripting'
+): Promise<boolean> {
+  const ch = getChromeGlobal();
+  if (ch?.permissions && typeof ch.permissions.contains === 'function') {
+    return new Promise((resolve) => {
+      try {
+        ch.permissions!.contains!({ permissions: [permission] }, (granted) => {
+          if (getChromeLastErrorMessage()) {
+            resolve(false);
+            return;
+          }
+          resolve(Boolean(granted));
+        });
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+  if (permission === 'proxy') {
+    return getChromeProxySettingsApi() !== null;
+  }
+  return false;
+}
+
+/**
+ * Request an optional MV3 permission strictly from a user click/gesture.
+ * Returns `false` if unavailable or denied by the user.
+ */
+export async function requestOptionalPermission(
+  permission: 'proxy' | 'scripting'
+): Promise<boolean> {
+  const ch = getChromeGlobal();
+  if (ch?.permissions && typeof ch.permissions.request === 'function') {
+    return new Promise((resolve) => {
+      try {
+        ch.permissions!.request!({ permissions: [permission] }, (granted) => {
+          if (getChromeLastErrorMessage()) {
+            resolve(false);
+            return;
+          }
+          resolve(Boolean(granted));
+        });
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+  if (permission === 'proxy') {
+    return getChromeProxySettingsApi() !== null;
+  }
+  return false;
+}
+
+export async function hasProxyPermission(): Promise<boolean> {
+  return hasOptionalPermission('proxy');
+}
+
+export async function requestProxyPermission(): Promise<boolean> {
+  return requestOptionalPermission('proxy');
 }
 
 // Local preview state when running outside an unpacked Chrome Extension context
@@ -147,13 +236,30 @@ export function isLocalProxyActiveFromDetails(detailsValue: unknown): {
 export interface LocalProxyStatus {
   active: boolean;
   isExtensionApi: boolean;
+  permissionGranted?: boolean;
   protocol?: DpiProxyProtocol;
   port?: number;
 }
 
 export async function getLocalProxyStatus(): Promise<LocalProxyStatus> {
+  const inExtRuntime = isChromeExtensionRuntime();
+  if (inExtRuntime && !(await hasProxyPermission())) {
+    return {
+      active: false,
+      isExtensionApi: true,
+      permissionGranted: false,
+    };
+  }
+
   const proxyApi = getChromeProxySettingsApi();
   if (!proxyApi) {
+    if (inExtRuntime) {
+      return {
+        active: false,
+        isExtensionApi: true,
+        permissionGranted: false,
+      };
+    }
     return {
       active: webPreviewProxyActive,
       isExtensionApi: false,
@@ -164,19 +270,20 @@ export async function getLocalProxyStatus(): Promise<LocalProxyStatus> {
     try {
       proxyApi.get({ incognito: false }, (details) => {
         if (getChromeLastErrorMessage()) {
-          resolve({ active: false, isExtensionApi: true });
+          resolve({ active: false, isExtensionApi: true, permissionGranted: true });
           return;
         }
         const parsed = isLocalProxyActiveFromDetails(details?.value);
         resolve({
           active: parsed.active,
           isExtensionApi: true,
+          permissionGranted: true,
           protocol: parsed.protocol,
           port: parsed.port,
         });
       });
     } catch {
-      resolve({ active: false, isExtensionApi: true });
+      resolve({ active: false, isExtensionApi: true, permissionGranted: false });
     }
   });
 }
@@ -184,11 +291,34 @@ export async function getLocalProxyStatus(): Promise<LocalProxyStatus> {
 export async function enableLocalDpiProxy(
   protocol: DpiProxyProtocol,
   port: number
-): Promise<{ ok: boolean; active: boolean; isExtensionApi: boolean }> {
+): Promise<{
+  ok: boolean;
+  active: boolean;
+  isExtensionApi: boolean;
+  permissionDenied?: boolean;
+}> {
+  const inExtRuntime = isChromeExtensionRuntime();
+  if (inExtRuntime && !(await hasProxyPermission())) {
+    return {
+      ok: false,
+      active: false,
+      isExtensionApi: true,
+      permissionDenied: true,
+    };
+  }
+
   const config = buildLocalProxyConfig(protocol, port);
   const proxyApi = getChromeProxySettingsApi();
 
   if (!proxyApi) {
+    if (inExtRuntime) {
+      return {
+        ok: false,
+        active: false,
+        isExtensionApi: true,
+        permissionDenied: true,
+      };
+    }
     webPreviewProxyActive = true;
     return { ok: true, active: true, isExtensionApi: false };
   }
@@ -213,9 +343,13 @@ export async function disableLocalDpiProxy(): Promise<{
   active: boolean;
   isExtensionApi: boolean;
 }> {
+  const inExtRuntime = isChromeExtensionRuntime();
   const proxyApi = getChromeProxySettingsApi();
 
   if (!proxyApi) {
+    if (inExtRuntime) {
+      return { ok: true, active: false, isExtensionApi: true };
+    }
     webPreviewProxyActive = false;
     return { ok: true, active: false, isExtensionApi: false };
   }

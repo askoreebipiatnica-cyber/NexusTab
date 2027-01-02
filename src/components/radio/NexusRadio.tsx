@@ -51,7 +51,6 @@ import {
   RadioSortMode,
   RadioStation,
   reconcileExcludedStationsOnRefresh,
-  registerStationClick,
   saveRadioCatalogCache,
   saveRadioExclusionStore,
   subscribeRadioExclusions,
@@ -839,12 +838,6 @@ export const NexusRadio: React.FC = () => {
       playback.volume ?? radioConfig.defaultVolume,
       playback.muted
     );
-    if (!strictOffline) {
-      void registerStationClick(station.stationuuid, {
-        strictOfflineMode: strictOffline,
-        preferredServers: catalog.servers,
-      });
-    }
   };
 
   const handleTogglePlayPause = () => {

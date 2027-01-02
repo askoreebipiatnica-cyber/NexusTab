@@ -5,7 +5,7 @@
     "closeNotification": "Close notification",
     "closeWidgetAria": "Close widget",
     "workspacesAria": "Workspaces",
-    "privacyNormal": "100% Local • No Accounts • No Tracking",
+    "privacyNormal": "Local Storage • No Accounts • No Analytics",
     "privacyOffline": "Offline Mode • No Network"
   },
   "search": {
@@ -230,6 +230,8 @@
       "quickSwitcherOverlayDesc": "Opens a themed list of open tabs sorted by recent use with live search and quick close.",
       "quickSwitcherCustomizeBtn": "Customize Shortcuts",
       "quickSwitcherWebPreviewHint": "Shortcut customization opens the browser extensions shortcuts page once Nexus Tab is installed as an extension.",
+      "quickSwitcherEnableOverlayBtn": "Allow Page Overlay (Alt+W)",
+      "quickSwitcherOverlayPermGranted": "Alt+W overlay permission granted",
       "rememberOpenTabs": "Tab memory (offer to restore after restart or crash)",
       "rememberOpenTabsHint": "Saves open tab URLs locally (excluding Incognito). If the browser closes accidentally or loses power, Nexus Tab will ask whether to restore them on next launch."
     },
@@ -376,6 +378,7 @@
     "sourceFileBtn": "Load from File (.html / .json)",
     "sourceFileDrop": "or drop a file here",
     "parseError": "Could not recognize this file format or no safe http/https URLs were found.",
+    "fileTooLargeError": "File is too large (maximum 10 MB).",
     "detectedFormatLabel": "Detected format:",
     "formats": {
       "chrome-bookmarks": "Current Browser Bookmarks",
@@ -508,7 +511,8 @@
     "labelOn": "DPI · ON",
     "tooltipActive": "Local proxy 127.0.0.1:{port} ({protocol}) active",
     "tooltipInactive": "Enable local DPI proxy (127.0.0.1:{port})",
-    "ariaToggle": "Toggle local DPI proxy"
+    "ariaToggle": "Toggle local DPI proxy",
+    "permissionDenied": "Proxy permission not granted"
   },
   "tabSwitcher": {
     "searchPlaceholder": "Filter open tabs by title or site...",

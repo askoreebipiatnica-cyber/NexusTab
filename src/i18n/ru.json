@@ -5,7 +5,7 @@
     "closeNotification": "Закрыть уведомление",
     "closeWidgetAria": "Закрыть виджет",
     "workspacesAria": "Рабочие пространства",
-    "privacyNormal": "100% локально • Без аккаунтов • Без слежки",
+    "privacyNormal": "Локальное хранение • Без аккаунтов • Без аналитики",
     "privacyOffline": "Автономный режим • Без сети"
   },
   "search": {
@@ -230,6 +230,8 @@
       "quickSwitcherOverlayDesc": "Открывает плавающий список вкладок по порядку использования с мгновенным поиском и закрытием по Del.",
       "quickSwitcherCustomizeBtn": "Настроить сочетания клавиш",
       "quickSwitcherWebPreviewHint": "Настройка сочетаний клавиш открывается на странице управления расширениями после установки Nexus Tab как расширения.",
+      "quickSwitcherEnableOverlayBtn": "Разрешить оверлей поверх страниц (Alt+W)",
+      "quickSwitcherOverlayPermGranted": "Доступ к оверлею Alt+W разрешён",
       "rememberOpenTabs": "Память вкладок (предлагать восстановить после перезапуска)",
       "rememberOpenTabsHint": "Сохраняет список открытых вкладок локально (без режима инкогнито). Если браузер закроется случайно или пропадёт свет, при следующем запуске появится вопрос о восстановлении."
     },
@@ -376,6 +378,7 @@
     "sourceFileBtn": "Загрузить из файла (.html / .json)",
     "sourceFileDrop": "или перетащите файл сюда",
     "parseError": "Не удалось распознать файл или в нём нет безопасных http/https ссылок.",
+    "fileTooLargeError": "Файл слишком большой (максимум 10 МБ).",
     "detectedFormatLabel": "Распознан формат:",
     "formats": {
       "chrome-bookmarks": "Закладки текущего браузера",
@@ -508,7 +511,8 @@
     "labelOn": "DPI · ВКЛ",
     "tooltipActive": "Локальный прокси 127.0.0.1:{port} ({protocol}) включён",
     "tooltipInactive": "Включить локальный DPI-прокси (127.0.0.1:{port})",
-    "ariaToggle": "Переключить локальный DPI-прокси"
+    "ariaToggle": "Переключить локальный DPI-прокси",
+    "permissionDenied": "Разрешение на прокси не выдано"
   },
   "tabSwitcher": {
     "searchPlaceholder": "Поиск по названию или сайту...",

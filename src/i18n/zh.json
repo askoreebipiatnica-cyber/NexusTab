@@ -5,7 +5,7 @@
     "closeNotification": "关闭通知",
     "closeWidgetAria": "关闭小组件",
     "workspacesAria": "工作区",
-    "privacyNormal": "100% 本地运行 • 无需账号 • 零追踪",
+    "privacyNormal": "本地存储 • 无需账号 • 无分析追踪",
     "privacyOffline": "离线模式 • 无网络请求"
   },
   "search": {
@@ -230,6 +230,8 @@
       "quickSwitcherOverlayDesc": "按最近访问顺序列出打开的标签页，支持实时搜索与快捷键关闭。",
       "quickSwitcherCustomizeBtn": "自定义快捷键",
       "quickSwitcherWebPreviewHint": "将 Nexus Tab 安装为浏览器扩展后，即可直接打开扩展快捷键设置页面。",
+      "quickSwitcherEnableOverlayBtn": "允许页面悬浮窗 (Alt+W)",
+      "quickSwitcherOverlayPermGranted": "Alt+W 悬浮窗权限已授予",
       "rememberOpenTabs": "标签页记忆（重启或意外关闭后提示恢复）",
       "rememberOpenTabsHint": "在本地保存已打开的标签页（不含无痕窗口）。如果浏览器意外关闭或断电，下次启动时会询问是否恢复。"
     },
@@ -376,6 +378,7 @@
     "sourceFileBtn": "从文件加载 (.html / .json)",
     "sourceFileDrop": "或将文件拖放到此处",
     "parseError": "无法识别该文件格式，或未找到安全的 http/https 链接。",
+    "fileTooLargeError": "文件过大（最大 10 MB）。",
     "detectedFormatLabel": "识别格式：",
     "formats": {
       "chrome-bookmarks": "当前浏览器书签",
@@ -508,7 +511,8 @@
     "labelOn": "DPI · 已启用",
     "tooltipActive": "本地代理 127.0.0.1:{port} ({protocol}) 已启用",
     "tooltipInactive": "启用本地 DPI 代理 (127.0.0.1:{port})",
-    "ariaToggle": "切换本地 DPI 代理"
+    "ariaToggle": "切换本地 DPI 代理",
+    "permissionDenied": "未授予代理权限"
   },
   "tabSwitcher": {
     "searchPlaceholder": "按标题或网站筛选打开的标签页...",

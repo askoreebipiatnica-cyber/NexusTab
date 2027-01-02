@@ -448,6 +448,7 @@ test('YouTube and TikTok flows remain untouched and all 7 locales + manifest.jso
       },
     },
     fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      assert.notEqual(init?.credentials, 'include');
       const url = String(input);
       if (url.startsWith('http://127.0.0.1:8765')) throw new Error('offline');
       if ((init?.method || 'GET').toUpperCase() === 'HEAD') {

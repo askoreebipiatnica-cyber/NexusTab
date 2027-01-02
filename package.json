@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "nexustab",
   "private": true,
   "version": "1.7.0",
   "type": "module",
@@ -17,8 +17,6 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^8.3.0",
-    "express": "^4.21.2",
-    "dotenv": "^17.2.3",
     "motion": "^12.23.24"
   },
   "devDependencies": {
@@ -29,7 +27,6 @@
     "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "typescript": "^7.0.2"
   }
 }

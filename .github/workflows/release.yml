@@ -2,11 +2,8 @@ name: Build & Release Nexus Tab
 
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
-      - '[0-9]*.[0-9]*.*'
   workflow_dispatch:
     inputs:
       tag:
@@ -29,6 +26,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify clean tracked repository files
+        run: |
+          set -euo pipefail
+          BAD_FILES=$(git ls-files | grep -E '(^|/)\.env(\.|$)|^public/assets/aistudio/|(^|/)backups/|\.(pem|key|sqlite|sqlite3|db)$' | grep -vE '^\.env\.example$' || true)
+          if [ -n "$BAD_FILES" ]; then
+            echo "Forbidden or untracked-secret files found in git tree:" >&2
+            echo "$BAD_FILES" >&2
+            exit 1
+          fi
+
       - name: Resolve release tag
         id: meta
         env:
@@ -48,7 +55,7 @@ jobs:
             elif git ls-remote --exit-code --tags origin "refs/tags/v${VER}" >/dev/null 2>&1; then
               TAG="v${VER}"
             else
-              TAG="${VER}"
+              TAG="v${VER}"
             fi
           fi
           if ! [[ "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
@@ -66,8 +73,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Run unit tests
+        run: npx tsx --test src/state/domain.test.ts src/utils/*.test.ts
+
       - name: Build extension bundle
         run: npm run build
+
+      - name: Run security and CSP invariants check
+        run: node scripts/security-check.mjs
 
       - name: Package dist directory into ZIP
         env:

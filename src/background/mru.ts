@@ -59,7 +59,7 @@ export function extractDisplayDomain(rawUrl: string): string {
 }
 
 export function isValidTabId(tabId: unknown): tabId is number {
-  return typeof tabId === 'number' && Number.isInteger(tabId) && tabId >= 0;
+  return typeof tabId === 'number' && Number.isInteger(tabId) && tabId > 0;
 }
 
 /**

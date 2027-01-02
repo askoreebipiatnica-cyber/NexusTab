@@ -623,13 +623,19 @@ export async function fetchStationsByCountry(
 }
 
 /**
- * Sends a non-blocking click registration beacon to Radio Browser API when a station is selected.
+ * Sends a non-blocking click registration beacon to Radio Browser API ONLY when explicitly opted in.
+ * Disabled by default to prevent background station click telemetry.
  */
 export async function registerStationClick(
   stationuuid: string,
-  opts: RadioFetchOptions = {}
+  opts: RadioFetchOptions & { allowClickBeacon?: boolean } = {}
 ): Promise<boolean> {
-  if (opts.strictOfflineMode || !stationuuid || !/^[a-zA-Z0-9-]{8,80}$/.test(stationuuid)) {
+  if (
+    opts.strictOfflineMode ||
+    opts.allowClickBeacon !== true ||
+    !stationuuid ||
+    !/^[a-zA-Z0-9-]{8,80}$/.test(stationuuid)
+  ) {
     return false;
   }
   try {

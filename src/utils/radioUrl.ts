@@ -14,7 +14,7 @@ function isPrivateIpv4(octets: [number, number, number, number]): boolean {
  */
 export function isPublicHttpHostname(rawHostname: string): boolean {
   const host = (rawHostname || '').trim().toLowerCase().replace(/\.+$/, '');
-  if (!host) return false;
+  if (!host || /[\s@%]/.test(host)) return false;
   if (
     host === 'localhost' ||
     host.endsWith('.localhost') ||
@@ -24,17 +24,25 @@ export function isPublicHttpHostname(rawHostname: string): boolean {
     return false;
   }
 
-  // IPv4 dotted-quad check
+  // IPv4 dotted-quad check (reject octal/leading-zero parts too)
   const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (ipv4Match) {
-    const octets = ipv4Match.slice(1).map(Number) as [number, number, number, number];
+    const rawParts = ipv4Match.slice(1);
+    if (rawParts.some((p) => p.length > 1 && p.startsWith('0'))) return false;
+    const octets = rawParts.map(Number) as [number, number, number, number];
     if (octets.some((n) => n > 255)) return false;
     return !isPrivateIpv4(octets);
+  }
+
+  // Reject single-integer, hex, or shorthand numeric IP representations (e.g. 2130706433, 0x7f.1, 0177.0.0.1)
+  if (/^(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+))*$/i.test(host)) {
+    return false;
   }
 
   // IPv6 literal check (URL.hostname wraps IPv6 in brackets)
   if (host.startsWith('[') && host.endsWith(']')) {
     const ip6 = host.slice(1, -1);
+    if (!ip6 || ip6.includes('%')) return false;
     if (ip6 === '::' || ip6 === '::1') return false;
     if (/^fe[89ab][0-9a-f]?:/i.test(ip6) || /^fe[89ab]:/i.test(ip6)) return false; // fe80::/10
     if (/^f[cd][0-9a-f]{2}:/i.test(ip6)) return false; // fc00::/7 ULA

@@ -74,8 +74,8 @@ function buildInitialFallbackCandidate(
   offlineMode?: boolean
 ): LowResFaviconCandidate | null {
   if (offlineMode || customIcon || !hostname) return null;
-  // When a verified HD URL is already in v3 cache, prioritize it directly
-  if (cascade[0]?.kind === 'cached') return null;
+  // When a verified HD URL or local chrome-ext is primary in cascade, resolve it directly
+  if (cascade[0]?.kind === 'cached' || cascade[0]?.kind === 'chrome-ext') return null;
   const cached = getCachedFallbackFavicon(hostname);
   if (!cached) return null;
   return {
@@ -524,14 +524,18 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
         const better = selectBetterLowResCandidate(bestLowResRef.current, candidate);
         bestLowResRef.current = better;
 
-        const isGoogleGlobe = isLikelyGoogleGenericGlobe(
-          effectiveUrl,
-          img.naturalWidth,
-          img.naturalHeight
-        );
+        const isGenericPlaceholderGlobe =
+          isLikelyGoogleGenericGlobe(
+            effectiveUrl,
+            img.naturalWidth,
+            img.naturalHeight
+          ) ||
+          (effectiveKind === 'chrome-ext' &&
+            img.naturalWidth <= 16 &&
+            img.naturalHeight <= 16);
 
         if (attemptIndex + 1 < cascade.length) {
-          if (!isGoogleGlobe) {
+          if (!isGenericPlaceholderGlobe) {
             // Show valid low-res icon immediately while probing remaining providers in background
             markFaviconImageLoadedInSession(better.url);
             if (hostname) {
@@ -550,7 +554,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
             setBgProbeStartIndex(attemptIndex + 1);
             return;
           }
-          // Google S2 returned its generic 16x16 globe: keep trying real providers
+          // Google S2 or Chrome _favicon returned generic 16x16 globe: keep trying real providers
           advanceToNextSource();
           return;
         }
@@ -639,7 +643,8 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({
       imageLoaded ||
       hdResolved ||
       progressiveFallback ||
-      cascade[0]?.kind === 'cached'
+      cascade[0]?.kind === 'cached' ||
+      cascade[0]?.kind === 'chrome-ext'
     ) {
       return;
     }

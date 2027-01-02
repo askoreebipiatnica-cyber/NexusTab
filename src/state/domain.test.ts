@@ -2300,14 +2300,18 @@ import {
 import { fetchWeatherWithFallback } from '../services/weatherProviders';
 
 test('security hardening: strict MV3 CSP, zero inline scripts, Strict Offline Mode, and prototype-pollution protection', async () => {
-  // 1. manifest.json strict CSP and proxy permission
+  // 1. manifest.json strict CSP and optional proxy/scripting permissions
   const manifest = JSON.parse(
     fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf8')
   ) as {
     permissions: string[];
+    optional_permissions?: string[];
     content_security_policy?: { extension_pages?: string };
   };
-  assert.ok(manifest.permissions.includes('proxy'));
+  assert.equal(manifest.permissions.includes('proxy'), false);
+  assert.equal(manifest.permissions.includes('scripting'), false);
+  assert.ok((manifest.optional_permissions ?? []).includes('proxy'));
+  assert.ok((manifest.optional_permissions ?? []).includes('scripting'));
   assert.equal(
     manifest.content_security_policy?.extension_pages,
     "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
@@ -2555,16 +2559,18 @@ test('global tab switcher MRU tracker: activation, window focus, close, Alt+Q to
   assert.equal(filterOverlayTabs(sortedEntries, 'tele').length, 1);
   assert.equal(filterOverlayTabs(sortedEntries, 'github.com')[0]?.id, 10);
 
-  // 8. Manifest MV3 background + scripting + Alt+Q / Alt+W commands check
+  // 8. Manifest MV3 background + optional scripting + Alt+Q / Alt+W commands check
   const manifestPath = path.resolve(process.cwd(), 'manifest.json');
   const manifestJson = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
     background?: { service_worker?: string; type?: string };
     permissions?: string[];
+    optional_permissions?: string[];
     commands?: Record<string, { suggested_key?: { default?: string } }>;
   };
   assert.equal(manifestJson.background?.service_worker, 'extension/background.js');
   assert.equal(manifestJson.background?.type, 'module');
-  assert.equal(manifestJson.permissions?.includes('scripting'), true);
+  assert.equal(manifestJson.permissions?.includes('scripting'), false);
+  assert.equal(manifestJson.optional_permissions?.includes('scripting'), true);
   assert.equal(manifestJson.commands?.['toggle-last-tab']?.suggested_key?.default, 'Alt+Q');
   assert.equal(manifestJson.commands?.['open-tab-switcher']?.suggested_key?.default, 'Alt+W');
 
@@ -6415,13 +6421,16 @@ test('VideoLoader folder resolution (default NexusTab vs custom user folder), ve
   const reset = stepSpringProgress({ value: 55, velocity: 40 }, 0, 16.6);
   assert.deepEqual(reset, { value: 0, velocity: 0 });
 
-  // 4. GitHub release workflow refreshes the release ZIP on main branch pushes as well as tags
+  // 4. GitHub release workflow triggers strictly on v* tags / manual dispatch and runs CI security/test gates
   const workflowContent = fs.readFileSync(
     path.resolve(process.cwd(), '.github/workflows/release.yml'),
     'utf8'
   );
-  assert.ok(workflowContent.includes('branches:'));
-  assert.ok(workflowContent.includes('- main'));
+  assert.equal(workflowContent.includes('branches:'), false);
+  assert.ok(workflowContent.includes("'v*'"));
+  assert.ok(workflowContent.includes('workflow_dispatch:'));
+  assert.ok(workflowContent.includes('node scripts/security-check.mjs'));
+  assert.ok(workflowContent.includes('npx tsc --noEmit'));
   assert.ok(workflowContent.includes('overwrite_files: true'));
 });
 

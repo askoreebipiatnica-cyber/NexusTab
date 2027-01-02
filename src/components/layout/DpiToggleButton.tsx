@@ -2,13 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Shield, ShieldCheck } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { formatText } from '../../i18n';
+import { isChromeExtensionEnv } from '../../platform/storage';
 import { useStaticObstacleZone } from './DesktopDraggable';
 import {
   disableLocalDpiProxy,
   enableLocalDpiProxy,
   getLocalProxyStatus,
+  hasProxyPermission,
   LOCAL_PROXY_HOST,
   normalizeDpiProtocol,
+  requestProxyPermission,
   sanitizeDpiPort,
 } from '../../platform/proxyAdapter';
 
@@ -22,35 +25,63 @@ export const DpiToggleButton: React.FC = () => {
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [isActive, setIsActive] = useState<boolean>(false);
+  const [proxyPermGranted, setProxyPermGranted] = useState<boolean>(false);
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [permissionNotice, setPermissionNotice] = useState<boolean>(false);
   const didSyncRef = useRef<boolean>(false);
+  const noticeTimerRef = useRef<number | null>(null);
 
   // Register bottom-right DPI capsule as a static collision obstacle (14px gap)
   useStaticObstacleZone('static-dpi-button', buttonRef, showDpiButton);
 
-  // Sync initial proxy state from browser settings on mount
+  // Sync initial proxy state from browser settings on mount (never prompts for permissions)
   useEffect(() => {
     let mounted = true;
     void getLocalProxyStatus().then((status) => {
       if (!mounted) return;
       setIsActive(status.active);
+      setProxyPermGranted(status.permissionGranted !== false);
       didSyncRef.current = true;
     });
     return () => {
       mounted = false;
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
     };
   }, []);
 
   // Re-apply local proxy rule seamlessly if user changes protocol/port while DPI is ON
   useEffect(() => {
     if (!didSyncRef.current || !isActive) return;
-    void enableLocalDpiProxy(protocol, port);
+    let cancelled = false;
+    void (async () => {
+      if (isChromeExtensionEnv() && !(await hasProxyPermission())) {
+        if (!cancelled) setIsActive(false);
+        return;
+      }
+      await enableLocalDpiProxy(protocol, port);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [isActive, protocol, port]);
 
   if (!showDpiButton) {
     return null;
   }
+
+  const showPermissionDeniedHint = () => {
+    setPermissionNotice(true);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setPermissionNotice(false);
+      noticeTimerRef.current = null;
+    }, 3200);
+  };
 
   const handleToggle = async () => {
     if (isBusy) return;
@@ -60,7 +91,24 @@ export const DpiToggleButton: React.FC = () => {
         const res = await disableLocalDpiProxy();
         setIsActive(res.active);
       } else {
+        if (isChromeExtensionEnv() && !proxyPermGranted) {
+          const granted = await requestProxyPermission();
+          setProxyPermGranted(granted);
+          if (!granted) {
+            setIsActive(false);
+            showPermissionDeniedHint();
+            return;
+          }
+        }
         const res = await enableLocalDpiProxy(protocol, port);
+        if (!res.ok && res.permissionDenied) {
+          setProxyPermGranted(false);
+          setIsActive(false);
+          showPermissionDeniedHint();
+          return;
+        }
+        setProxyPermGranted(true);
+        setPermissionNotice(false);
         setIsActive(res.active);
       }
     } finally {
@@ -69,9 +117,12 @@ export const DpiToggleButton: React.FC = () => {
   };
 
   const endpointLabel = `${LOCAL_PROXY_HOST}:${port}`;
-  const tooltipText = isActive
-    ? formatText(t.dpi.tooltipActive, { port, protocol })
-    : formatText(t.dpi.tooltipInactive, { port, protocol });
+  const tooltipText = permissionNotice
+    ? t.dpi.permissionDenied
+    : isActive
+      ? formatText(t.dpi.tooltipActive, { port, protocol })
+      : formatText(t.dpi.tooltipInactive, { port, protocol });
+  const tooltipVisible = isHovered || permissionNotice;
 
   return (
     <div
@@ -85,7 +136,7 @@ export const DpiToggleButton: React.FC = () => {
       {/* Custom Styled Tooltip (no native HTML title attribute) */}
       <div
         role="tooltip"
-        aria-hidden={!isHovered}
+        aria-hidden={!tooltipVisible}
         data-testid="dpi-tooltip"
         style={{
           backgroundColor: 'var(--surface-modal)',
@@ -93,8 +144,8 @@ export const DpiToggleButton: React.FC = () => {
           color: 'var(--text-primary)',
           backdropFilter: 'blur(16px) saturate(180%)',
           WebkitBackdropFilter: 'blur(16px) saturate(180%)',
-          opacity: isHovered ? 1 : 0,
-          transform: isHovered
+          opacity: tooltipVisible ? 1 : 0,
+          transform: tooltipVisible
             ? 'translateY(0px) scale(1)'
             : 'translateY(6px) scale(0.92)',
           transition: settings.animationsEnabled
@@ -103,7 +154,11 @@ export const DpiToggleButton: React.FC = () => {
         }}
         className="pointer-events-none absolute -top-10 right-0 z-40 px-2.5 py-1 rounded-lg border text-[11px] font-medium font-mono tabular-nums whitespace-nowrap shadow-lg"
       >
-        {isActive ? `${endpointLabel} · ${protocol}` : tooltipText}
+        {permissionNotice
+          ? t.dpi.permissionDenied
+          : isActive
+            ? `${endpointLabel} · ${protocol}`
+            : tooltipText}
       </div>
 
       <button

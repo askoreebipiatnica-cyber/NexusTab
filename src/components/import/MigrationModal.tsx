@@ -23,6 +23,7 @@ import {
   ImportedFolderNode,
   ImportMergeStrategy,
   ImportPlacementMode,
+  MAX_IMPORT_FILE_BYTES,
   ParsedImportBundle,
   parseImportFileContent,
 } from '../../import/importers';
@@ -169,18 +170,26 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
   const processUploadedFile = (file: File) => {
     setFileError(null);
     setBrowserMessage(null);
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      setFileError(t.migration.fileTooLargeError);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== 'string') {
         setFileError(t.migration.parseError);
         return;
       }
-      const parsed = parseImportFileContent(reader.result, file.name);
-      if (!parsed || (parsed.folders.length === 0 && !parsed.nexusState)) {
+      try {
+        const parsed = parseImportFileContent(reader.result, file.name);
+        if (!parsed || (parsed.folders.length === 0 && !parsed.nexusState)) {
+          setFileError(t.migration.parseError);
+          return;
+        }
+        loadBundleIntoConfigure(parsed);
+      } catch {
         setFileError(t.migration.parseError);
-        return;
       }
-      loadBundleIntoConfigure(parsed);
     };
     reader.onerror = () => {
       setFileError(t.migration.parseError);

@@ -138,8 +138,11 @@ function isSameStatusSnapshot(
     prev.resolvedDownloadDir === next.resolvedDownloadDir &&
     prev.helperUp === next.helperUp &&
     prev.history.length === next.history.length &&
-    (prev.history.length === 0 ||
-      prev.history[0]?.downloadId === next.history[0]?.downloadId)
+    prev.history.every(
+      (item, idx) =>
+        item.downloadId === next.history[idx]?.downloadId &&
+        item.state === next.history[idx]?.state
+    )
   );
 }
 
@@ -1144,6 +1147,21 @@ export const VideoLoaderWidget: React.FC = () => {
                           className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg text-[11px]"
                         >
                           <span className="truncate flex-1">{entry.filename}</span>
+                          {entry.state !== 'done' && (
+                            <span
+                              className="text-[10px] shrink-0 font-medium"
+                              style={{
+                                color:
+                                  entry.state === 'failed'
+                                    ? '#ef4444'
+                                    : accentTokens.accent,
+                              }}
+                            >
+                              {entry.state === 'failed'
+                                ? t.videoLoader.statusError
+                                : t.videoLoader.statusDownloading}
+                            </span>
+                          )}
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"

@@ -67,17 +67,26 @@ import {
   SUPPORTED_LANGUAGES,
 } from '../../i18n';
 import { compressImageFile, isSafeRasterDataUrl } from '../../platform/imageUtils';
-import { LOCAL_PROXY_HOST, sanitizeDpiPort } from '../../platform/proxyAdapter';
+import {
+  hasOptionalPermission,
+  LOCAL_PROXY_HOST,
+  requestOptionalPermission,
+  sanitizeDpiPort,
+} from '../../platform/proxyAdapter';
 import { openExtensionShortcutsPage } from '../../platform/tabs';
 import { BrandLogo } from '../BrandLogo';
 import { WeatherLocationSettings } from './WeatherLocationSettings';
 import { AboutUpdatesSection } from './AboutUpdatesSection';
 import { MessengerTileIcon } from '../dock/MessengerIcons';
 import {
+  MAX_IMPORT_FILE_BYTES,
   ParsedImportBundle,
   parseImportFileContent,
 } from '../../import/importers';
-import { stripProtectedWorkspaceItemsForStorage } from '../../platform/storage';
+import {
+  isChromeExtensionEnv,
+  stripProtectedWorkspaceItemsForStorage,
+} from '../../platform/storage';
 import {
   clearSavedDownloadDirectory,
   loadSavedDownloadDirectory,
@@ -147,6 +156,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   });
   const [confirmReset, setConfirmReset] = useState(false);
   const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'err'>('idle');
+  const [importErrorText, setImportErrorText] = useState<string | null>(null);
   const [wallpaperError, setWallpaperError] = useState<string | null>(null);
   const [browserImportMessage, setBrowserImportMessage] = useState<string | null>(null);
   const [isReadingBrowser, setIsReadingBrowser] = useState<boolean>(false);
@@ -154,6 +164,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     String(state.settings.dpiProxyPort ?? 1080)
   );
   const [shortcutsPreviewNotice, setShortcutsPreviewNotice] = useState(false);
+  const [scriptingPermGranted, setScriptingPermGranted] = useState<boolean>(false);
   const [vlSavedDirName, setVlSavedDirName] = useState<string | null>(null);
   const [vlFolderNotice, setVlFolderNotice] = useState<string>('');
   const [vlFolderIframeBlocked, setVlFolderIframeBlocked] = useState<boolean>(false);
@@ -174,6 +185,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     void loadSavedDownloadDirectory().then((handle) => {
       if (active && handle?.name) setVlSavedDirName(handle.name);
     });
+    if (isChromeExtensionEnv()) {
+      void hasOptionalPermission('scripting').then((ok) => {
+        if (active) setScriptingPermGranted(ok);
+      });
+    }
     return () => {
       active = false;
     };
@@ -267,36 +283,76 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportFile = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    source: 'migration' | 'portable' = 'portable'
+  ) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    setImportErrorText(null);
+    if (source === 'migration') {
+      setBrowserImportMessage(null);
+    }
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      if (source === 'migration') {
+        setBrowserImportMessage(t.migration.fileTooLargeError);
+      } else {
+        setImportErrorText(t.migration.fileTooLargeError);
+        setImportStatus('err');
+      }
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== 'string') {
-        setImportStatus('err');
+        if (source === 'migration') {
+          setBrowserImportMessage(t.migration.parseError);
+        } else {
+          setImportErrorText(t.settings.data.importErrorStatus);
+          setImportStatus('err');
+        }
         return;
       }
-      const parsed = parseImportFileContent(reader.result, file.name);
-      if (parsed) {
-        if (parsed.format === 'nexus-backup' && !onOpenMigrationCenter) {
-          const ok = importFullState(reader.result);
-          setImportStatus(ok ? 'ok' : 'err');
-          setTimeout(() => setImportStatus('idle'), 3000);
-          return;
+      try {
+        const parsed = parseImportFileContent(reader.result, file.name);
+        if (parsed) {
+          if (parsed.format === 'nexus-backup' && !onOpenMigrationCenter) {
+            const ok = importFullState(reader.result);
+            setImportErrorText(ok ? null : t.settings.data.importErrorStatus);
+            setImportStatus(ok ? 'ok' : 'err');
+            setTimeout(() => setImportStatus('idle'), 3000);
+            return;
+          }
+          if (onOpenMigrationCenter) {
+            onClose();
+            onOpenMigrationCenter(parsed);
+            return;
+          }
         }
-        if (onOpenMigrationCenter) {
-          onClose();
-          onOpenMigrationCenter(parsed);
-          return;
+
+        const ok = importFullState(reader.result);
+        setImportErrorText(ok ? null : t.settings.data.importErrorStatus);
+        setImportStatus(ok ? 'ok' : 'err');
+        setTimeout(() => setImportStatus('idle'), 3000);
+      } catch {
+        if (source === 'migration') {
+          setBrowserImportMessage(t.migration.parseError);
+        } else {
+          setImportErrorText(t.settings.data.importErrorStatus);
+          setImportStatus('err');
         }
       }
-
-      const ok = importFullState(reader.result);
-      setImportStatus(ok ? 'ok' : 'err');
-      setTimeout(() => setImportStatus('idle'), 3000);
+    };
+    reader.onerror = () => {
+      if (source === 'migration') {
+        setBrowserImportMessage(t.migration.parseError);
+      } else {
+        setImportErrorText(t.settings.data.importErrorStatus);
+        setImportStatus('err');
+      }
     };
     reader.readAsText(file);
-    e.target.value = '';
   };
 
   const WIDGET_META: Array<{
@@ -1852,20 +1908,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <button
-                      type="button"
-                      data-testid="customize-shortcuts-btn"
-                      onClick={() => {
-                        const opened = openExtensionShortcutsPage();
-                        if (!opened) {
-                          setShortcutsPreviewNotice(true);
-                        }
-                      }}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold macos-input-surface macos-row-hover border macos-border-subtle cursor-pointer"
-                    >
-                      <Keyboard className="w-3.5 h-3.5 macos-accent-text" />
-                      <span>{t.settings.bookmarks.quickSwitcherCustomizeBtn}</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="customize-shortcuts-btn"
+                        onClick={() => {
+                          const opened = openExtensionShortcutsPage();
+                          if (!opened) {
+                            setShortcutsPreviewNotice(true);
+                          }
+                        }}
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold macos-input-surface macos-row-hover border macos-border-subtle cursor-pointer"
+                      >
+                        <Keyboard className="w-3.5 h-3.5 macos-accent-text" />
+                        <span>{t.settings.bookmarks.quickSwitcherCustomizeBtn}</span>
+                      </button>
+
+                      {isChromeExtensionEnv() && (
+                        scriptingPermGranted ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-medium macos-input-surface macos-text-secondary">
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <span>{t.settings.bookmarks.quickSwitcherOverlayPermGranted}</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid="grant-scripting-permission-btn"
+                            onClick={() => {
+                              void requestOptionalPermission('scripting').then((granted) => {
+                                setScriptingPermGranted(granted);
+                              });
+                            }}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold macos-input-surface macos-row-hover border macos-border-subtle cursor-pointer"
+                          >
+                            <Shield className="w-3.5 h-3.5 macos-accent-text" />
+                            <span>{t.settings.bookmarks.quickSwitcherEnableOverlayBtn}</span>
+                          </button>
+                        )
+                      )}
+                    </div>
                     {shortcutsPreviewNotice && (
                       <p className="text-[11px] macos-text-muted leading-relaxed">
                         {t.settings.bookmarks.quickSwitcherWebPreviewHint}
@@ -2630,7 +2711,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           type="file"
                           data-testid="settings-migration-file-input"
                           accept=".json,.html,.htm,application/json,text/html"
-                          onChange={handleImportFile}
+                          onChange={(e) => handleImportFile(e, 'migration')}
                           className="hidden"
                         />
                       </label>
@@ -2818,8 +2899,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <span>{t.settings.data.importJson}</span>
                       <input
                         type="file"
+                        data-testid="settings-portable-file-input"
                         accept=".json,.html,.htm,application/json,text/html"
-                        onChange={handleImportFile}
+                        onChange={(e) => handleImportFile(e, 'portable')}
                         className="hidden"
                       />
                     </label>
@@ -2831,9 +2913,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </span>
                     )}
                     {importStatus === 'err' && (
-                      <span className="inline-flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400 font-medium">
+                      <span
+                        data-testid="settings-import-error"
+                        className="inline-flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400 font-medium"
+                      >
                         <AlertCircle className="w-3.5 h-3.5" />{' '}
-                        {t.settings.data.importErrorStatus}
+                        {importErrorText || t.settings.data.importErrorStatus}
                       </span>
                     )}
                   </div>

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Settings,
   Layers,
@@ -33,9 +33,7 @@ import {
 import { BookmarkModal } from './components/speeddial/BookmarkModal';
 import { FolderModal } from './components/speeddial/FolderModal';
 import { ContextMenu, ContextMenuState } from './components/speeddial/ContextMenu';
-import { TabManagerDrawer } from './components/tabs/TabManagerDrawer';
-import { SettingsModal, SettingsTabId } from './components/settings/SettingsModal';
-import { MigrationModal } from './components/import/MigrationModal';
+import type { SettingsTabId } from './components/settings/SettingsModal';
 import { UpdateBanner } from './components/UpdateBanner';
 import { SessionRestoreBanner } from './components/SessionRestoreBanner';
 import { ParsedImportBundle } from './import/importers';
@@ -48,8 +46,32 @@ import { resolveCustomWallpaperLayers } from './utils/wallpaper';
 import { MessengerDock } from './components/dock/MessengerDock';
 import { MessengerEditorModal } from './components/dock/MessengerEditorModal';
 import { DpiToggleButton } from './components/layout/DpiToggleButton';
-import { NexusRadio } from './components/radio/NexusRadio';
-import { VideoLoaderWidget } from './components/videoLoader/VideoLoaderWidget';
+
+const TabManagerDrawer = lazy(() =>
+  import('./components/tabs/TabManagerDrawer').then((m) => ({
+    default: m.TabManagerDrawer,
+  }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/settings/SettingsModal').then((m) => ({
+    default: m.SettingsModal,
+  }))
+);
+const MigrationModal = lazy(() =>
+  import('./components/import/MigrationModal').then((m) => ({
+    default: m.MigrationModal,
+  }))
+);
+const NexusRadio = lazy(() =>
+  import('./components/radio/NexusRadio').then((m) => ({
+    default: m.NexusRadio,
+  }))
+);
+const VideoLoaderWidget = lazy(() =>
+  import('./components/videoLoader/VideoLoaderWidget').then((m) => ({
+    default: m.VideoLoaderWidget,
+  }))
+);
 
 const NexusTabDesktop: React.FC = () => {
   const {
@@ -549,10 +571,14 @@ const NexusTabDesktop: React.FC = () => {
       />
 
       {/* Opposite Bottom-Left Quick Video & Suno Downloader (pinnable / movable) */}
-      <VideoLoaderWidget />
+      <Suspense fallback={null}>
+        <VideoLoaderWidget />
+      </Suspense>
 
       {/* Pinned Bottom-Right Local DPI Proxy Switch (127.0.0.1) & Nexus Radio */}
-      <NexusRadio />
+      <Suspense fallback={null}>
+        <NexusRadio />
+      </Suspense>
       <DpiToggleButton />
 
       {/* Storage Quota Exceeded Notification Toast */}
@@ -718,44 +744,56 @@ const NexusTabDesktop: React.FC = () => {
         }
       />
 
-      <TabManagerDrawer
-        isOpen={isTabDrawerOpen}
-        onClose={() => setIsTabDrawerOpen(false)}
-      />
+      {isTabDrawerOpen && (
+        <Suspense fallback={null}>
+          <TabManagerDrawer
+            isOpen={isTabDrawerOpen}
+            onClose={() => setIsTabDrawerOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        initialTab={settingsInitialTab}
-        onClose={() => setIsSettingsOpen(false)}
-        onOpenMigrationCenter={(initialBundle) =>
-          setMigrationModalState({
-            isOpen: true,
-            initialBundle: initialBundle ?? null,
-          })
-        }
-        onOpenMessengerEditor={(itemId) => {
-          setMessengerEditorState({
-            isOpen: true,
-            initialItemId: itemId,
-            initialCreateMode: false,
-          });
-        }}
-        onOpenAddMessenger={() => {
-          setMessengerEditorState({
-            isOpen: true,
-            initialItemId: null,
-            initialCreateMode: true,
-          });
-        }}
-      />
+      {isSettingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={isSettingsOpen}
+            initialTab={settingsInitialTab}
+            onClose={() => setIsSettingsOpen(false)}
+            onOpenMigrationCenter={(initialBundle) =>
+              setMigrationModalState({
+                isOpen: true,
+                initialBundle: initialBundle ?? null,
+              })
+            }
+            onOpenMessengerEditor={(itemId) => {
+              setMessengerEditorState({
+                isOpen: true,
+                initialItemId: itemId,
+                initialCreateMode: false,
+              });
+            }}
+            onOpenAddMessenger={() => {
+              setMessengerEditorState({
+                isOpen: true,
+                initialItemId: null,
+                initialCreateMode: true,
+              });
+            }}
+          />
+        </Suspense>
+      )}
 
-      <MigrationModal
-        isOpen={migrationModalState.isOpen}
-        initialBundle={migrationModalState.initialBundle}
-        onClose={() =>
-          setMigrationModalState({ isOpen: false, initialBundle: null })
-        }
-      />
+      {migrationModalState.isOpen && (
+        <Suspense fallback={null}>
+          <MigrationModal
+            isOpen={migrationModalState.isOpen}
+            initialBundle={migrationModalState.initialBundle}
+            onClose={() =>
+              setMigrationModalState({ isOpen: false, initialBundle: null })
+            }
+          />
+        </Suspense>
+      )}
 
       <MessengerEditorModal
         isOpen={messengerEditorState.isOpen}

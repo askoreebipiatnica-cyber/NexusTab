@@ -34,13 +34,13 @@
     "unlimitedStorage",
     "tabs",
     "favicon",
-    "proxy",
-    "scripting",
     "offscreen"
   ],
   "optional_permissions": [
     "bookmarks",
-    "downloads"
+    "downloads",
+    "proxy",
+    "scripting"
   ],
   "host_permissions": [
     "https://api.met.no/*",

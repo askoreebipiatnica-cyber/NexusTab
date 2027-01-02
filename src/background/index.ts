@@ -57,6 +57,7 @@ import { VideoLoaderController } from './videoLoaderController';
 import {
   isAuthorizedExtensionPageSender,
   isAuthorizedOffscreenSender,
+  isAuthorizedTabSwitcherSender,
 } from './senderAuth';
 
 const MRU_SESSION_KEY = 'nexus_mru_tab_ids_v1';
@@ -998,7 +999,36 @@ async function handleOpenTabSwitcher(): Promise<void> {
     return;
   }
 
+  const hasScriptingPerm = await new Promise<boolean>((resolve) => {
+    const perms = (
+      chromeApi as unknown as {
+        permissions?: {
+          contains?: (
+            q: { permissions: string[] },
+            cb: (ok: boolean) => void
+          ) => void;
+        };
+      }
+    )?.permissions;
+    if (!perms?.contains) {
+      resolve(Boolean(chromeApi?.scripting?.executeScript));
+      return;
+    }
+    try {
+      perms.contains({ permissions: ['scripting'] }, (ok) => {
+        if (chromeApi?.runtime?.lastError) {
+          resolve(false);
+          return;
+        }
+        resolve(Boolean(ok));
+      });
+    } catch {
+      resolve(false);
+    }
+  });
+
   if (
+    !hasScriptingPerm ||
     isRestrictedScriptUrl(activeTab.url) ||
     !chromeApi?.scripting?.executeScript
   ) {
@@ -1144,7 +1174,7 @@ function registerBackgroundListeners(): void {
       sender && typeof sender === 'object'
         ? (sender as { id?: unknown; url?: unknown; tab?: unknown })
         : null;
-    if (runtimeId && (!senderObj || senderObj.id !== runtimeId)) {
+    if (!runtimeId || typeof runtimeId !== 'string' || !senderObj || senderObj.id !== runtimeId) {
       return undefined;
     }
     const getExtUrl = (path: string): string => {
@@ -1157,6 +1187,8 @@ function registerBackgroundListeners(): void {
     };
     const isExtensionPageSender = (): boolean =>
       isAuthorizedExtensionPageSender(sender, runtimeId, getExtUrl(''));
+    const isTabSwitcherSender = (): boolean =>
+      isAuthorizedTabSwitcherSender(sender, runtimeId, getExtUrl(''));
     const isOffscreenSender = (): boolean =>
       isAuthorizedOffscreenSender(
         sender,
@@ -1172,7 +1204,10 @@ function registerBackgroundListeners(): void {
       windowId?: unknown;
     };
 
-    if (msg.type === 'NEXUS_SWITCH_TAB' && isValidTabId(msg.tabId)) {
+    if (msg.type === 'NEXUS_SWITCH_TAB') {
+      if (!isTabSwitcherSender() || !isValidTabId(msg.tabId)) {
+        return undefined;
+      }
       const targetTabId = msg.tabId;
       const targetWindowId =
         typeof msg.windowId === 'number' &&
@@ -1186,7 +1221,10 @@ function registerBackgroundListeners(): void {
       return true;
     }
 
-    if (msg.type === 'NEXUS_CLOSE_TAB' && isValidTabId(msg.tabId)) {
+    if (msg.type === 'NEXUS_CLOSE_TAB') {
+      if (!isTabSwitcherSender() || !isValidTabId(msg.tabId)) {
+        return undefined;
+      }
       const closingTabId = msg.tabId;
       void (async () => {
         await removeBrowserTab(closingTabId);

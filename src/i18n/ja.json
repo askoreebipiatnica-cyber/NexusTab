@@ -5,7 +5,7 @@
     "closeNotification": "通知を閉じる",
     "closeWidgetAria": "ウィジェットを閉じる",
     "workspacesAria": "ワークスペース",
-    "privacyNormal": "100% ローカル • アカウント不要 • 追跡なし",
+    "privacyNormal": "ローカル保存 • アカウント不要 • 分析トラッキングなし",
     "privacyOffline": "オフラインモード • 通信なし"
   },
   "search": {
@@ -230,6 +230,8 @@
       "quickSwitcherOverlayDesc": "最近使った順のタブ一覧を表示し、リアルタイム検索や Del キーでのタブ終了に対応します。",
       "quickSwitcherCustomizeBtn": "ショートカットを変更",
       "quickSwitcherWebPreviewHint": "Nexus Tab をブラウザ拡張機能としてインストールすると、拡張機能のショートカット設定画面を開けます。",
+      "quickSwitcherEnableOverlayBtn": "ページ上オーバーレイを許可 (Alt+W)",
+      "quickSwitcherOverlayPermGranted": "Alt+W オーバーレイ権限が許可されました",
       "rememberOpenTabs": "タブ記憶（再起動・強制終了後に復元を提案）",
       "rememberOpenTabsHint": "開いているタブをローカルに保存します（シークレットを除く）。誤って閉じた場合や停電時でも、次回起動時に復元するか確認します。"
     },
@@ -376,6 +378,7 @@
     "sourceFileBtn": "ファイルを選択 (.html / .json)",
     "sourceFileDrop": "またはここにファイルをドロップ",
     "parseError": "ファイル形式を認識できないか、安全な http/https リンクが見つかりませんでした。",
+    "fileTooLargeError": "ファイルサイズが大きすぎます（最大 10 MB）。",
     "detectedFormatLabel": "検出された形式：",
     "formats": {
       "chrome-bookmarks": "現在のブラウザのブックマーク",
@@ -508,7 +511,8 @@
     "labelOn": "DPI · 有効",
     "tooltipActive": "ローカルプロキシ 127.0.0.1:{port} ({protocol}) 有効",
     "tooltipInactive": "ローカル DPI プロキシを有効にする (127.0.0.1:{port})",
-    "ariaToggle": "ローカル DPI プロキシを切り替え"
+    "ariaToggle": "ローカル DPI プロキシを切り替え",
+    "permissionDenied": "プロキシ権限が許可されていません"
   },
   "tabSwitcher": {
     "searchPlaceholder": "開いているタブをタイトルやサイトで検索...",

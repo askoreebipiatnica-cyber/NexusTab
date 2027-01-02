@@ -932,15 +932,51 @@ export interface FaviconCascadeSource {
     | 'yandex';
 }
 
+export function isPrivateOrLocalHostname(hostname: string): boolean {
+  const clean = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!clean) return true;
+  if (
+    clean === 'localhost' ||
+    clean.endsWith('.localhost') ||
+    clean.endsWith('.local') ||
+    clean.endsWith('.internal') ||
+    clean.endsWith('.lan') ||
+    clean === '::1'
+  ) {
+    return true;
+  }
+  if (!clean.includes('.')) {
+    return true;
+  }
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(clean);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Build the strict, deduplicated fallback cascade of favicon sources for `<SiteFavicon />`:
  * 1. Custom uploaded raster icon (if provided and valid).
- * 2. Cached verified HD URL for this hostname (if previously resolved), followed by:
- * 3. Google S2 Favicon API (`sz=256` -> selects 180px-256px HD icons instead of upscaled 128px blobs).
- * 4. Reserve #1: Direct origin `https://{hostname}/apple-touch-icon.png` (high-res touch icon).
- * 5. Reserve #2: DuckDuckGo IP3 icon service (`https://icons.duckduckgo.com/ip3/{hostname}.ico`).
- * 6. Reserve #3 (in Chrome MV3 Extension runtime): `chrome.runtime.getURL('/_favicon/?pageUrl=...&size=128')`.
- * 7. Reserve #4: Direct origin `https://{hostname}/favicon.ico`.
+ * 2. In Chrome MV3 Extension runtime: local browser `_favicon` cache first (zero external network leak for visited sites).
+ * 3. Cached verified HD URL for this hostname (if previously resolved).
+ * 4. For public non-local hostnames only:
+ *    - Google S2 Favicon API (`sz=256`).
+ *    - Direct origin `https://{hostname}/apple-touch-icon.png`.
+ *    - DuckDuckGo IP3 icon service.
+ *    - Direct origin `https://{hostname}/favicon.ico`.
  */
 export function buildFaviconCascade(params: {
   url: string;
@@ -972,7 +1008,7 @@ export function buildFaviconCascade(params: {
     pushSource(customIcon, 'custom');
   }
 
-  // Strict Offline Mode: block ALL external/cached remote image requests
+  // Strict Offline Mode: block ALL external/extension favicon requests
   if (offlineMode) {
     return sources;
   }
@@ -987,28 +1023,9 @@ export function buildFaviconCascade(params: {
     return sources;
   }
 
-  // If we already verified a working HD network favicon URL for this hostname, try it first
-  const cachedUrl = getCachedFaviconUrl(hostname);
-  if (cachedUrl) {
-    pushSource(cachedUrl, 'cached');
-  }
+  const privateOrLocal = isPrivateOrLocalHostname(hostname);
 
-  // 2. Primary high-res network icon: Google S2 Favicon API at sz=256 (avoids sz=128 low-res upscaling)
-  pushSource(
-    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=256`,
-    'google'
-  );
-
-  // 3. Reserve #1: Direct origin Apple Touch Icon (180x180 when hosted)
-  pushSource(`https://${hostname}/apple-touch-icon.png`, 'apple-touch-icon');
-
-  // 4. Reserve #2: DuckDuckGo Favicon API
-  pushSource(
-    `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`,
-    'ddg'
-  );
-
-  // 5. Reserve #3: Chrome Extension MV3 local `_favicon` API
+  // 2. Local Chrome MV3 `_favicon` API FIRST so visited sites resolve without leaking domains externally
   const g = globalThis as unknown as {
     chrome?: {
       runtime?: {
@@ -1027,7 +1044,35 @@ export function buildFaviconCascade(params: {
     }
   }
 
-  // 6. Reserve #4: Direct origin /favicon.ico
+  // 3. Previously verified HD network favicon URL (only for non-local/non-private hostnames)
+  if (!privateOrLocal) {
+    const cachedUrl = getCachedFaviconUrl(hostname);
+    if (cachedUrl) {
+      pushSource(cachedUrl, 'cached');
+    }
+  }
+
+  // Never send localhost, LAN IPs, or intranet domains to third-party Google/DDG services
+  if (privateOrLocal) {
+    return sources;
+  }
+
+  // 4. Primary high-res network fallback: Google S2 Favicon API at sz=256
+  pushSource(
+    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=256`,
+    'google'
+  );
+
+  // 5. Reserve #1: Direct origin Apple Touch Icon (180x180 when hosted)
+  pushSource(`https://${hostname}/apple-touch-icon.png`, 'apple-touch-icon');
+
+  // 6. Reserve #2: DuckDuckGo Favicon API
+  pushSource(
+    `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`,
+    'ddg'
+  );
+
+  // 7. Reserve #3: Direct origin /favicon.ico
   pushSource(`https://${hostname}/favicon.ico`, 'origin-ico');
 
   return sources;

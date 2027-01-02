@@ -17,7 +17,7 @@ export interface VideoDownloadHistoryEntry {
   url: string;
   platform: MediaPlatform;
   bytes: number;
-  state: 'done' | 'failed';
+  state: 'downloading' | 'done' | 'failed';
   at: number;
 }
 
